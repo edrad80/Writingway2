@@ -1,6 +1,14 @@
 // Compendium Manager Module
 // Handles all compendium-level operations: categories, entries, tags, images, ordering
 (function () {
+    // Result line shown in the compendium panel after a CSV import or export
+    let csvNoticeTimer = null;
+
+    function csvFileName(projectName) {
+        const base = String(projectName || 'project').replace(/[\\/:*?"<>|]+/g, '-').trim() || 'project';
+        return `${base} characters.csv`;
+    }
+
     const CompendiumManager = {
         /**
          * Check if the current compendium entry has unsaved changes
@@ -17,6 +25,12 @@
             if (curr.body !== orig.body) return true;
             if (curr.imageUrl !== orig.imageUrl) return true;
             if (Boolean(curr.alwaysInContext) !== Boolean(orig.alwaysInContext)) return true;
+            // Compare the per-column sheet fields
+            const currFields = curr.fields || {};
+            const origFields = orig.fields || {};
+            for (const name of new Set([...Object.keys(currFields), ...Object.keys(origFields)])) {
+                if (String(currFields[name] || '') !== String(origFields[name] || '')) return true;
+            }
             // Compare tags arrays
             const currTags = curr.tags || [];
             const origTags = orig.tags || [];
@@ -311,6 +325,10 @@
             try {
                 const e = await window.Compendium.getEntry(id);
                 app.currentCompEntry = e || null;
+                if (app.currentCompEntry && !app.currentCompEntry.fields) app.currentCompEntry.fields = {};
+                app.compendiumFieldNames = (window.CharacterCsv && app.currentCompEntry)
+                    ? window.CharacterCsv.editableFieldNames(app.currentCompEntry)
+                    : [];
                 // Store snapshot for dirty comparison
                 this.storeCompendiumOriginal(app);
             } catch (err) {
@@ -331,6 +349,7 @@
                     title: app.currentCompEntry.title || '',
                     body: app.currentCompEntry.body || '',
                     tags: JSON.parse(JSON.stringify(app.currentCompEntry.tags || [])),
+                    fields: JSON.parse(JSON.stringify(app.currentCompEntry.fields || {})),
                     imageUrl: app.currentCompEntry.imageUrl || null,
                     alwaysInContext: app.currentCompEntry.alwaysInContext || false
                 };
@@ -551,6 +570,148 @@
                 }
             } catch (e) {
                 console.error('Failed to move compendium entry to category:', e);
+            }
+        },
+
+        /**
+         * Character entries of the current project, in list order
+         * @param {Object} app - Alpine app instance
+         * @returns {Promise<Object[]>}
+         */
+        async characterEntries(app) {
+            if (!app.currentProject) return [];
+            const category = window.CharacterCsv ? window.CharacterCsv.DEFAULT_CATEGORY : 'characters';
+            const all = await db.compendium.where('projectId').equals(app.currentProject.id).toArray();
+            return (all || [])
+                .filter(entry => (entry.category || '') === category)
+                .sort((a, b) => (a.order || 0) - (b.order || 0)
+                    || String(a.title || '').localeCompare(String(b.title || '')));
+        },
+
+        /**
+         * Show the CSV result line inside the compendium panel
+         * @param {Object} app - Alpine app instance
+         * @param {string} message
+         * @param {string} [tone] - success, error or info
+         * @param {number} [durationMs] - 0 keeps the message until it is replaced
+         */
+        setCsvNotice(app, message, tone = 'info', durationMs = 6000) {
+            app.compendiumCsvNotice = message;
+            app.compendiumCsvNoticeTone = tone;
+            clearTimeout(csvNoticeTimer);
+            csvNoticeTimer = null;
+            if (durationMs > 0) {
+                csvNoticeTimer = setTimeout(() => { app.compendiumCsvNotice = ''; }, durationMs);
+            }
+        },
+
+        /**
+         * Download every character entry of the project as a character sheet CSV
+         * @param {Object} app - Alpine app instance
+         */
+        async exportCharactersCsv(app) {
+            if (!app.currentProject || !window.CharacterCsv) return;
+            try {
+                const entries = await this.characterEntries(app);
+                if (!entries.length) {
+                    this.setCsvNotice(app, 'No character entries to export yet', 'error');
+                    return;
+                }
+                const blob = new Blob([window.CharacterCsv.entriesToCsv(entries)], { type: 'text/csv;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = csvFileName(app.currentProject.name);
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                URL.revokeObjectURL(url);
+                this.setCsvNotice(app, `Exported ${entries.length} ${entries.length === 1 ? 'character' : 'characters'}`, 'success');
+            } catch (e) {
+                console.error('Failed to export character CSV:', e);
+                this.setCsvNotice(app, `Export failed: ${e && e.message ? e.message : 'unknown error'}`, 'error');
+            }
+        },
+
+        /**
+         * Import a character sheet CSV. Rows whose Name matches an existing entry
+         * replace that entry; the rest become new character entries.
+         * @param {Object} app - Alpine app instance
+         * @param {File} file - The chosen CSV file
+         */
+        async importCharactersCsv(app, file) {
+            if (!app.currentProject || !file || !window.CharacterCsv) return;
+            try {
+                const rows = window.CharacterCsv.csvToEntries(await file.text(), {
+                    categories: app.compendiumCategories,
+                    defaultCategory: window.CharacterCsv.DEFAULT_CATEGORY
+                });
+                if (!rows.length) {
+                    this.setCsvNotice(app, 'No character rows found in that file', 'error');
+                    return;
+                }
+                // An import can replace the open entry, so land pending edits first.
+                if (app.compendiumDirty) await this.saveCompendiumEntry(app);
+
+                const existing = await db.compendium.where('projectId').equals(app.currentProject.id).toArray();
+                // Match inside the category the row maps to, so importing a
+                // character sheet never rewrites a same-named entry of another
+                // category (a place, an item, a lore note).
+                const key = (category, title) => category + '\u0000' + String(title || '').trim().toLowerCase();
+                const byName = new Map();
+                const nextOrder = new Map();
+                for (const entry of existing || []) {
+                    const category = entry.category || '';
+                    if (entry.title) byName.set(key(category, entry.title), entry);
+                    nextOrder.set(category, Math.max(nextOrder.get(category) || 0, (entry.order || 0) + 1));
+                }
+                const replaced = rows.filter(row => byName.has(key(row.category, row.title))).length;
+                const created = rows.length - replaced;
+                const counts = [`${created} new`, ...(replaced ? [`${replaced} replacing an existing name`] : [])].join(', ');
+                const label = rows.length === 1 ? 'character' : 'characters';
+                if (!window.confirm(`Import ${rows.length} ${label} from ${file.name}? (${counts})`)) {
+                    this.setCsvNotice(app, 'Import cancelled', 'info', 3000);
+                    return;
+                }
+
+                for (const row of rows) {
+                    const match = byName.get(key(row.category, row.title));
+                    if (match) {
+                        await window.Compendium.updateEntry(match.id, {
+                            title: row.title,
+                            category: row.category,
+                            tags: row.tags,
+                            summary: row.summary,
+                            body: row.body,
+                            fields: row.fields
+                        });
+                    } else {
+                        const order = nextOrder.get(row.category) || 0;
+                        nextOrder.set(row.category, order + 1);
+                        const entry = await window.Compendium.createEntry(app.currentProject.id, { ...row, order });
+                        byName.set(key(row.category, row.title), entry);
+                    }
+                }
+
+                await this.refreshAfterCsvImport(app);
+                this.setCsvNotice(app, `Imported ${rows.length} ${label} (${created} new, ${replaced} updated)`, 'success');
+            } catch (e) {
+                console.error('Failed to import character CSV:', e);
+                this.setCsvNotice(app, `Import failed: ${e && e.message ? e.message : 'unknown error'}`, 'error');
+            }
+        },
+
+        /**
+         * Reload the lists and the open entry after an import changed the database
+         * @param {Object} app - Alpine app instance
+         */
+        async refreshAfterCsvImport(app) {
+            await this.loadCompendiumCounts(app);
+            for (const category of app.openCompCategories.slice()) {
+                await this.refreshCategoryList(app, category);
+            }
+            if (app.currentCompEntry && app.currentCompEntry.id) {
+                await this._doSelectCompendiumEntry(app, app.currentCompEntry.id);
             }
         }
     };

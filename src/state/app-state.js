@@ -205,6 +205,9 @@ function createAppState() {
         currentCompEntry: null,
         compendiumSaveStatus: '',
         newCompTag: '',
+        compendiumFieldNames: [], // Character sheet columns shown in the entry editor
+        compendiumCsvNotice: '', // Result of the last character CSV import or export
+        compendiumCsvNoticeTone: 'info',
         // Unsaved changes guard
         compendiumDirty: false, // True when current entry has unsaved changes
         compendiumOriginalEntry: null, // Snapshot of entry when loaded for comparison

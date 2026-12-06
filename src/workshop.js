@@ -3,6 +3,14 @@
  * Handles AI-powered brainstorming chat with context from the project
  */
 
+// Compendium text for AI context: the entry's per-column fields plus its body.
+function compendiumContextText(entry) {
+    if (window.Compendium && typeof window.Compendium.entryText === 'function') {
+        return window.Compendium.entryText(entry);
+    }
+    return String((entry && entry.body) || '');
+}
+
 window.workshopChat = {
     /**
      * Initialize a new workshop chat session
@@ -89,7 +97,7 @@ window.workshopChat = {
                     );
 
                     if (entry) {
-                        contextParts.push(`[${entry.category}: ${entry.title}]\n${entry.body || ''}`);
+                        contextParts.push(`[${entry.category}: ${entry.title}]\n${compendiumContextText(entry)}`);
                     }
                 }
             } catch (e) {
@@ -134,7 +142,7 @@ window.workshopChat = {
 
                 // Add compendium entries from context panel
                 for (const entry of panelContext.compendiumEntries) {
-                    contextParts.push(`[${entry.category}: ${entry.title}]\n${entry.body}`);
+                    contextParts.push(`[${entry.category}: ${entry.title}]\n${compendiumContextText(entry)}`);
                 }
 
                 // Add scenes from context panel
@@ -161,7 +169,7 @@ window.workshopChat = {
                     try {
                         const entry = await db.compendium.get(ctx.id);
                         if (entry) {
-                            contextParts.push(`[${entry.category}: ${entry.title}]\n${entry.body}`);
+                            contextParts.push(`[${entry.category}: ${entry.title}]\n${compendiumContextText(entry)}`);
                         }
                     } catch (e) {
                         console.warn('Error fetching compendium entry:', e);

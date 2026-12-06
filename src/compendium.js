@@ -1,11 +1,27 @@
 // Simple Compendium module backed by Dexie `db` defined in app.js
 (function () {
+    // The text an entry contributes to AI context and search: the per-column
+    // fields a character sheet fills in, then the free-text body.
+    function entryText(entry) {
+        if (!entry) return '';
+        const parts = [];
+        for (const [name, value] of Object.entries(entry.fields || {})) {
+            const text = String(value || '').trim();
+            if (text) parts.push(name + ': ' + text);
+        }
+        const body = String(entry.body || '').trim();
+        if (body) parts.push(body);
+        return parts.join('\n');
+    }
+
     try {
         const Compendium = {
-            async createEntry(projectId, { category = 'lore', title = '', body = '', tags = [] } = {}) {
+            entryText,
+
+            async createEntry(projectId, { category = 'lore', title = '', body = '', summary = '', tags = [], fields = {}, order = 0 } = {}) {
                 const id = Date.now().toString() + '-' + Math.random().toString(36).slice(2, 8);
                 const now = new Date();
-                const entry = { id, projectId, category, title, body, summary: '', tags: (tags || []).slice(0, 10), created: now, modified: now, order: 0 };
+                const entry = { id, projectId, category, title, body, summary, tags: (tags || []).slice(0, 10), fields: fields || {}, created: now, modified: now, order };
                 await db.compendium.add(entry);
                 return entry;
             },
@@ -36,7 +52,7 @@
                 }
                 const all = await db.compendium.where('projectId').equals(projectId).toArray();
                 const results = all.filter(e => {
-                    const hay = ((e.title || '') + '\n' + (e.tags || []).join(' ') + '\n' + (e.body || '')).toLowerCase();
+                    const hay = ((e.title || '') + '\n' + (e.tags || []).join(' ') + '\n' + entryText(e)).toLowerCase();
                     return hay.indexOf(q) !== -1;
                 }).slice(0, limit);
                 return results;
@@ -48,7 +64,10 @@
                     const e = await db.compendium.get(id);
                     if (!e) continue;
                     if (e.summary && e.summary.length > 10) out[id] = e.summary;
-                    else out[id] = (e.body || '').slice(0, 300) + ((e.body || '').length > 300 ? '…' : '');
+                    else {
+                        const text = entryText(e);
+                        out[id] = text.slice(0, 300) + (text.length > 300 ? '…' : '');
+                    }
                 }
                 return out;
             },

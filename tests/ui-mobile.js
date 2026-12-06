@@ -11,6 +11,7 @@ const box = (page, selector) => page.evaluate(sel => {
     return {
         left: Math.round(rect.left),
         right: Math.round(rect.right),
+        top: Math.round(rect.top),
         width: Math.round(rect.width),
         bottom: Math.round(rect.bottom)
     };
@@ -83,6 +84,31 @@ run(async page => {
         assert.ok(arrow.left >= 0 && arrow.right <= PHONE.width, `arrow should be on screen, saw ${JSON.stringify(arrow)}`);
     }
     assert.equal(await sidewaysScroll(page), PHONE.width, 'the project library should not scroll sideways');
+
+    // The compendium list is a fixed 40% column beside the editor on desktop; on a
+    // phone it stacks, and the character sheet fields stay inside the panel.
+    await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        await window.__test.seedCompendium(app.currentProject.id, [{
+            category: 'characters', title: 'Clara Vance', fields: { Personality: 'Guarded and precise' }
+        }]);
+        await app.openCompendium();
+    });
+    await page.waitForSelector('#compendium-panel.open');
+    await page.click('#compendium-panel .comp-category');
+    await page.click('#compendium-panel .comp-entry-title');
+    await page.waitForSelector('#compendium-panel .character-fields');
+    const panel = await box(page, '#compendium-panel');
+    const list = await box(page, '#compendium-panel .compendium-list');
+    const field = await box(page, '#compendium-panel .character-field-input');
+    assert.ok(panel.width <= PHONE.width, `the compendium should fit the screen, saw width=${panel.width}`);
+    assert.ok(list.width > panel.width * 0.6,
+        `the list should take the panel width instead of a 40% column, saw ${list.width} of ${panel.width}`);
+    assert.ok(field.top >= list.bottom - 1, 'the editor should stack under the list');
+    assert.ok(field.left >= panel.left && field.right <= panel.right + 1,
+        `the sheet fields should stay inside the panel, saw ${JSON.stringify(field)}`);
+    assert.equal(await sidewaysScroll(page), PHONE.width, 'the compendium should not scroll sideways');
+    await page.evaluate(() => window.__test.getApp().closeCompendium());
 
     // Desktop keeps the docked sidebar, the roomier editor and its own padding.
     await page.setViewportSize(DESKTOP);

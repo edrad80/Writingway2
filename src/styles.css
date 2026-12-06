@@ -627,6 +627,91 @@ body {
     cursor: pointer;
 }
 
+/* CSV import/export notice, sits between the compendium header and the body */
+.comp-csv-notice {
+    padding: 8px 16px;
+    font-size: 12px;
+    line-height: 1.4;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-secondary);
+}
+
+/* Split layout: entry list on the left, editor on the right */
+.compendium-panel-body {
+    min-height: 0;
+}
+
+/* Per-column entry fields (the columns of a CSV character sheet) */
+.character-fields {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: rgba(74, 158, 255, 0.04);
+    padding: 10px 12px;
+}
+
+.character-fields summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    list-style: none;
+}
+
+.character-fields summary::-webkit-details-marker {
+    display: none;
+}
+
+.character-fields summary::before {
+    content: '▸';
+    color: var(--accent);
+}
+
+.character-fields[open] summary::before {
+    content: '▾';
+}
+
+.character-field-count {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-secondary);
+}
+
+.character-field-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 10px;
+}
+
+.character-field-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.character-field-input {
+    width: 100%;
+    min-height: 56px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.45;
+    resize: vertical;
+}
+
+.character-field-input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
 .tag-input {
     padding: 8px 10px;
     background: var(--bg-primary);
@@ -2509,6 +2594,29 @@ html.light-mode .backup-warning-banner,
     .projects-actions .btn {
         padding: 10px 16px !important;
         font-size: 15px !important;
+    }
+
+    /* ---- Compendium ----
+       The list is a fixed 40% inline width next to the editor. Stack them and
+       let the whole panel scroll instead. */
+    .compendium-panel-body {
+        flex-direction: column;
+        height: auto !important;
+        overflow-y: auto;
+    }
+
+    .compendium-panel-body .compendium-list {
+        width: 100% !important;
+        max-height: 38dvh;
+        flex: 0 0 auto;
+    }
+
+    .slide-panel-header {
+        padding: 10px 12px;
+    }
+
+    .character-field-input {
+        font-size: 16px;
     }
 }
 

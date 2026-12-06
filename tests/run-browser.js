@@ -5,7 +5,7 @@ const readline = require('node:readline');
 const smoke = ['smoke.js'];
 const ui = ['ui-generation.js', 'ui-generation-retry.js', 'ui-move-scene.js', 'ui-sidebar.js',
     'ui-projects.js', 'unit-compendium.js', 'unit-normalizeOrders.js', 'unit-saveScene.js', 'ui-project-data.js',
-    'ui-motion.js', 'ui-save-db.js', 'ui-mobile.js'];
+    'ui-motion.js', 'ui-save-db.js', 'ui-mobile.js', 'ui-compendium-csv.js'];
 const mode = process.argv[2];
 const scripts = mode === 'smoke' ? smoke : mode === 'ui' ? ui : mode ? [mode] : [...smoke, ...ui];
 

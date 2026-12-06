@@ -47,7 +47,10 @@
             for (const ce of options.compendiumEntries) {
                 try {
                     const title = ce.title || ('entry ' + (ce.id || ''));
-                    const body = ce.body || ce.description || '';
+                    // Per-column sheet fields plus the free-text body.
+                    const body = (window.Compendium && typeof window.Compendium.entryText === 'function')
+                        ? window.Compendium.entryText(ce)
+                        : (ce.body || ce.description || '');
                     compendiumText += `\n-- ${title} --\n${body}\n`;
                 } catch (e) { /* ignore */ }
             }

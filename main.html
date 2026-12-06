@@ -29,6 +29,7 @@
     <script defer src="src/modules/scene-manager.js"></script>
     <script defer src="src/modules/beat-mentions.js"></script>
     <script defer src="src/modules/compendium-manager.js"></script>
+    <script defer src="src/modules/character-csv.js"></script>
     <script defer src="src/modules/ai-settings.js"></script>
     <script defer src="src/modules/github-backup.js"></script>
     <script defer src="src/modules/filesystem-save.js"></script>
@@ -1993,16 +1994,28 @@
         <!-- Compendium Slide Panel -->
         <div id="compendium-panel" class="slide-panel-right compendium-panel" :class="{ 'open': showCodexPanel }"
             x-cloak :aria-hidden="!showCodexPanel">
-            <div class="slide-panel-header">
+            <div class="slide-panel-header" style="flex-wrap:wrap;gap:8px;">
                 <h3 style="margin:0;">Compendium</h3>
-                <div style="display:flex;align-items:center;gap:12px;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                     <span x-show="compendiumDirty" x-cloak style="font-size:12px;color:var(--warning);">Unsaved changes</span>
+                    <button class="btn btn-secondary" @click="exportCharactersCsv()"
+                        title="Download every character as a CSV character sheet">Export CSV</button>
+                    <button class="btn btn-secondary" @click="$refs.characterCsvInput.click()"
+                        title="Add characters from a CSV character sheet">Import CSV</button>
+                    <input x-ref="characterCsvInput" type="file" accept=".csv,text/csv"
+                        @change="importCharactersCsv($event)" style="display:none">
                     <button class="btn btn-secondary" @click="closeCompendium()">Close</button>
                 </div>
             </div>
+            <div x-show="compendiumCsvNotice" x-cloak class="comp-csv-notice"
+                :style="compendiumCsvNoticeTone === 'error'
+                    ? 'color:#ff8a80;'
+                    : (compendiumCsvNoticeTone === 'info' ? 'color:var(--text-secondary);' : 'color:#66bb6a;')">
+                <span x-text="compendiumCsvNotice"></span>
+            </div>
             <div class="slide-panel-body">
-                <div style="display:flex;gap:12px;height:100%;">
-                    <div style="width:40%;overflow:auto;">
+                <div class="compendium-panel-body" style="display:flex;gap:12px;height:100%;">
+                    <div class="compendium-list" style="width:40%;overflow:auto;">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                             <strong style="color:var(--text-primary);">Categories</strong>
                         </div>
@@ -2032,7 +2045,7 @@
                                     </div>
                                 </div>
                                 <div x-show="openCompCategories.includes(cat) || compendiumSearchQuery" x-cloak style="margin-top:6px;">
-                                    <template x-for="e in (compendiumLists[cat] || []).filter(entry => !compendiumSearchQuery || entry.title.toLowerCase().includes(compendiumSearchQuery.toLowerCase()) || (entry.body && entry.body.toLowerCase().includes(compendiumSearchQuery.toLowerCase())))" :key="e.id">
+                                    <template x-for="e in (compendiumLists[cat] || []).filter(e => compEntryMatches(e, compendiumSearchQuery))" :key="e.id">
                                         <div class="comp-entry"
                                             :class="{ 'active': currentCompEntry && currentCompEntry.id === e.id }"
                                             tabindex="0">
@@ -2116,6 +2129,28 @@
                                         <input x-ref="compImageInput" type="file" accept="image/*"
                                             @change="setCompImageFromFile($event)" style="display:none">
                                     </label>
+
+                                    <!-- Structured per-column fields (CSV character sheet columns) -->
+                                    <template x-if="(compendiumFieldNames || []).length">
+                                        <details class="character-fields" open>
+                                            <summary>
+                                                <span>Entry details</span>
+                                                <span class="character-field-count"
+                                                    x-text="`${compendiumFilledCount()} / ${(compendiumFieldNames || []).length} filled`"></span>
+                                            </summary>
+                                            <template x-for="(name, fi) in (compendiumFieldNames || [])"
+                                                :key="name">
+                                                <div class="character-field-row">
+                                                    <label class="character-field-name" :for="`comp-field-${fi}`"
+                                                        x-text="name"></label>
+                                                    <textarea class="character-field-input" :id="`comp-field-${fi}`"
+                                                        :placeholder="`Add ${name.toLowerCase()}`"
+                                                        x-model="currentCompEntry.fields[name]"
+                                                        @input="updateCompendiumDirtyFlag()"></textarea>
+                                                </div>
+                                            </template>
+                                        </details>
+                                    </template>
 
                                     <!-- Body below the image -->
                                     <textarea x-model="currentCompEntry.body"

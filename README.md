@@ -41,6 +41,9 @@ It gives you:
 - Phone layout
   On a phone the sidebar becomes an off-canvas drawer opened from a **Scenes** button, and the editor, beat panel and workshop get the full screen width instead of a squeezed column.
 
+- Character sheet CSV
+  Compendium characters can be exported to a CSV character sheet and imported back, one column per character field, so a spreadsheet and the app stay in step.
+
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
 
@@ -268,6 +271,42 @@ These appear in the backup provider selector, but are not functional yet:
 - OneDrive
 - Google Drive
 
+## Character sheet CSV
+
+The Compendium can exchange characters with a spreadsheet. **Export CSV** in the Compendium header
+downloads every entry of the `characters` category as `<project> characters.csv`, and **Import CSV**
+reads one back.
+
+Each column is its own text field on the entry, so a sheet round trips instead of being flattened
+into one block of prose:
+
+| Column | Stored as |
+| --- | --- |
+| `Name` | the entry title |
+| `Category` | the category, matched against the app's list (blank or unknown means `characters`) |
+| `Tags` | the tag list, separated by `;` or `|`, capped at 10 |
+| `Summary` | the short summary |
+| `Notes` | the entry body |
+| every other column | one text field per column, edited in the entry under **Entry details** |
+
+The exported header is `Name`, `Category`, `Tags`, `Summary`, then the sheet columns `Role`,
+`Pronouns`, `Groups`, `Other Names`, `Personality`, `Motivations`, `Internal Conflict`,
+`Strengths`, `Weaknesses`, `Character Arc`, `Physical Description`, `Dialogue Style`, `Methods`,
+`Power & Resources`, `Relationship to Protagonist`, `Skills or Resources`, `Role in Story`,
+`Description`, `Function in Story` and `Notable Detail`, with `Notes` last. A column outside that
+list is kept as a field, exported after the standard columns and offered in the editor, so extra
+columns survive a round trip.
+
+On import, a row whose `Name` already exists in the same category updates that entry and every
+other row creates a new one. The app asks first and says how many entries it will create and
+replace; an entry of another category is never touched, even when the name matches. Files are
+standard RFC 4180 CSV, so quoted commas, escaped quotes, embedded newlines and CRLF line ends all
+parse, and the app writes CRLF too.
+
+Import and export cover the `characters` category. Other categories have no fixed column set yet,
+so their entries keep the free-text body alone. `tests/unit-character-csv.js` covers the format and
+the mapping, and `tests/ui-compendium-csv.js` covers the buttons and the field editor.
+
 ## Updates
 
 Writingway checks the latest commit on GitHub's `main` branch. If an update is available, download it from the app and restart with `start.bat` or `start.sh`. The launcher validates the staged archive and can restore the previous app files if installation fails or is interrupted. Project files, backup folders, and models are outside the update's install paths.
@@ -315,6 +354,7 @@ What is working now:
 
 - Writing and scene management
 - Compendium/worldbuilding
+- Character sheet CSV import and export
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp
