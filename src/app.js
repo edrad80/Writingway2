@@ -1093,17 +1093,13 @@ document.addEventListener('alpine:init', () => {
                         return;
                     }
 
-                    // If we have a summary prompt and AI is ready, use AI
-                    if (usePrompt && window.Generation && this.aiStatus === 'ready') {
+                    // A summary prompt the writer picked, the app's own instruction
+                    // when they have not, and the first sentences of the scene when
+                    // there is no AI to call. See buildSummaryPrompt in generation.js.
+                    if (window.Generation && this.aiStatus === 'ready') {
                         try {
                             this.summaryText = 'Generating summary...';
-                            const promptText = usePrompt.content || '';
-
-                            // Build proper messages array with system instruction and user content
-                            const messages = [
-                                { role: 'system', content: promptText },
-                                { role: 'user', content: `Please summarize the following scene text:\n\n${text}` }
-                            ];
+                            const messages = window.Generation.buildSummaryPrompt(text, usePrompt?.content || '');
 
                             let result = '';
                             await window.Generation.streamGeneration(messages, (token) => {
@@ -1207,19 +1203,15 @@ document.addEventListener('alpine:init', () => {
                         return;
                     }
 
-                    // If we have a summary prompt and AI is ready, use AI
-                    if (usePrompt && window.Generation && this.aiStatus === 'ready') {
+                    // A summary prompt the writer picked, the app's own instruction
+                    // when they have not, and the scene summaries themselves when
+                    // there is no AI to call.
+                    if (window.Generation && this.aiStatus === 'ready') {
                         try {
                             this.summaryText = 'Generating chapter summary...';
-                            const promptText = usePrompt.content || '';
+                            const messages = window.Generation.buildSummaryPrompt(sceneSummaries, usePrompt?.content || '', { chapter: true });
 
-                            // Build proper messages array with system instruction and user content
-                            const messages = [
-                                { role: 'system', content: promptText },
-                                { role: 'user', content: `Please create a cohesive chapter summary from these scene summaries:\n\n${sceneSummaries}` }
-                            ];
-
-                            console.log('🎯 Summarizing chapter with prompt:', usePrompt.title);
+                            console.log('🎯 Summarizing chapter with prompt:', usePrompt?.title || 'the built-in instruction');
                             console.log('📝 Chapter:', chapter.title);
                             console.log('📄 Scene summaries count:', chapter.scenes.filter(s => s.summary).length);
 

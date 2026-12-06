@@ -132,7 +132,14 @@ run(async page => {
     for (const user of asked) {
         assert.ok(user.includes('\n\nWrite about 500 words:'), 'a scene\'s worth of prose was asked for');
         assert.ok(user.includes('THE CHAPTER SO FAR:'), 'with the chapter written so far');
+        assert.ok(user.includes('HOW TO WRITE THIS PASSAGE:'), 'and the rules for writing the passage');
+        assert.match(user, /This is scene \d+ of 5 in "First chapter"\. The chapter is not finished after this scene/,
+            'each scene is told where it sits in the chapter, and that the chapter goes on');
+        assert.ok(user.includes('The scene has no prose in it yet: open it.'),
+            'a scene with nothing in it is opened rather than continued');
     }
+    assert.ok(asked[0].includes('This is scene 2 of 5 in "First chapter".'),
+        'the first scene written is the second of the chapter\'s five');
     assert.ok(asked[0].includes('\n\nBEAT TO EXPAND:\nSecond scene\n\n'),
         'the first scene written is the first one without prose');
     assert.ok(!asked[0].includes('CURRENT SCENE SO FAR:'),

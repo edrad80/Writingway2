@@ -3,11 +3,38 @@
 // - buildPrompt(beat, sceneContext, options) => string
 // - streamGeneration(prompt, onToken(token)) => Promise<void>
 (function () {
+    // How a point of view narrows what the model may show, written as the rule the
+    // model acts on rather than as the label the menu shows. A label on its own
+    // ("close third") leaves the model to guess, and the guess is usually a looser,
+    // more distant passage than the writer asked for.
+    function povMechanism(pov, name) {
+        const label = String(pov || '').toLowerCase();
+        const who = name || 'the protagonist';
+        if (label.includes('1st')) return `${who} tells it in their own voice: only what they know, notice and think.`;
+        if (label.includes('2nd')) return `The reader is addressed as ${who}, and sees only what ${who} sees.`;
+        if (label.includes('omniscient')) return "Any character's thoughts are open to you: move between them on purpose, never by accident.";
+        return `Stay inside ${who}: the scene holds only what ${who} can see, hear, feel, think and remember, ` +
+            "and never another character's thoughts.";
+    }
+
+    // What the default prose prompt asks for, in the order the model reads it.
+    // Each rule names the thing to do ("open on something the character can see")
+    // rather than the quality to reach for ("write vividly"), which is what a model
+    // can act on, and the last one heads off the construction models reach for most.
+    const CRAFT_RULES = [
+        'Open on something the point-of-view character can see, hear or feel.',
+        'Stay inside the beat. End where the beat ends, on a concrete action or image, not a summary, an aftermath or a moral.',
+        'Vary sentence length. Favour concrete nouns and strong verbs.',
+        'Describe only what this character would notice, and only as much as the moment needs.',
+        'Make who is speaking clear from what they do and how they talk, rather than from adverbs on the dialogue tag.',
+        'Say what a thing is, rather than reaching for a construction like "not just X, but Y".'
+    ];
+
     function buildPrompt(beat, sceneContext, options = {}) {
         const povName = (options.povCharacter && options.povCharacter.trim()) ? options.povCharacter.trim() : 'the protagonist';
         const tenseText = (options.tense === 'present') ? 'present tense' : 'past tense';
         const povText = options.pov || '3rd person limited';
-        const povSentence = `You are a co-author tasked with assisting your partner. You are writing a story from the point of view of ${povName} in ${tenseText}, in ${povText}.`;
+        const povSentence = `Point of view: ${povName}, ${tenseText}, ${povText}. ${povMechanism(povText, povName)}`;
 
         // Use custom system prompt if provided, otherwise fall back to default
         let systemPrompt;
@@ -18,12 +45,15 @@
                 .replace(/\{tense\}/gi, tenseText)
                 .replace(/\{pov\}/gi, povText);
         } else {
-            // Default fallback system prompt. A word target asks for a whole scene
-            // rather than the 2-3 paragraphs a single beat is worth.
-            const length = options.wordTarget > 0
-                ? `Write about ${options.wordTarget} words, a scene's worth, in as many paragraphs as it takes.`
-                : 'Write 2-3 paragraphs that bring the beat to life.';
-            systemPrompt = `${povSentence} You are a creative writing assistant. The author provides a BEAT (what happens next) and you expand it into vivid, engaging prose. ${length} Match the author's tone and style. Use sensory details. Show, don't tell.`;
+            // Default system prompt. The length is asked for once, in the request
+            // itself, rather than in two places that could disagree.
+            systemPrompt = "You are the author's co-writer on this story. You draft one passage at a time, " +
+                'and you answer with prose alone: no headings, no notes, no explanation.\n\n' +
+                `${povSentence}\n\n` +
+                "Carry the author's voice from the prose already in this scene: match how long their " +
+                'sentences run, how they punctuate dialogue, and how formal their words are. Do not reach ' +
+                'for a fancier word than the scene already uses.\n\n' +
+                'How to write the passage:\n' + CRAFT_RULES.map(rule => `- ${rule}`).join('\n');
         }
 
         let contextText = '';
@@ -115,6 +145,25 @@
         // Clean up extra whitespace
         cleanedBeat = cleanedBeat.replace(/\s+/g, ' ').trim();
 
+        // The rules again, immediately before the beat: the prose prompt, the story
+        // details and the references all sit between the system prompt and the
+        // request, so this is the last thing read before the beat itself. It is part
+        // of the request, so it is never given up to fit a budget.
+        const place = options.scenePosition
+            ? `This is scene ${options.scenePosition.index} of ${options.scenePosition.total}` +
+              (options.chapterTitle ? ` in "${options.chapterTitle}"` : '') +
+              '. The chapter is not finished after this scene: leave its question open.\n'
+            : '';
+        // A scene with no prose in it is opened rather than continued.
+        const opening = !String(sceneContext || '').trim()
+            ? 'The scene has no prose in it yet: open it.'
+            : 'Continue from the last line of the scene, without repeating it.';
+        blocks.push({
+            role: 'user', label: 'How to write this passage',
+            text: `\n\nHOW TO WRITE THIS PASSAGE:\n${povSentence}\n` +
+                `Stay inside the beat, and end on a concrete action or image.\n${place}${opening}`
+        });
+
         // A chapter draft asks for a scene's worth of prose; a single beat asks
         // for the next couple of paragraphs.
         const closing = options.wordTarget > 0
@@ -150,6 +199,39 @@
         // How big the prompt is, part by part, against the budget.
         if (budgets) result.budget = budgets.report(sent, wanted);
         return result;
+    }
+
+    // What the app asks for when the writer has saved no summary prompt of their
+    // own. A summary is read back as context by the prose steps, so it says what
+    // happens and leaves out how it was said.
+    const SUMMARY_INSTRUCTION = 'Summarize this scene in two or three sentences, in the present tense, ' +
+        'saying who is in it, what they want, what changes by the end, and where it leaves the ' +
+        'point-of-view character. Write plain facts, with no praise, questions or advice. Answer with ' +
+        'the summary alone.';
+
+    // The same, for a chapter summarized from the summaries of its scenes.
+    const CHAPTER_SUMMARY_INSTRUCTION = 'Summarize this chapter in one paragraph, in the present tense, ' +
+        'from the scene summaries below: what happens, in the order it happens, what the chapter turns ' +
+        'on, and where it leaves the point-of-view character. Write plain facts, with no praise, ' +
+        'questions or advice. Answer with the summary alone.';
+
+    /**
+     * The messages for a summary: the writer's own summary prompt when they have
+     * one, the app's own instruction when they have not.
+     * @param {string} text - The scene, or a chapter's scene summaries
+     * @param {string} [instruction] - The text of a saved summary prompt
+     * @param {Object} [options] - chapter: summarize a chapter, not a scene
+     * @returns {{role: string, content: string}[]}
+     */
+    function buildSummaryPrompt(text, instruction = '', { chapter = false } = {}) {
+        const saved = String(instruction || '').trim();
+        const ask = chapter
+            ? `Please create a cohesive chapter summary from these scene summaries:\n\n${text}`
+            : `Please summarize the following scene text:\n\n${text}`;
+        return [
+            { role: 'system', content: saved || (chapter ? CHAPTER_SUMMARY_INSTRUCTION : SUMMARY_INSTRUCTION) },
+            { role: 'user', content: ask }
+        ];
     }
 
     // Fall back to the app's default provider when the settings module is absent
@@ -637,8 +719,9 @@
      * @param {string} content - The prose already written for this scene
      * @param {boolean} [preview] - Build the prompt as the preview panel shows it
      * @param {Object} [extra] - chapterSoFar (the chapter's prose before this
-     *  scene), wordTarget (the words a whole scene should run to) and task (the
-     *  feature whose model the prompt budget follows)
+     *  scene), wordTarget (the words a whole scene should run to), task (the
+     *  feature whose model the prompt budget follows), and scenePosition with
+     *  chapterTitle (which scene of how many the chapter draft is on)
      * @returns {Promise<Object>} - The prompt, with `blocks` (every part of it, in
      *  order), `budget` (the size report), `budgetInfo` (the number it was sized
      *  against and where that number came from) and `proseInfo` (which prose
@@ -669,6 +752,10 @@
                 : '',
             chapterSoFar: extra.chapterSoFar || '',
             wordTarget: extra.wordTarget || 0,
+            // Where this scene sits in its chapter, when a chapter draft is writing
+            // it, so the prompt can say that the chapter is not finished here.
+            scenePosition: extra.scenePosition || null,
+            chapterTitle: extra.chapterTitle || '',
             // What the writer allows a prompt to run to, and whether context may be
             // given up to stay inside it. See src/modules/context-budget.js.
             budget: budgetInfo.tokens,
@@ -796,6 +883,7 @@
 
     window.Generation = {
         buildPrompt, buildBeatPrompt, streamGeneration, loadPromptHistory, generateFromBeat,
-        clearResult, cancel, leaveScene, retry, discard
+        clearResult, cancel, leaveScene, retry, discard,
+        povMechanism, buildSummaryPrompt, SUMMARY_INSTRUCTION, CHAPTER_SUMMARY_INSTRUCTION
     };
 })();

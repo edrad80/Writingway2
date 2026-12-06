@@ -173,8 +173,10 @@
                 : SCENE_WORDS;
 
             let written = '';
+            let position = 0;
             for (const entry of entries) {
                 signal.throwIfAborted();
+                position++;
                 if (entry.text.trim()) {
                     // A scene that already holds prose still counts as part of the
                     // chapter the next scene has to keep the thread of.
@@ -189,7 +191,11 @@
                     wordTarget: perScene,
                     // The chapter draft is its own feature, with its own provider and
                     // model, so its prompts follow that model's window.
-                    task: 'drafting'
+                    task: 'drafting',
+                    // Which scene of the chapter this is, so the prompt can say that
+                    // the chapter is not finished here.
+                    scenePosition: { index: position, total: entries.length },
+                    chapterTitle: title
                 });
                 signal.throwIfAborted();
 

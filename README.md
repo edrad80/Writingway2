@@ -636,6 +636,51 @@ scenes searches the one that is open and leaves the rest of the project alone.
 replacing every match, and `tests/ui-find-replace.js` covers the bar, the counts, stepping through
 the matches, replacing, and the scene that is saved against the scene that is not searched.
 
+## How the prose steps are asked
+
+The default prose prompt (used whenever the project has no custom system prompt for this category)
+sets the role, states the point of view as the rule it means, points the model at the writer's own
+voice, and lists the rules for the passage:
+
+- **The point of view is written out, not just named.** `close third` becomes *stay inside Clara: the
+  scene holds only what Clara can see, hear, feel, think and remember, and never another character's
+  thoughts*; `1st person` becomes *Clara tells it in their own voice*; `3rd person omniscient` opens any
+  character's thoughts, and `2nd person` addresses the reader as the character. The label the writer
+  chose still rides along, so both are in the prompt.
+- **The voice comes from the prose already in the scene**, which is where a model can actually read it:
+  match sentence length, how dialogue is punctuated, how formal the words are, and do not reach for a
+  fancier word than the scene already uses.
+- **Six rules, each naming the mechanism rather than the quality**: open on something the
+  point-of-view character can see, hear or feel; stay inside the beat and end on a concrete action or
+  image, not a summary, an aftermath or a moral; vary sentence length; describe only what this
+  character would notice; make who is speaking clear from action and voice rather than adverbs on the
+  dialogue tag; and say what a thing is rather than reaching for *not just X, but Y*.
+- **The length is asked for once**, in the request itself (`Write about 500 words:`), so no two
+  instructions can disagree about it.
+
+The rules are repeated in a part of its own, `How to write this passage`, as the last thing before the
+beat. That part is the request rather than reference material, so it is never given up to fit a
+budget, and it is one of the rows the prompt preview shows. It also says whether to open an empty
+scene or continue the one being written, and never to repeat the last line.
+
+A chapter draft says where it is in the chapter as well: `This is scene 2 of 5 in "First chapter". The
+chapter is not finished after this scene: leave its question open.` A custom prose prompt replaces the
+system half only — the role, the voice note and the rules — and the restated block still goes out, so a
+writer who wants different craft rules writes them into their own prompt.
+
+Scene and chapter summaries work the same way. A saved summary prompt is the instruction when the
+writer picks one (or has only one), and the app has an instruction of its own for a project that has
+no summary prompt at all: two or three sentences of plain fact in the present tense, and for a chapter
+one paragraph built from its scene summaries. A summary that comes back this way is fed to the prose
+steps as context, so it says what happens rather than how it is said. With no AI to call, or when the
+call fails, the summary box falls back to the scene's own first two sentences and a chapter to its
+scene summaries.
+
+`tests/gen-buildPrompt.js` covers the system prompt, the restated block, the chapter position line and
+the summary instructions, `tests/ui-summary.js` covers the built-in summary instruction, a saved
+prompt, the fallback and saving, and `tests/ui-chapter-draft.js` covers what each drafted scene is
+asked for.
+
 ## Prompt size and the context budget
 
 A prompt is assembled from the scene, the story details, the references the beat pulls in and the
@@ -823,6 +868,8 @@ What is working now:
 - Chapter outline CSV import and export
 - A chapter's own outline: its beats and scene titles, **Create scenes**, and the editable scene rows above the editor
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder
+- Prose prompts that say what to do: the point of view written out as its rule, the writer's own voice read from the scene, six rules for the passage, and the rules restated immediately before the beat
+- Summaries with an instruction of their own when the project has no summary prompt, and the scene's own first sentences when there is no AI to call
 - Prompt size and the context budget: the size line beside the beat, the part-by-part preview, and trimming the reference material to fit
 - Prompt budgets that follow the model: half the context window of the model each feature runs on, with the writer's own number for a model with no known window
 - Model lists that keep up with the providers: each picker offers only models its provider still serves, and a saved model that has been retired moves on to the model that replaced it

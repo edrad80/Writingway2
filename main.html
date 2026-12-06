@@ -1468,11 +1468,13 @@
                                     <div style="font-weight:600;font-size:13px;">
                                         Default
                                         <span x-show="prompts.filter(p => p.category === 'summary').length === 0"
-                                            style="font-size:11px;opacity:0.7;">(Heuristic)</span>
+                                            style="font-size:11px;opacity:0.7;">(Built-in)</span>
                                     </div>
                                     <div style="font-size:11px;opacity:0.8;">
                                         <span x-show="prompts.filter(p => p.category === 'summary').length > 0">First
-                                            summary prompt or fallback</span>
+                                            summary prompt, or the built-in instruction</span>
+                                        <span x-show="prompts.filter(p => p.category === 'summary').length === 0">The
+                                            app's own instruction, or the scene's first sentences when AI is off</span>
                                     </div>
                                 </div>
                                 <!-- Summary category prompts -->
