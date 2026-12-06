@@ -2547,6 +2547,119 @@ html.light-mode .backup-warning-banner,
     overflow-y: auto;
 }
 
+/* Rewrite modal: field labels, the word counts beside them, the prompt behind
+   the Prompt button, and the word-level view of what the model changed. */
+.rewrite-modal .rewrite-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.rewrite-modal .rewrite-count {
+    font-weight: 400;
+    color: var(--text-secondary);
+}
+
+.rewrite-modal .rewrite-input {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border-radius: 6px;
+    resize: vertical;
+}
+
+.rewrite-modal .rewrite-preview {
+    max-height: 160px;
+    overflow: auto;
+    margin: 0;
+    padding: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-primary);
+    color: var(--text-secondary);
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+
+.rewrite-modal .rewrite-diff {
+    max-height: 240px;
+    overflow: auto;
+    padding: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+.rewrite-modal .rewrite-diff .diff-add {
+    background: rgba(64, 180, 110, 0.28);
+    border-radius: 3px;
+}
+
+.rewrite-modal .rewrite-diff .diff-del {
+    background: rgba(220, 80, 80, 0.22);
+    border-radius: 3px;
+    text-decoration: line-through;
+}
+
+html.light-mode .rewrite-modal .rewrite-diff .diff-add,
+.light-mode .rewrite-modal .rewrite-diff .diff-add {
+    background: rgba(46, 160, 90, 0.32);
+}
+
+html.light-mode .rewrite-modal .rewrite-diff .diff-del,
+.light-mode .rewrite-modal .rewrite-diff .diff-del {
+    background: rgba(200, 60, 60, 0.26);
+}
+
+/* Find and replace, above the scene's text */
+.find-replace-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px clamp(12px, 4vw, 30px);
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-secondary);
+}
+
+.find-replace-bar .find-input {
+    min-width: 150px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.find-replace-bar .find-notice {
+    min-width: 84px;
+    font-size: 12px;
+}
+
+.find-replace-bar .find-option {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.find-replace-bar .btn {
+    padding: 6px 10px;
+    font-size: 12px;
+}
+
 /* Summary status dot shown next to scene titles */
 .summary-dot {
     display: inline-block;

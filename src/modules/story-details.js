@@ -1,9 +1,11 @@
-// Story details: the braindump, synopsis, genre and style of a project.
+// Story details: the braindump, synopsis, genre, style and style examples of a
+// project.
 //
 // They live on the project record (project.story) so they travel with a backup
 // or an export, they are edited in the Compendium panel, and they ride along
 // with every prose and workshop prompt, so the model knows what the story is
-// and how it should read.
+// and how it should read. The style examples are passages the author wants the
+// model to write like: style says what the voice is, the examples show it.
 //
 // The braindump is the raw seed the rest of the story is built from, so it is
 // not sent as prose context while a synopsis exists; it takes the synopsis's
@@ -11,10 +13,16 @@
 // defers to the braindump.
 (function () {
     // Everything stored on the project record.
-    const FIELDS = ['braindump', 'synopsis', 'genre', 'style'];
+    const FIELDS = ['braindump', 'synopsis', 'genre', 'style', 'styleExamples'];
     // What the prompts carry.
-    const PROMPT_FIELDS = ['synopsis', 'genre', 'style'];
-    const LABELS = { braindump: 'Braindump', synopsis: 'Synopsis', genre: 'Genre', style: 'Style' };
+    const PROMPT_FIELDS = ['synopsis', 'genre', 'style', 'styleExamples'];
+    const LABELS = {
+        braindump: 'Braindump',
+        synopsis: 'Synopsis',
+        genre: 'Genre',
+        style: 'Style',
+        styleExamples: 'Style examples'
+    };
 
     const text = value => String(value === undefined || value === null ? '' : value).trim();
 

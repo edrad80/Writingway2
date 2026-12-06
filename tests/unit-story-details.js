@@ -17,6 +17,13 @@ const story = load();
 test('the details become one prompt block, in a fixed order', () => {
     assert.equal(story.contextText({ synopsis: 'A heist.', genre: 'thriller', style: 'dry' }),
         'STORY DETAILS:\nSynopsis: A heist.\nGenre: thriller\nStyle: dry');
+    assert.equal(story.contextText({
+        synopsis: 'A heist.', genre: 'thriller', style: 'dry', styleExamples: 'The rain came sideways.'
+    }), 'STORY DETAILS:\nSynopsis: A heist.\nGenre: thriller\nStyle: dry\nStyle examples: The rain came sideways.',
+    'the style examples come last, after the style they stand for');
+    assert.equal(story.contextText({ styleExamples: 'The rain came sideways.' }),
+        'STORY DETAILS:\nStyle examples: The rain came sideways.',
+        'examples on their own are still a prompt block');
     assert.equal(story.contextText({ genre: 'thriller' }), 'STORY DETAILS:\nGenre: thriller',
         'a project with one field sends one line');
     assert.equal(story.contextText({ synopsis: '  A heist.  ' }), 'STORY DETAILS:\nSynopsis: A heist.',
@@ -38,17 +45,19 @@ test('the braindump stands in for the synopsis until there is one', () => {
         'once there is a synopsis, the notes behind it are left out');
     assert.equal(story.contextText({ braindump: 'A bell.', genre: 'mystery' }),
         'STORY DETAILS:\nBraindump: A bell.\nGenre: mystery');
-    assert.deepEqual(story.PROMPT_FIELDS, ['synopsis', 'genre', 'style'],
+    assert.deepEqual(story.PROMPT_FIELDS, ['synopsis', 'genre', 'style', 'styleExamples'],
         'the braindump is not a prompt field of its own');
 });
 
 test('the fields and their labels are the ones the panel shows', () => {
-    assert.deepEqual(story.FIELDS, ['braindump', 'synopsis', 'genre', 'style']);
-    assert.deepEqual(story.LABELS,
-        { braindump: 'Braindump', synopsis: 'Synopsis', genre: 'Genre', style: 'Style' });
+    assert.deepEqual(story.FIELDS, ['braindump', 'synopsis', 'genre', 'style', 'styleExamples']);
+    assert.deepEqual(story.LABELS, {
+        braindump: 'Braindump', synopsis: 'Synopsis', genre: 'Genre', style: 'Style',
+        styleExamples: 'Style examples'
+    });
     assert.deepEqual(story.filled({
-        braindump: 'Notes.', synopsis: 'A heist.', genre: '   ', style: 'dry'
-    }), { braindump: 'Notes.', synopsis: 'A heist.', style: 'dry' },
+        braindump: 'Notes.', synopsis: 'A heist.', genre: '   ', style: 'dry', styleExamples: 'Rain.'
+    }), { braindump: 'Notes.', synopsis: 'A heist.', style: 'dry', styleExamples: 'Rain.' },
     'blank fields are dropped, the order is kept');
     assert.deepEqual(story.filled(), {});
 });
@@ -70,17 +79,21 @@ test('the prompts read the editor while it belongs to the open project', () => {
 });
 
 test('opening a project fills the editor and clears the save line', () => {
-    const project = { id: 'p1', story: { synopsis: 'Saved.', style: 'dry', braindump: 'Notes.' } };
+    const project = {
+        id: 'p1',
+        story: { synopsis: 'Saved.', style: 'dry', braindump: 'Notes.', styleExamples: 'Rain.' }
+    };
     const app = { currentProject: project, storyDetails: {}, storyDetailsProjectId: '', storySaveStatus: 'Save failed' };
     story.load(app);
     assert.deepEqual(app.storyDetails,
-        { braindump: 'Notes.', synopsis: 'Saved.', genre: '', style: 'dry' });
+        { braindump: 'Notes.', synopsis: 'Saved.', genre: '', style: 'dry', styleExamples: 'Rain.' });
     assert.equal(app.storyDetailsProjectId, 'p1');
     assert.equal(app.storySaveStatus, '');
 
     const closed = { currentProject: null, storyDetails: app.storyDetails, storyDetailsProjectId: 'p1', storySaveStatus: 'Saved' };
     story.load(closed);
-    assert.deepEqual(closed.storyDetails, { braindump: '', synopsis: '', genre: '', style: '' },
+    assert.deepEqual(closed.storyDetails,
+        { braindump: '', synopsis: '', genre: '', style: '', styleExamples: '' },
         'no project, no details');
     assert.equal(closed.storyDetailsProjectId, '');
 });

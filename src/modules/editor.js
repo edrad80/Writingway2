@@ -5,6 +5,117 @@
 
 (function () {
     const rewrites = new WeakMap();
+
+    // The named rewrite styles offered in the modal. Each one is the instruction
+    // the model is given; 'custom' hands that sentence to the author instead.
+    const REWRITE_PRESETS = [
+        {
+            id: 'tighter',
+            label: 'Tighter',
+            instruction: 'Rewrite the passage to be tighter: cut clutter, filler and repeated words, ' +
+                'sharpen the verbs, and keep the same meaning, voice and events.'
+        },
+        {
+            id: 'descriptive',
+            label: 'More descriptive',
+            instruction: 'Rewrite the passage with more description: add concrete sensory detail and ' +
+                'specific nouns, without adding events or changing what happens.'
+        },
+        {
+            id: 'show',
+            label: "Show, don't tell",
+            instruction: 'Rewrite the passage to show rather than tell: turn stated feelings and ' +
+                'conclusions into action, gesture, dialogue and detail the reader can see.'
+        }
+    ];
+    const REWRITE_DEFAULT_INSTRUCTION = 'Rewrite the following passage to be more vivid and polished ' +
+        'while preserving its meaning and details. Keep roughly the same length.';
+
+    // Roughly how many tokens a whole passage needs: the model answers near the
+    // length of the original, so the app-wide setting (about a paragraph) would
+    // cut a longer selection short. Four tokens per word leaves room to spare.
+    const REWRITE_TOKEN_CEILING = 8000;
+    function rewriteTokenRoom(text) {
+        const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+        return Math.min(REWRITE_TOKEN_CEILING, Math.max(300, words * 4));
+    }
+
+    // A word-level diff of what the model changed, so the author can read the
+    // rewrite before accepting it. Each token is a word with the whitespace that
+    // follows it, so the passage can be rebuilt exactly as it was.
+    const DIFF_TOKEN_LIMIT = 800;
+    function tokenizeForDiff(text) {
+        return (String(text === undefined || text === null ? '' : text).match(/\S+\s*/g) || [])
+            .map(token => ({ word: token.trim(), text: token }));
+    }
+
+    /**
+     * The runs that turn the original text into the rewritten one.
+     * @param {string} original
+     * @param {string} rewritten
+     * @returns {Array<{type: string, text: string}>|null} - 'same', 'add' and
+     *  'del' runs, or null when a side is too long to diff
+     */
+    function diffWords(original, rewritten) {
+        const from = tokenizeForDiff(original);
+        const to = tokenizeForDiff(rewritten);
+        if (!from.length && !to.length) return [];
+        if (from.length > DIFF_TOKEN_LIMIT || to.length > DIFF_TOKEN_LIMIT) return null;
+
+        // Longest common subsequence, read back as a walk from the start.
+        const width = to.length + 1;
+        const lengths = new Int32Array((from.length + 1) * width);
+        for (let i = from.length - 1; i >= 0; i--) {
+            for (let j = to.length - 1; j >= 0; j--) {
+                lengths[i * width + j] = from[i].word === to[j].word
+                    ? lengths[(i + 1) * width + j + 1] + 1
+                    : Math.max(lengths[(i + 1) * width + j], lengths[i * width + j + 1]);
+            }
+        }
+
+        const runs = [];
+        const push = (type, text) => {
+            const last = runs[runs.length - 1];
+            if (last && last.type === type) last.text += text;
+            else runs.push({ type, text });
+        };
+        let i = 0;
+        let j = 0;
+        while (i < from.length && j < to.length) {
+            if (from[i].word === to[j].word) {
+                push('same', from[i].text);
+                i++;
+                j++;
+            } else if (lengths[(i + 1) * width + j] >= lengths[i * width + j + 1]) {
+                push('del', from[i].text);
+                i++;
+            } else {
+                push('add', to[j].text);
+                j++;
+            }
+        }
+        while (i < from.length) push('del', from[i++].text);
+        while (j < to.length) push('add', to[j++].text);
+        return runs;
+    }
+
+    /**
+     * The instruction the modal is asking for: a saved prompt wins over the
+     * style, and an empty custom instruction falls back to the default.
+     * @param {Object} app - Alpine app instance
+     * @returns {string}
+     */
+    function resolveRewriteInstruction(app) {
+        const saved = (app?.prompts || []).find(p => p.id === app.selectedRewritePromptId);
+        const savedText = String(saved?.content || '').trim();
+        if (savedText) return savedText;
+        if (app?.rewritePresetId === 'custom') {
+            return String(app.rewriteCustomInstruction || '').trim() || REWRITE_DEFAULT_INSTRUCTION;
+        }
+        const preset = REWRITE_PRESETS.find(p => p.id === app?.rewritePresetId);
+        return preset ? preset.instruction : REWRITE_DEFAULT_INSTRUCTION;
+    }
+
     const Editor = {
         /**
          * Count words in text (strips HTML tags)
@@ -148,10 +259,15 @@
                 app.rewriteScene = app.currentScene;
                 app.rewriteSourceContent = app.currentScene?.content;
                 app.rewriteOutput = '';
+                app.rewriteDiff = null;
+                app.showRewriteDiff = false;
                 app.rewritePromptPreview = '';
+                app.showRewritePromptPreview = false;
                 app.rewriteInProgress = false;
                 app.showRewriteModal = true;
                 app.showRewriteBtn = false;
+                // Have the exact prompt ready behind the "Prompt" button.
+                this.buildRewritePrompt(app);
             } catch (e) {
                 console.error('handleRewriteButtonClick error', e);
             }
@@ -164,21 +280,8 @@
          */
         buildRewritePrompt(app) {
             try {
-                // Show the rewrite prompt list for selection
-                app.showRewritePromptList = true;
-
-                // If a rewrite prompt is selected, use it
-                let rewritePrompt = '';
-                if (app.selectedRewritePromptId) {
-                    const selected = app.prompts.find(p => p.id === app.selectedRewritePromptId);
-                    if (selected && selected.content) {
-                        rewritePrompt = selected.content;
-                    }
-                }
-
-                // Build the full prompt
-                let prompt = rewritePrompt || 'Rewrite the following passage to be more vivid and polished while preserving its meaning and details. Keep roughly the same length.';
-                prompt += '\n\nORIGINAL TEXT:\n' + app.rewriteOriginalText + '\n\nREWRITTEN TEXT:';
+                const prompt = resolveRewriteInstruction(app) + '\n\nORIGINAL TEXT:\n' +
+                    app.rewriteOriginalText + '\n\nREWRITTEN TEXT:';
                 app.rewritePromptPreview = prompt;
                 return prompt;
             } catch (e) {
@@ -197,6 +300,8 @@
             const controller = new AbortController();
             rewrites.set(key, controller);
             app.rewriteOutput = '';
+            app.rewriteDiff = null;
+            app.showRewriteDiff = false;
             app.rewriteInProgress = true;
             try {
                 const result = await window.Generation.streamGeneration(this.buildRewritePrompt(app), token => {
@@ -204,9 +309,17 @@
                     if (app.currentScene !== app.rewriteScene) controller.abort();
                     controller.signal.throwIfAborted();
                     app.rewriteOutput += token;
-                }, app, { signal: controller.signal, task: 'writing' });
-                if (!controller.signal.aborted && ['length', 'MAX_TOKENS'].includes(result?.finishReason)) {
-                    alert('The response reached Max Length and may be incomplete.');
+                }, app, {
+                    signal: controller.signal,
+                    task: 'writing',
+                    // A whole passage needs more room than the app-wide setting.
+                    maxTokens: rewriteTokenRoom(app.rewriteOriginalText)
+                });
+                if (!controller.signal.aborted) {
+                    app.rewriteDiff = diffWords(app.rewriteOriginalText, app.rewriteOutput);
+                    if (['length', 'MAX_TOKENS'].includes(result?.finishReason)) {
+                        alert('The response reached Max Length and may be incomplete.');
+                    }
                 }
             } catch (error) {
                 if (!controller.signal.aborted) {
@@ -237,12 +350,27 @@
                 if (editor && editor.tagName === 'TEXTAREA') {
                     // Replace text in textarea using stored selection indices
                     if (app.rewriteTextareaStart !== null && app.rewriteTextareaEnd !== null) {
-                        const before = app.currentScene.content.substring(0, app.rewriteTextareaStart);
+                        const from = app.rewriteTextareaStart;
+                        const before = app.currentScene.content.substring(0, from);
                         const after = app.currentScene.content.substring(app.rewriteTextareaEnd);
-                        app.currentScene.content = before + app.rewriteOutput + after;
+                        const accepted = app.rewriteOutput;
+                        app.currentScene.content = before + accepted + after;
 
                         // Save the scene
                         await app.saveScene();
+
+                        // Leave the accepted words selected, so the author sees
+                        // what landed and can keep editing from there.
+                        const to = from + accepted.length;
+                        const showAccepted = () => {
+                            const area = document.querySelector('.editor-textarea');
+                            if (!area || area.tagName !== 'TEXTAREA') return;
+                            if (app.currentScene.content.substring(from, to) !== accepted) return;
+                            area.focus();
+                            area.setSelectionRange(from, to);
+                        };
+                        if (typeof app.$nextTick === 'function') app.$nextTick(showAccepted);
+                        else setTimeout(showAccepted, 0);
                     }
                 } else if (app.rewriteSelectionRange) {
                     // Fallback for contenteditable (if ever used)
@@ -262,6 +390,11 @@
                 app.showRewriteModal = false;
                 app.rewriteOriginalText = '';
                 app.rewriteOutput = '';
+                app.rewriteDiff = null;
+                app.rewritePromptPreview = '';
+                app.showRewritePromptPreview = false;
+                app.rewriteScene = null;
+                app.rewriteSourceContent = null;
                 app.rewriteSelectionRange = null;
                 app.rewriteTextareaStart = null;
                 app.rewriteTextareaEnd = null;
@@ -276,6 +409,7 @@
          */
         retryRewrite(app) {
             app.rewriteOutput = '';
+            app.rewriteDiff = null;
             this.performRewrite(app);
         },
 
@@ -292,15 +426,23 @@
             app.rewriteSourceContent = null;
             app.rewriteSelectionRange = null;
             app.showRewriteModal = false;
-            app.showRewritePromptList = false;
+            app.showRewritePromptPreview = false;
             app.selectedRewritePromptId = null;
             app.rewriteOriginalText = '';
             app.rewriteOutput = '';
+            app.rewriteDiff = null;
             app.rewritePromptPreview = '';
             app.rewriteTextareaStart = null;
             app.rewriteTextareaEnd = null;
         }
     };
+
+    // Expose the named styles and the diff for callers and tests.
+    Editor.REWRITE_PRESETS = REWRITE_PRESETS;
+    Editor.REWRITE_DEFAULT_INSTRUCTION = REWRITE_DEFAULT_INSTRUCTION;
+    Editor.rewriteTokenRoom = rewriteTokenRoom;
+    Editor.diffWords = diffWords;
+    Editor.resolveRewriteInstruction = resolveRewriteInstruction;
 
     // Expose globally for Alpine.js
     window.Editor = Editor;

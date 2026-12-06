@@ -63,6 +63,17 @@ function setupWatchers(app) {
             window.AISettings.saveGenerationParams(app);
         }
     });
+
+    // The find bar searches the open scene, so its count belongs to that scene.
+    // The watcher fires on edits too, and an edit is not a change of scene.
+    let findSceneId = null;
+    app.$watch('currentScene', scene => {
+        const id = scene ? scene.id : null;
+        if (id === findSceneId) return;
+        findSceneId = id;
+        if (!app.showFindReplace || !window.FindReplace) return;
+        window.FindReplace.count(app);
+    });
 }
 
 // Expose globally for Alpine.js

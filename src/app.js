@@ -378,6 +378,61 @@ document.addEventListener('alpine:init', () => {
                 if (window.Editor) window.Editor.discardRewrite(this);
             },
 
+            // The named rewrite styles (Tighter, More descriptive, Show don't
+            // tell), a choice of custom instruction, and any saved rewrite
+            // prompts, which are offered after them.
+            get rewritePresets() {
+                return (window.Editor && window.Editor.REWRITE_PRESETS) || [];
+            },
+
+            get rewriteSavedPrompts() {
+                return (this.prompts || []).filter(prompt => prompt.category === 'rewrite');
+            },
+
+            // One line above the answer: how long it was and how long it is now.
+            rewriteChangeSummary() {
+                if (!this.rewriteOutput || this.rewriteInProgress) return '';
+                const runs = this.rewriteDiff || [];
+                const unchanged = runs.length > 0 && runs.every(run => run.type === 'same');
+                return `${this.countWords(this.rewriteOriginalText)} words → ` +
+                    `${this.countWords(this.rewriteOutput)} words${unchanged ? ', unchanged' : ''}`;
+            },
+
+            // Find and Replace in the open scene, delegated to FindReplace.
+            toggleFindReplace() {
+                if (window.FindReplace) window.FindReplace.toggle(this);
+            },
+
+            closeFindReplace() {
+                if (this.showFindReplace) this.toggleFindReplace();
+            },
+
+            countFindMatches() {
+                if (window.FindReplace) window.FindReplace.count(this);
+            },
+
+            findNext() {
+                if (window.FindReplace) window.FindReplace.step(this, 1);
+            },
+
+            findPrevious() {
+                if (window.FindReplace) window.FindReplace.step(this, -1);
+            },
+
+            // Enter steps forward through the matches, Shift+Enter back.
+            findStepFromKey(event) {
+                if (event && event.shiftKey) this.findPrevious();
+                else this.findNext();
+            },
+
+            async replaceCurrentMatch() {
+                if (window.FindReplace) await window.FindReplace.replaceCurrent(this);
+            },
+
+            async replaceAllMatches() {
+                if (window.FindReplace) await window.FindReplace.replaceAllMatches(this);
+            },
+
             // AI Configuration Functions - delegated to AISettings
             async fetchRuntimeInfo() {
                 try {

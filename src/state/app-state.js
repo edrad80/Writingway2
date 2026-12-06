@@ -222,7 +222,7 @@ function createAppState() {
         // ========== Story Details (braindump, synopsis, genre, style) ==========
         // Edited in the Compendium panel and sent with every prose and workshop
         // prompt. The saved copy lives on the project record as project.story.
-        storyDetails: { braindump: '', synopsis: '', genre: '', style: '' },
+        storyDetails: { braindump: '', synopsis: '', genre: '', style: '', styleExamples: '' },
         storyDetailsProjectId: '', // The project storyDetails was loaded from
         storySaveStatus: '', // Result of the last story details save
         // Story bible generation: which step is running, and how it went
@@ -410,11 +410,29 @@ function createAppState() {
         rewriteOutput: '',
         rewriteInProgress: false,
         rewritePromptPreview: '',
-        showRewritePromptList: false,
+        showRewritePromptPreview: false,
+        // A named style from Editor.REWRITE_PRESETS, or 'custom' for the
+        // author's own instruction; a saved prompt wins over both.
+        rewritePresetId: 'tighter',
+        rewriteCustomInstruction: '',
+        // What the model changed, as same/add/del runs, or null when the answer
+        // is too long to diff.
+        rewriteDiff: null,
+        showRewriteDiff: false,
         selectedRewritePromptId: null,
         // Track last mouseup info to avoid treating selection mouseup as an explicit click
         _lastMouseUpTargetTag: null,
         _lastMouseUpTime: 0,
+
+        // ========== Find and Replace in the Open Scene ==========
+        showFindReplace: false,
+        findQuery: '',
+        findReplaceText: '',
+        findMatchCase: false,
+        findWholeWord: false,
+        // Which match the editor is on, or -1 when it is not on one.
+        findActiveIndex: -1,
+        findNotice: '',
 
         // ========== Computed Properties ==========
         get hasWorkshopSessions() {

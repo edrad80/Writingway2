@@ -30,6 +30,8 @@
     <script defer src="src/state/watchers.js"></script>
     <!-- Phase 3 Refactoring: Editor functionality extracted -->
     <script defer src="src/modules/editor.js"></script>
+    <!-- Find and replace inside the open scene -->
+    <script defer src="src/modules/find-replace.js"></script>
     <!-- Phase 4 Refactoring: Context panel extracted -->
     <script defer src="src/modules/context-panel.js"></script>
     <!-- What a prompt may run to: the model's context window, or the writer's number -->
@@ -605,6 +607,13 @@
                             <span x-show="showMarkdownPreview">✏️ Edit</span>
                         </button>
 
+                        <!-- Find and Replace in this scene -->
+                        <button @click="toggleFindReplace()" class="btn btn-secondary"
+                            :class="{ 'btn-primary': showFindReplace }"
+                            title="Find and replace in this scene (Ctrl+F)">
+                            🔍 Find
+                        </button>
+
                         <div x-show="saveNotice" x-cloak
                             style="font-size:12px;font-weight:600;margin-left:8px;"
                             :style="saveNoticeTone === 'error'
@@ -729,11 +738,40 @@
                                                 </template>
                                             </div>
                                         </div>
+                                        <!-- Find and replace over this scene's text, and only this scene -->
+                                        <div x-show="showFindReplace" x-cloak class="find-replace-bar"
+                                            @keydown.escape="closeFindReplace()">
+                                            <input id="findQueryInput" type="text" class="find-input"
+                                                placeholder="Find in this scene" x-model="findQuery"
+                                                @input="countFindMatches()"
+                                                @keydown.enter.prevent="findStepFromKey($event)"
+                                                aria-label="Find in this scene">
+                                            <span class="find-notice" x-text="findNotice"></span>
+                                            <button class="btn btn-secondary" @click="findPrevious()"
+                                                title="Previous match">Prev</button>
+                                            <button class="btn btn-secondary" @click="findNext()"
+                                                title="Next match">Next</button>
+                                            <input type="text" class="find-input" placeholder="Replace with"
+                                                x-model="findReplaceText" aria-label="Replace with">
+                                            <button class="btn btn-secondary" @click="replaceCurrentMatch()"
+                                                title="Replace the match the editor is on">Replace</button>
+                                            <button class="btn btn-secondary" @click="replaceAllMatches()"
+                                                title="Replace every match in this scene">Replace all</button>
+                                            <label class="find-option"><input type="checkbox" x-model="findMatchCase"
+                                                    @change="countFindMatches()"> Match case</label>
+                                            <label class="find-option"><input type="checkbox" x-model="findWholeWord"
+                                                    @change="countFindMatches()"> Whole word</label>
+                                            <button class="btn btn-secondary" @click="closeFindReplace()"
+                                                title="Close find and replace">Close</button>
+                                        </div>
+
                                         <!-- Edit Mode: Textarea -->
                                         <textarea x-show="!showMarkdownPreview" class="editor-textarea"
                                             :class="{ 'has-generated-text': showGeneratedHighlight }"
                                             @input="onEditorChange($event); handleAutoReplace($event)"
-                                            @paste="handlePaste" x-model="currentScene.content"
+                                            @keydown.ctrl.f.prevent="toggleFindReplace()"
+                                            @keydown.escape="closeFindReplace()" @paste="handlePaste"
+                                            x-model="currentScene.content"
                                             style="outline:none;direction:ltr;resize:none;" dir="ltr"
                                             placeholder="Start writing your scene here..."></textarea>
 
@@ -1073,42 +1111,67 @@
 
                 <div class="modal-body">
                     <div style="margin-bottom:16px;">
-                        <label
-                            style="display:block;margin-bottom:6px;font-size:13px;font-weight:600;color:var(--text-primary);">Original
-                            text</label>
-                        <textarea readonly :value="rewriteOriginalText"
-                            style="width:100%;height:120px;padding:10px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;resize:vertical;"></textarea>
+                        <label class="rewrite-label">Original text <span class="rewrite-count"
+                                x-text="countWords(rewriteOriginalText) + ' words'"></span></label>
+                        <textarea readonly :value="rewriteOriginalText" class="rewrite-input"
+                            style="height:120px;"></textarea>
                     </div>
 
-                    <div style="display:flex;gap:8px;margin-bottom:16px;">
-                        <button class="btn btn-secondary" @click="buildRewritePrompt()"
-                            :disabled="rewriteInProgress">Prompt</button>
-                        <button class="btn btn-primary" @click="performRewrite()" :disabled="rewriteInProgress">
-                            <span x-show="!rewriteInProgress">Rewrite</span>
-                            <span x-show="rewriteInProgress">Rewriting...</span>
-                        </button>
+                    <div style="margin-bottom:16px;">
+                        <label class="rewrite-label" for="rewritePresetSelect">Rewrite style</label>
+                        <select id="rewritePresetSelect" x-model="rewritePresetId" @change="buildRewritePrompt()"
+                            class="rewrite-input">
+                            <template x-for="preset in rewritePresets" :key="preset.id">
+                                <option :value="preset.id" x-text="preset.label"></option>
+                            </template>
+                            <option value="custom">Custom instruction</option>
+                        </select>
+                        <textarea x-show="rewritePresetId === 'custom'" x-model="rewriteCustomInstruction"
+                            @change="buildRewritePrompt()" class="rewrite-input" style="height:70px;margin-top:8px;"
+                            placeholder="Say how the passage should change..."></textarea>
                     </div>
 
-                    <div x-show="showRewritePromptList" style="margin-bottom:16px;">
-                        <label
-                            style="display:block;margin-bottom:6px;font-size:13px;font-weight:600;color:var(--text-primary);">Select
-                            rewrite prompt</label>
-                        <select x-model="selectedRewritePromptId" @change="buildRewritePrompt()"
-                            style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
-                            <option value="">Default rewrite prompt</option>
-                            <template x-for="pr in prompts.filter(p => p.category === 'rewrite')" :key="pr.id">
+                    <div x-show="rewriteSavedPrompts.length" style="margin-bottom:16px;">
+                        <label class="rewrite-label" for="rewriteSavedPromptSelect">Saved prompt <span
+                                class="rewrite-count">(optional, used instead of the style)</span></label>
+                        <select id="rewriteSavedPromptSelect" x-model="selectedRewritePromptId"
+                            @change="buildRewritePrompt()" class="rewrite-input">
+                            <option value="">None</option>
+                            <template x-for="pr in rewriteSavedPrompts" :key="pr.id">
                                 <option :value="pr.id" x-text="pr.title"></option>
                             </template>
                         </select>
                     </div>
 
+                    <div style="display:flex;gap:8px;margin-bottom:16px;">
+                        <button class="btn btn-primary" @click="performRewrite()" :disabled="rewriteInProgress">
+                            <span x-show="!rewriteInProgress">Rewrite</span>
+                            <span x-show="rewriteInProgress">Rewriting...</span>
+                        </button>
+                        <button class="btn btn-secondary"
+                            @click="showRewritePromptPreview = !showRewritePromptPreview"
+                            x-text="showRewritePromptPreview ? 'Hide prompt' : 'Prompt'"></button>
+                    </div>
+
+                    <div x-show="showRewritePromptPreview" style="margin-bottom:16px;">
+                        <pre class="rewrite-preview" x-text="rewritePromptPreview"></pre>
+                    </div>
+
                     <div style="margin-bottom:16px;">
-                        <label
-                            style="display:block;margin-bottom:6px;font-size:13px;font-weight:600;color:var(--text-primary);">Rewritten
-                            text</label>
-                        <textarea readonly :value="rewriteOutput"
-                            style="width:100%;height:180px;padding:10px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;resize:vertical;"
-                            placeholder="Rewritten text will appear here..."></textarea>
+                        <label class="rewrite-label">Rewritten text <span class="rewrite-count"
+                                x-text="rewriteChangeSummary()"></span></label>
+                        <textarea x-show="!showRewriteDiff" readonly :value="rewriteOutput" class="rewrite-input"
+                            style="height:200px;" placeholder="Rewritten text will appear here..."></textarea>
+                        <div x-show="showRewriteDiff" class="rewrite-diff"><template
+                                x-for="(run, index) in (rewriteDiff || [])" :key="index"><span
+                                    :class="run.type === 'add' ? 'diff-add' : (run.type === 'del' ? 'diff-del' : '')"
+                                    x-text="run.text"></span></template></div>
+                        <div style="margin-top:8px;" x-show="rewriteOutput && !rewriteInProgress">
+                            <button class="btn btn-secondary" x-show="!showRewriteDiff" @click="showRewriteDiff = true">
+                                Show what changed</button>
+                            <button class="btn btn-secondary" x-show="showRewriteDiff" @click="showRewriteDiff = false">
+                                Plain text</button>
+                        </div>
                     </div>
 
                     <div style="display:flex;gap:8px;justify-content:flex-end;">
@@ -2229,8 +2292,8 @@
                             <span class="story-count" x-text="storyDetailsCount()"></span>
                         </summary>
                         <p style="margin:6px 0 0;font-size:12px;color:var(--text-secondary);line-height:1.4;">
-                            The synopsis, genre and style are sent with every prose and workshop prompt.
-                            Everything here is saved with the project.
+                            The synopsis, genre, style and style examples are sent with every prose and workshop
+                            prompt. Everything here is saved with the project.
                         </p>
                         <div class="story-row">
                             <label for="storyBraindump">Braindump</label>
@@ -2260,6 +2323,13 @@
                                 <input id="storyStyle" type="text" placeholder="e.g. close third, dry and spare"
                                     x-model="storyDetails.style" @change="saveStoryDetails()">
                             </div>
+                        </div>
+                        <div class="story-row">
+                            <label for="storyStyleExamples">Style examples</label>
+                            <textarea id="storyStyleExamples" rows="4"
+                                placeholder="Paste a passage or two you would like the prose to read like"
+                                x-model="storyDetails.styleExamples"
+                                @change="saveStoryDetails()"></textarea>
                         </div>
                         <!-- Story bible: each button builds the next part of the story notes -->
                         <div class="story-generate">

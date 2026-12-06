@@ -1,6 +1,7 @@
-// Story details: the synopsis, genre and style edited in the Compendium panel,
-// saved onto the project and sent with every prose and workshop prompt. The same
-// test covers the `notes` category living on as `synopsis`.
+// Story details: the synopsis, genre, style and style examples edited in the
+// Compendium panel, saved onto the project and sent with every prose and
+// workshop prompt. The same test covers the `notes` category living on as
+// `synopsis`.
 const assert = require('node:assert/strict');
 const { run, openProject } = require('./browser-fixture');
 
@@ -9,12 +10,13 @@ const BRAINDUMP = '#storyBraindump';
 const SYNOPSIS = '#storySynopsis';
 const GENRE = '#storyGenre';
 const STYLE = '#storyStyle';
+const STYLE_EXAMPLES = '#storyStyleExamples';
 
 const savedStory = (page, projectId) =>
     page.evaluate(async id => (await db.projects.get(id)).story || null, projectId);
 
 const fieldValues = page =>
-    Promise.all([BRAINDUMP, SYNOPSIS, GENRE, STYLE].map(sel => page.locator(sel).inputValue()));
+    Promise.all([BRAINDUMP, SYNOPSIS, GENRE, STYLE, STYLE_EXAMPLES].map(sel => page.locator(sel).inputValue()));
 
 const countLabel = async page => (await page.locator('.story-details .story-count').textContent()).trim();
 
@@ -46,7 +48,7 @@ async function openCompendium(page, mode = 'characters') {
 // One field at a time: each saves itself when it loses focus.
 async function setStory(page, values) {
     for (const [selector, value] of [[BRAINDUMP, values.braindump], [SYNOPSIS, values.synopsis],
-        [GENRE, values.genre], [STYLE, values.style]]) {
+        [GENRE, values.genre], [STYLE, values.style], [STYLE_EXAMPLES, values.styleExamples]]) {
         if (value === undefined) continue;
         await page.fill(selector, value);
         await page.locator(selector).blur();
@@ -55,6 +57,7 @@ async function setStory(page, values) {
 }
 
 const STORY = 'A betting scandal in a city that never sleeps.';
+const EXAMPLES = 'Rain on the window. Nobody spoke for a while.';
 
 run(async page => {
     const { project } = await openProject(page);
@@ -63,8 +66,8 @@ run(async page => {
     await openCompendium(page);
     await page.waitForSelector(`${PANEL} .story-details`, { state: 'visible' });
     assert.deepEqual(await page.locator('.story-details .story-row label').allTextContents(),
-        ['Braindump', 'Synopsis', 'Genre', 'Style'], 'the four options sit under one heading');
-    assert.equal(await countLabel(page), '0 of 4 filled');
+        ['Braindump', 'Synopsis', 'Genre', 'Style', 'Style examples'], 'the five options sit under one heading');
+    assert.equal(await countLabel(page), '0 of 5 filled');
     assert.deepEqual(await page.locator(`${PANEL} .comp-category-label`).allTextContents(),
         ['characters', 'synopsis'], 'the notes category is now synopsis');
     assert.deepEqual(await page.evaluate(() => window.__test.getApp().compendiumCategories),
@@ -77,10 +80,12 @@ run(async page => {
     assert.deepEqual(await savedStory(page, project.id), { synopsis: STORY });
     await setStory(page, { genre: 'near-future thriller' });
     await setStory(page, { style: 'close third, dry and spare' });
-    assert.deepEqual(await savedStory(page, project.id),
-        { synopsis: STORY, genre: 'near-future thriller', style: 'close third, dry and spare' },
-        'all three land on the project record');
-    assert.equal(await countLabel(page), '3 of 4 filled');
+    await setStory(page, { styleExamples: EXAMPLES });
+    assert.deepEqual(await savedStory(page, project.id), {
+        synopsis: STORY, genre: 'near-future thriller', style: 'close third, dry and spare',
+        styleExamples: EXAMPLES
+    }, 'all four land on the project record');
+    assert.equal(await countLabel(page), '4 of 5 filled');
     assert.equal((await page.locator('.story-save-status').textContent()).trim(), 'Saved');
 
     // The braindump is saved with them, and stands aside while there is a
@@ -88,22 +93,25 @@ run(async page => {
     await setStory(page, { braindump: BRAINDUMP });
     assert.equal((await savedStory(page, project.id)).braindump, BRAINDUMP,
         'the braindump lands on the project record');
-    assert.equal(await countLabel(page), '4 of 4 filled');
+    assert.equal(await countLabel(page), '5 of 5 filled');
 
-    // Both prompts carry the three fields.
+    // Both prompts carry the fields, the style examples last.
     const prose = await prosePrompt(page);
     assert.ok(prose.includes('STORY DETAILS:\nSynopsis: ' + STORY + '\nGenre: near-future thriller\n' +
-        'Style: close third, dry and spare'), `the prose prompt carries the details, saw:\n${prose}`);
+        'Style: close third, dry and spare\nStyle examples: ' + EXAMPLES),
+    `the prose prompt carries the details, saw:\n${prose}`);
     assert.ok(!prose.includes('Braindump:'), 'and leaves the notes behind the synopsis out');
     const workshop = await workshopPrompt(page);
     assert.ok(workshop.includes('STORY DETAILS:\nSynopsis: ' + STORY), 'the workshop prompt carries them too');
     assert.ok(workshop.includes('Style: close third, dry and spare'));
+    assert.ok(workshop.includes('Style examples: ' + EXAMPLES), 'including the examples of the voice');
 
     // A field emptied leaves the project, and the prompt, clean.
     await setStory(page, { genre: '' });
-    assert.deepEqual(await savedStory(page, project.id),
-        { braindump: BRAINDUMP, synopsis: STORY, style: 'close third, dry and spare' });
-    assert.equal(await countLabel(page), '3 of 4 filled');
+    assert.deepEqual(await savedStory(page, project.id), {
+        braindump: BRAINDUMP, synopsis: STORY, style: 'close third, dry and spare', styleExamples: EXAMPLES
+    });
+    assert.equal(await countLabel(page), '4 of 5 filled');
     const proseWithoutGenre = await prosePrompt(page);
     assert.ok(!proseWithoutGenre.includes('Genre:'), 'an empty field is not sent');
     assert.ok(proseWithoutGenre.includes('Style: close third, dry and spare'));
@@ -121,7 +129,7 @@ run(async page => {
     await page.waitForFunction(id => window.__test.getApp().currentProject?.id === id, project.id);
     await openCompendium(page);
     assert.deepEqual(await fieldValues(page),
-        [BRAINDUMP, STORY, 'near-future thriller', 'close third, dry and spare'],
+        [BRAINDUMP, STORY, 'near-future thriller', 'close third, dry and spare', EXAMPLES],
         'the panel shows what was saved');
 
     // Another project keeps its own, empty, details.
@@ -132,9 +140,9 @@ run(async page => {
     });
     await page.waitForFunction(id => window.__test.getApp().currentProject?.id === id, other);
     await openCompendium(page);
-    assert.deepEqual(await fieldValues(page), ['', '', '', ''],
+    assert.deepEqual(await fieldValues(page), ['', '', '', '', ''],
         'a project without details shows empty fields');
-    assert.equal(await countLabel(page), '0 of 4 filled');
+    assert.equal(await countLabel(page), '0 of 5 filled');
     assert.ok(!(await prosePrompt(page)).includes('STORY DETAILS'),
         'and the other project\'s prompts are untouched');
 

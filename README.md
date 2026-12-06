@@ -48,7 +48,13 @@ It gives you:
   A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Create scenes** turns those beats into scenes, and the chapter's scenes sit above the editor as rows that edit and save each scene's title and beat. From there, **Draft** writes the chapter's prose from its scenes in order, one scene at a time.
 
 - Story details
-  A project's braindump, synopsis, genre and style sit under one heading in the Compendium panel and go out with every prose and workshop prompt, so the model knows what the story is and how it should read.
+  A project's braindump, synopsis, genre, style and style examples sit under one heading in the Compendium panel and go out with every prose and workshop prompt, so the model knows what the story is and how it should read. Style examples are passages to write like: the style describes the voice, the examples show it.
+
+- Rewrite styles
+  Select a passage in the editor and **Rewrite** asks for it again in a named style — **Tighter**, **More descriptive**, or **Show, don't tell** — in the writer's own words through a custom instruction, or with one of the saved rewrite prompts. The modal shows exactly which prompt it will send, gives a selection as long as a page the room to come back whole, and marks what changed word by word before you accept it. Accepting replaces the passage, saves the scene and leaves the new words selected.
+
+- Find and replace
+  **Find** (or Ctrl+F over the editor) opens a bar over the open scene, with **Match case** and **Whole word** and a count that follows both. **Prev** and **Next** walk the matches, **Replace** takes the one the editor is on, **Replace all** takes every one the options allow, and each replacement is saved to the scene like any other edit.
 
 - Prompt size and the context budget
   The size of the prompt for the current beat — words and an estimated token count — is shown beside the beat input and broken down part by part before it is sent, with a budget that follows the selected model's context window and an option to give up reference material rather than the request.
@@ -349,18 +355,22 @@ story as a whole:
 | `Synopsis` | what the story is about | *A sports reporter and a disgraced accountant chase the money behind a fixed match.* |
 | `Genre` | what kind of story it is | *near-future thriller* |
 | `Style` | how it should read | *close third, dry and spare* |
+| `Style examples` | passages to write like | *Rain on the window. Nobody spoke for a while.* |
 
 Each field saves itself when it loses focus, onto the project's own record, so the details travel
 with a backup or an export and come back when the project is opened again. A field left empty is
 dropped from the record and left out of every prompt, and another project keeps its own.
 
-The synopsis, genre and style are sent with every prompt. Prose generation adds
+The synopsis, genre, style and style examples are sent with every prompt. The style describes the
+voice; the style examples show it, as one or two passages the model can copy the rhythm and diction
+of. Prose generation adds
 
 ```text
 STORY DETAILS:
 Synopsis: A sports reporter and a disgraced accountant chase the money behind a fixed match.
 Genre: near-future thriller
 Style: close third, dry and spare
+Style examples: Rain on the window. Nobody spoke for a while.
 ```
 
 to the message before the beat, and the workshop chat puts the same block at the top of the project
@@ -581,6 +591,51 @@ Menu entries, the beat-to-scene import, the update in place and the chapter outl
 `tests/unit-chapter-draft.js` and `tests/ui-chapter-draft.js` cover the plan of a chapter draft, the
 prompts it sends and the scene-by-scene write.
 
+## Rewriting a selection
+
+Selecting text in the editor raises a **Rewrite** button beside the format controls. The modal shows
+the passage being rewritten, a choice of style, and the answer as it streams back.
+
+| Style | What it asks the model for |
+| --- | --- |
+| `Tighter` | cut clutter and filler, sharpen the verbs, same meaning and events |
+| `More descriptive` | more concrete sensory detail and specific nouns, without new events |
+| `Show, don't tell` | turn stated feelings and conclusions into action, gesture and detail |
+| `Custom instruction` | the writer's own sentence |
+
+A saved prompt, if the project has one under the Rewrite category, is offered below the style and
+replaces it when chosen. **Prompt** opens the exact instruction and passage that will be sent. The
+selection is sent whole, and a passage longer than the app's per-answer setting is given room for its
+own length, so a page-long selection comes back complete rather than cut off.
+
+The answer is offered before it is accepted. **Show what changed** marks the words the model dropped
+and the words it wrote, the line beside the answer says how long the passage was and how long it is
+now, and **Retry** asks again with the same instruction. **Accept** replaces the selection in the
+scene, saves it, and leaves the new words selected; **Discard** closes the modal and leaves the scene
+untouched. If the scene changed while the modal was open, the app says so and keeps the writer's own
+edit rather than overwriting it.
+
+`tests/unit-editor.js` covers the styles, the instruction each one asks for, the room a passage is
+given and the word diff, and `tests/ui-rewrite.js` covers the modal, a rewrite over a real selection,
+the marked changes, accepting the answer, retrying it and the guard against a scene that changed.
+
+## Find and replace in the open scene
+
+**Find**, beside the format controls, or Ctrl+F while the editor has focus, opens a bar over the
+scene. The search is literal, so what is typed is what is looked for, and two options narrow it:
+**Match case** and **Whole word**. The bar says how many matches the search and its options leave,
+counting as the writer types.
+
+**Prev** and **Next** walk the matches and select each one in the scene, wrapping round at the ends;
+Enter steps forward and Shift+Enter back. **Replace** takes the match the editor is on, **Replace
+all** takes every match the options allow, and the bar reports what it did. Every replacement is
+saved to the scene like any other edit, and the search only ever covers the open scene: switching
+scenes searches the one that is open and leaves the rest of the project alone.
+
+`tests/unit-find-replace.js` covers the literal search, its two options, replacing one match and
+replacing every match, and `tests/ui-find-replace.js` covers the bar, the counts, stepping through
+the matches, replacing, and the scene that is saved against the scene that is not searched.
+
 ## Prompt size and the context budget
 
 A prompt is assembled from the scene, the story details, the references the beat pulls in and the
@@ -775,7 +830,9 @@ What is working now:
 - Feedback on a draft: notes on the scene or its chapter against a checklist, each one quoting the prose, with Copy and Cancel
 - Brainstorm cards for a beat: a few different moves offered as click-to-use cards under the beat, with Regenerate, a three-or-five choice, and the writer's own beat kept
 - Project loading that holds up as a project grows: the chapters, scenes and prose of a project are read in a few requests rather than one per row, and startup no longer reads every scene
-- Braindump, story synopsis, genre and style, and their place in the prompt context
+- Braindump, story synopsis, genre, style and style examples, and their place in the prompt context
+- Rewrite with named styles: Tighter, More descriptive and Show, don't tell, a custom instruction, the saved prompts, the prompt the modal will send, the marked changes before accepting, and Retry
+- Find and replace in the open scene: match case, whole word, Prev and Next, Replace and Replace all, each one saved
 - Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them
 - AI provider configuration
 - LM Studio integration

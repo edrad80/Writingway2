@@ -178,7 +178,7 @@ run(async page => {
     await page.fill('#storyGenre', 'literary mystery');
     await page.locator('#storyGenre').blur();
     await page.waitForFunction(() => window.__test.getApp().storySaveStatus === 'Saved');
-    assert.equal(await page.locator('.story-details .story-count').textContent(), '2 of 4 filled');
+    assert.equal(await page.locator('.story-details .story-count').textContent(), '2 of 5 filled');
     assert.equal(await page.locator(BUTTONS).first().isDisabled(), false);
     assert.match(await page.locator(BUTTONS).first().getAttribute('title'), /Compendium/,
         'a live button says what it does');
@@ -193,7 +193,7 @@ run(async page => {
     assert.equal(await page.locator('#storySynopsis').inputValue(), SYNOPSIS_TEXT);
     assert.equal((await savedStory(page, project.id)).synopsis, SYNOPSIS_TEXT,
         'the generated synopsis is saved with the project');
-    assert.equal(await page.locator('.story-details .story-count').textContent(), '3 of 4 filled');
+    assert.equal(await page.locator('.story-details .story-count').textContent(), '3 of 5 filled');
 
     // Characters: confirmed first, then added as character entries.
     await answerConfirm(page);
