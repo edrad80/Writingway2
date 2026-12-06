@@ -155,7 +155,10 @@ run(async page => {
     assert.ok(sent.includes('THE BEAT THE WRITER HAS PLANNED:\nShe checks the news.'));
     assert.ok(sent.includes('SCENE: First scene'));
     assert.ok(sent.includes('Manuscript.'), 'the prose so far goes with it');
-    assert.ok(sent.includes('propose 3 of them'));
+    assert.ok(sent.includes('propose 5 of them'),
+        'five is what a writer who has not chosen gets, since three rarely span the kinds of turn');
+    assert.ok(sent.includes('- a choice the character makes, and what it closes off'),
+        'and the lines the cards may take are named in the ask');
     assert.ok(!sent.includes('ALREADY OFFERED'), 'a first ask has nothing to avoid');
     assert.deepEqual(await page.evaluate(() => window.__calls), [{ task: 'writing' }],
         'the writing feature\'s provider writes the cards');
@@ -194,16 +197,16 @@ run(async page => {
     assert.equal(await page.locator(CARD).count(), 3, 'and the new cards replace the old ones');
 
     // The writer chooses how many moves to be offered, and the choice is kept.
-    await page.locator(COUNT).selectOption('5');
+    await page.locator(COUNT).selectOption('3');
     assert.equal(await page.evaluate(() => JSON.parse(
-        localStorage.getItem('writingway:aiSettings')).brainstormCount), 5,
+        localStorage.getItem('writingway:aiSettings')).brainstormCount), 3,
     'how many moves to offer is kept with the AI settings');
     await page.locator(AGAIN).click();
     await page.waitForFunction(() => window.__prompts.length === 3);
     await page.waitForFunction(() => window.__test.getApp().brainstormBusy === false);
-    const [, , five] = await prompts(page);
-    assert.ok(five.includes('propose 5 of them'), 'the count the writer chose is the count asked for');
-    assert.equal(await page.locator(COUNT).inputValue(), '5');
+    const [, , chosen] = await prompts(page);
+    assert.ok(chosen.includes('propose 3 of them'), 'the count the writer chose is the count asked for');
+    assert.equal(await page.locator(COUNT).inputValue(), '3');
 
     // A run stopped by its own Cancel keeps the cards that arrived.
     await page.evaluate(() => {
@@ -301,11 +304,11 @@ run(async page => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(async () => {
         const app = window.__test.getApp();
-        app.brainstormCount = 3;
+        app.brainstormCount = 5;
         await app.loadAISettings();
     });
-    assert.equal(await page.evaluate(() => window.__test.getApp().brainstormCount), 5,
-        'the saved count is read back with the AI settings');
+    assert.equal(await page.evaluate(() => window.__test.getApp().brainstormCount), 3,
+        'the saved count is read back with the AI settings, not the one in memory');
 
     assert.deepEqual(aiCalls, [], 'the cards never went through the app\'s own AI endpoint');
 

@@ -46,8 +46,13 @@ function setupWatchers(app) {
         }
     });
 
+    // One slider sets every step, since a writer moving it means "all of it"; the
+    // sliders in the feature list can then give a single step a value of its own.
+    // See AI_TASKS in src/modules/ai-settings.js.
     app.$watch('temperature', () => {
-        if (!app.isInitializing && window.AISettings && typeof window.AISettings.saveGenerationParams === 'function') {
+        if (app.isInitializing) return;
+        if (typeof app.setAllTaskTemperatures === 'function') app.setAllTaskTemperatures(app.temperature);
+        if (window.AISettings && typeof window.AISettings.saveGenerationParams === 'function') {
             window.AISettings.saveGenerationParams(app);
         }
     });

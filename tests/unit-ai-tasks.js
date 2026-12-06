@@ -276,3 +276,52 @@ test('a saved model that has been retired is read as the model that replaced it'
     // A settings file can hold the id in any case
     assert.equal(migrateModel('openai', 'GPT-4o'), 'gpt-6.2-sol');
 });
+
+test('each step asks at its own temperature, unless the writer gave it one', () => {
+    const { window, makeApp } = loadApp(ok);
+    const { resolveTask, taskTemperature, AI_TASKS } = window.AISettings;
+    // Prose wants room to surprise; a read of the draft wants the same answer twice.
+    assert.equal(resolveTask(makeApp(), 'writing').temperature, 0.9);
+    assert.equal(resolveTask(makeApp(), 'drafting').temperature, 0.9);
+    assert.equal(resolveTask(makeApp(), 'workshop').temperature, 0.8);
+    assert.equal(resolveTask(makeApp(), 'feedback').temperature, 0.3);
+    assert.equal(resolveTask(makeApp(), 'summary').temperature, 0.2);
+    for (const task of AI_TASKS) {
+        assert.ok(Number(task.temperature) > 0 && Number(task.temperature) <= 1.5,
+            `${task.id} recommends a temperature the app can send`);
+    }
+
+    // The writer's own value for a step wins over what it recommends.
+    const own = makeApp({
+        aiTaskSettings: {
+            writing: { provider: '', model: '', temperature: 0.4 },
+            workshop: { provider: '', model: '' }
+        }
+    });
+    assert.equal(resolveTask(own, 'writing').temperature, 0.4);
+    assert.equal(resolveTask(own, 'feedback').temperature, 0.3, 'and leaves the other steps alone');
+
+    // A step with neither falls back to the app-wide value, and local mode asks at
+    // the same temperature, having no per-feature provider either.
+    assert.equal(taskTemperature(makeApp({ temperature: 1.2 }), {}, 'nonsense'), 1.2);
+    assert.equal(resolveTask(makeApp({ aiMode: 'local' }), 'writing').temperature, 0.9);
+});
+
+test('the temperature a step asks at is the temperature in the request', async () => {
+    const calls = [];
+    const { window, makeApp } = loadApp(async (url, request) => {
+        calls.push({ url, request });
+        return {
+            ok: true,
+            headers: { get: () => 'application/json' },
+            json: async () => ({ content: [{ type: 'text', text: 'ok' }] })
+        };
+    });
+    const state = makeApp();
+    await window.Generation.streamGeneration('beat', () => {}, state, { task: 'writing' });
+    await window.Generation.streamGeneration('beat', () => {}, state, { task: 'feedback' });
+    assert.equal(JSON.parse(calls[0].request.body).temperature, 0.9,
+        'prose is asked for at its own temperature');
+    assert.equal(JSON.parse(calls[1].request.body).temperature, 0.3,
+        'and a read of the draft at its own, which is steadier');
+});

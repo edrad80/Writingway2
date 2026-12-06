@@ -1,6 +1,6 @@
-// Story details: the synopsis, genre, style and style examples edited in the
-// Compendium panel, saved onto the project and sent with every prose and
-// workshop prompt. The same test covers the `notes` category living on as
+// Story details: the synopsis, genre, style, style examples and banned words
+// edited in the Compendium panel, saved onto the project and sent with every prose
+// and workshop prompt. The same test covers the `notes` category living on as
 // `synopsis`.
 const assert = require('node:assert/strict');
 const { run, openProject } = require('./browser-fixture');
@@ -11,12 +11,14 @@ const SYNOPSIS = '#storySynopsis';
 const GENRE = '#storyGenre';
 const STYLE = '#storyStyle';
 const STYLE_EXAMPLES = '#storyStyleExamples';
+const BANNED_WORDS = '#storyBannedWords';
 
 const savedStory = (page, projectId) =>
     page.evaluate(async id => (await db.projects.get(id)).story || null, projectId);
 
 const fieldValues = page =>
-    Promise.all([BRAINDUMP, SYNOPSIS, GENRE, STYLE, STYLE_EXAMPLES].map(sel => page.locator(sel).inputValue()));
+    Promise.all([BRAINDUMP, SYNOPSIS, GENRE, STYLE, STYLE_EXAMPLES, BANNED_WORDS]
+        .map(sel => page.locator(sel).inputValue()));
 
 const countLabel = async page => (await page.locator('.story-details .story-count').textContent()).trim();
 
@@ -48,7 +50,8 @@ async function openCompendium(page, mode = 'characters') {
 // One field at a time: each saves itself when it loses focus.
 async function setStory(page, values) {
     for (const [selector, value] of [[BRAINDUMP, values.braindump], [SYNOPSIS, values.synopsis],
-        [GENRE, values.genre], [STYLE, values.style], [STYLE_EXAMPLES, values.styleExamples]]) {
+        [GENRE, values.genre], [STYLE, values.style], [STYLE_EXAMPLES, values.styleExamples],
+        [BANNED_WORDS, values.bannedWords]]) {
         if (value === undefined) continue;
         await page.fill(selector, value);
         await page.locator(selector).blur();
@@ -58,6 +61,7 @@ async function setStory(page, values) {
 
 const STORY = 'A betting scandal in a city that never sleeps.';
 const EXAMPLES = 'Rain on the window. Nobody spoke for a while.';
+const BANNED = 'very, suddenly';
 
 run(async page => {
     const { project } = await openProject(page);
@@ -66,8 +70,9 @@ run(async page => {
     await openCompendium(page);
     await page.waitForSelector(`${PANEL} .story-details`, { state: 'visible' });
     assert.deepEqual(await page.locator('.story-details .story-row label').allTextContents(),
-        ['Braindump', 'Synopsis', 'Genre', 'Style', 'Style examples'], 'the five options sit under one heading');
-    assert.equal(await countLabel(page), '0 of 5 filled');
+        ['Braindump', 'Synopsis', 'Genre', 'Style', 'Style examples', 'Avoid these words'],
+        'the six options sit under one heading');
+    assert.equal(await countLabel(page), '0 of 6 filled');
     assert.deepEqual(await page.locator(`${PANEL} .comp-category-label`).allTextContents(),
         ['characters', 'synopsis'], 'the notes category is now synopsis');
     assert.deepEqual(await page.evaluate(() => window.__test.getApp().compendiumCategories),
@@ -85,7 +90,7 @@ run(async page => {
         synopsis: STORY, genre: 'near-future thriller', style: 'close third, dry and spare',
         styleExamples: EXAMPLES
     }, 'all four land on the project record');
-    assert.equal(await countLabel(page), '4 of 5 filled');
+    assert.equal(await countLabel(page), '4 of 6 filled');
     assert.equal((await page.locator('.story-save-status').textContent()).trim(), 'Saved');
 
     // The braindump is saved with them, and stands aside while there is a
@@ -93,7 +98,7 @@ run(async page => {
     await setStory(page, { braindump: BRAINDUMP });
     assert.equal((await savedStory(page, project.id)).braindump, BRAINDUMP,
         'the braindump lands on the project record');
-    assert.equal(await countLabel(page), '5 of 5 filled');
+    assert.equal(await countLabel(page), '5 of 6 filled');
 
     // Both prompts carry the fields, the style examples last.
     const prose = await prosePrompt(page);
@@ -106,12 +111,25 @@ run(async page => {
     assert.ok(workshop.includes('Style: close third, dry and spare'));
     assert.ok(workshop.includes('Style examples: ' + EXAMPLES), 'including the examples of the voice');
 
+    // The words this story never uses ride with the details, after everything the
+    // model may use.
+    await setStory(page, { bannedWords: BANNED });
+    assert.equal((await savedStory(page, project.id)).bannedWords, BANNED,
+        'the banned words land on the project record');
+    assert.equal(await countLabel(page), '6 of 6 filled');
+    const proseWithBanned = await prosePrompt(page);
+    assert.ok(proseWithBanned.includes('Style examples: ' + EXAMPLES + '\nAvoid these words: ' + BANNED),
+        `the prompt carries them last of all, saw:\n${proseWithBanned}`);
+    assert.ok((await workshopPrompt(page)).includes('Avoid these words: ' + BANNED),
+        'and the workshop chat carries them too');
+
     // A field emptied leaves the project, and the prompt, clean.
     await setStory(page, { genre: '' });
     assert.deepEqual(await savedStory(page, project.id), {
-        braindump: BRAINDUMP, synopsis: STORY, style: 'close third, dry and spare', styleExamples: EXAMPLES
+        braindump: BRAINDUMP, synopsis: STORY, style: 'close third, dry and spare', styleExamples: EXAMPLES,
+        bannedWords: BANNED
     });
-    assert.equal(await countLabel(page), '4 of 5 filled');
+    assert.equal(await countLabel(page), '5 of 6 filled');
     const proseWithoutGenre = await prosePrompt(page);
     assert.ok(!proseWithoutGenre.includes('Genre:'), 'an empty field is not sent');
     assert.ok(proseWithoutGenre.includes('Style: close third, dry and spare'));
@@ -129,7 +147,7 @@ run(async page => {
     await page.waitForFunction(id => window.__test.getApp().currentProject?.id === id, project.id);
     await openCompendium(page);
     assert.deepEqual(await fieldValues(page),
-        [BRAINDUMP, STORY, 'near-future thriller', 'close third, dry and spare', EXAMPLES],
+        [BRAINDUMP, STORY, 'near-future thriller', 'close third, dry and spare', EXAMPLES, BANNED],
         'the panel shows what was saved');
 
     // Another project keeps its own, empty, details.
@@ -140,9 +158,9 @@ run(async page => {
     });
     await page.waitForFunction(id => window.__test.getApp().currentProject?.id === id, other);
     await openCompendium(page);
-    assert.deepEqual(await fieldValues(page), ['', '', '', '', ''],
+    assert.deepEqual(await fieldValues(page), ['', '', '', '', '', ''],
         'a project without details shows empty fields');
-    assert.equal(await countLabel(page), '0 of 5 filled');
+    assert.equal(await countLabel(page), '0 of 6 filled');
     assert.ok(!(await prosePrompt(page)).includes('STORY DETAILS'),
         'and the other project\'s prompts are untouched');
 

@@ -1437,6 +1437,55 @@ body {
     color: var(--text-tertiary);
 }
 
+/* The passes: sets of things to look for, taken in one click */
+.feedback-passes {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.feedback-passes-label {
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.feedback-pass-btn {
+    padding: 4px 10px;
+    font-size: 12px;
+}
+
+.feedback-pass-on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+    font-weight: 600;
+}
+
+/* What the writer was trying for: their own words, not part of the draft */
+.feedback-tried {
+    margin-bottom: 14px;
+}
+
+.feedback-tried label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+}
+
+.feedback-tried textarea {
+    width: 100%;
+    padding: 6px;
+    font-size: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border-radius: 6px;
+    resize: vertical;
+}
+
 .feedback-aspects {
     display: flex;
     flex-wrap: wrap;

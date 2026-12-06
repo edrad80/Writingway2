@@ -48,7 +48,7 @@ It gives you:
   A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Create scenes** turns those beats into scenes, and the chapter's scenes sit above the editor as rows that edit and save each scene's title and beat. From there, **Draft** writes the chapter's prose from its scenes in order, one scene at a time.
 
 - Story details
-  A project's braindump, synopsis, genre, style and style examples sit under one heading in the Compendium panel and go out with every prose and workshop prompt, so the model knows what the story is and how it should read. Style examples are passages to write like: the style describes the voice, the examples show it.
+  A project's braindump, synopsis, genre, style, style examples and banned words sit under one heading in the Compendium panel and go out with every prose and workshop prompt, so the model knows what the story is and how it should read. Style examples are passages to write like: the style describes the voice, the examples show it. The banned words are the other half of that, per project: what this story never sounds like.
 
 - Rewrite styles
   Select a passage in the editor and **Rewrite** asks for it again in a named style — **Tighter**, **More descriptive**, or **Show, don't tell** — in the writer's own words through a custom instruction, or with one of the saved rewrite prompts. The modal shows exactly which prompt it will send, gives a selection as long as a page the room to come back whole, and marks what changed word by word before you accept it. Accepting replaces the passage, saves the scene and leaves the new words selected.
@@ -356,14 +356,16 @@ story as a whole:
 | `Genre` | what kind of story it is | *near-future thriller* |
 | `Style` | how it should read | *close third, dry and spare* |
 | `Style examples` | passages to write like | *Rain on the window. Nobody spoke for a while.* |
+| `Avoid these words` | words and phrases this story never uses | *very, suddenly, a shiver ran down her spine* |
 
 Each field saves itself when it loses focus, onto the project's own record, so the details travel
 with a backup or an export and come back when the project is opened again. A field left empty is
 dropped from the record and left out of every prompt, and another project keeps its own.
 
-The synopsis, genre, style and style examples are sent with every prompt. The style describes the
-voice; the style examples show it, as one or two passages the model can copy the rhythm and diction
-of. Prose generation adds
+The synopsis, genre, style, style examples and banned words are sent with every prompt. The style
+describes the voice; the style examples show it, as one or two passages the model can copy the rhythm
+and diction of; the banned words are the other half of that, saying what this story never sounds
+like. Prose generation adds
 
 ```text
 STORY DETAILS:
@@ -371,13 +373,15 @@ Synopsis: A sports reporter and a disgraced accountant chase the money behind a 
 Genre: near-future thriller
 Style: close third, dry and spare
 Style examples: Rain on the window. Nobody spoke for a while.
+Avoid these words: very, suddenly
 ```
 
 to the message before the beat, and the workshop chat puts the same block at the top of the project
-context it sends. The braindump is notes rather than prose, so it is sent only while the synopsis is
-still empty, at the head of the same block, and drops out as soon as there is a synopsis to read
-instead. A project with no story details adds nothing, so the prompts of an older project are
-unchanged.
+context it sends. The banned words come last in the block: they are the one line to read after
+everything the model is allowed to use. The braindump is notes rather than prose, so it is sent only
+while the synopsis is still empty, at the head of the same block, and drops out as soon as there is a
+synopsis to read instead. A project with no story details adds nothing, so the prompts of an older
+project are unchanged.
 
 ### Building the story from the notes
 
@@ -598,10 +602,16 @@ the passage being rewritten, a choice of style, and the answer as it streams bac
 
 | Style | What it asks the model for |
 | --- | --- |
-| `Tighter` | cut clutter and filler, sharpen the verbs, same meaning and events |
-| `More descriptive` | more concrete sensory detail and specific nouns, without new events |
-| `Show, don't tell` | turn stated feelings and conclusions into action, gesture and detail |
+| `Tighter` | cut clutter and filler, sharpen the verbs, same meaning and events, in fewer words |
+| `More descriptive` | more concrete sensory detail and specific nouns, without new events, close to the original length |
+| `Show, don't tell` | turn stated feelings and conclusions into action, gesture and detail, at about the same length |
 | `Custom instruction` | the writer's own sentence |
+
+Each style says how long its answer should run as well: a rewrite that keeps its length when it was
+asked to tighten is one the writer has to do again. The custom instruction an empty box falls back to
+names the work it wants — say what each sentence means in the fewest words, sharpen the verbs, replace
+anything general with the concrete thing it stands for, keep the voice — rather than asking for
+something "vivid and polished".
 
 A saved prompt, if the project has one under the Rewrite category, is offered below the style and
 replaces it when chosen. **Prompt** opens the exact instruction and passage that will be sent. The
@@ -680,6 +690,70 @@ scene summaries.
 the summary instructions, `tests/ui-summary.js` covers the built-in summary instruction, a saved
 prompt, the fallback and saving, and `tests/ui-chapter-draft.js` covers what each drafted scene is
 asked for.
+
+## The app's own wording, in one place
+
+Every step the app asks the model for has a default instruction, and they all live in one module,
+`src/modules/instructions.js`: the prose prompt's role, voice note and rules, the point-of-view
+mechanisms, the restated passage block and the length line, the scene and chapter summaries, the
+brainstorm, the workshop chat prompt, the draft feedback prompt, the story bible's standing rule, and
+the rewrite styles. A feature keeps what is its own — which parts a prompt carries, the order they go
+in, how an answer is read back — and takes the words from there. The point is that the app's own voice
+can be read in one sitting and changed without hunting through five modules for the sentence that
+caused something.
+
+Every instruction follows the same rule: name the thing to do rather than the quality to reach for.
+"End on a concrete action or image" is something a model can act on; "write vividly" is not, and a list
+of bans ("no clichés", "avoid purple prose") mostly teaches the model the banned shape, which is why the
+app asks for what it wants rather than for what it does not.
+
+**Workshop chat.** The default prompt is no longer one line asking for a helpful assistant. It is a
+story consultant sitting with the author: two or three paragraphs of talk rather than a list or an
+essay; quote the line, the beat or the note you are answering; say the thing you would change and what
+you would change it to, because "raise the stakes" gives the writer nothing to use; if the request is
+unclear or turns on something the notes do not say, say so and ask rather than inventing it; write
+story prose only when the author asks for prose; disagree when you think they are wrong; and no praise
+of the question, no summary of your own answer, no offer to help further. The block of story material a
+message pulls in with `@[Title]` and `#[Title]` is introduced as reference the author may not have read
+back, so the model does not answer the notes as if they were the question. Naming a session is its own
+small task: three to five words, no quotes, no trailing period — and the app strips a period the model
+adds anyway.
+
+**Story bible steps.** The system prompt now says why the format is the format: the app reads the answer
+line by line, so a sentence of the model's own becomes a stray field in the notes. Each step that writes
+blocks is also told to keep the names and details the notes already give, and to invent only what the
+story needs on the page.
+
+**Draft feedback.** What the panel looks for is a checklist of eight things — the six it had, plus two
+reader lenses: whether the opening gives the reader a question to hold, and where the scene is
+comfortable. **Pass** buttons take a set of them in one click (a line pass, a dialogue pass, a copy pass,
+a reader lens, and Everything), and each one can still be ticked on or off afterwards. An optional note
+says what the writer was trying for, and the read is told to judge the draft against it rather than
+flagging what the note makes deliberate.
+
+**Rewrite styles.** Each named style says how long its answer should run, since a rewrite that keeps its
+length when it was asked to tighten is one the writer has to do again: Tighter comes in shorter, More
+descriptive stays close to the original length, Show, don't tell keeps about the same length. The
+default custom instruction no longer asks for something "vivid and polished"; it names the work — say
+what each sentence means in the fewest words, sharpen the verbs, replace anything general with the
+concrete thing it stands for, and keep the voice.
+
+**Brainstorm lines.** "Five different directions" on its own gets five variations on the first idea, so
+the ask names the lines a card may take: something the character does physically, something they say and
+what it costs them, something they notice for the first time, a choice and what it closes off, and
+someone or something outside the scene interrupting it. Five cards are asked for by default, since three
+rarely span those lines.
+
+**One temperature per step.** Prose wants room to surprise; a read of the draft wants the same answer
+twice. Each feature in AI Settings names the temperature it is asked at — 0.9 for draft writing and a
+chapter draft, 0.8 for the workshop chat, 0.3 for draft feedback, 0.2 for summaries — and the slider on
+its row gives that feature a value of its own. The app-wide slider remains, and moving it sets every
+step, which is what a writer reaching for it means. Nothing is sent at all when "Use model's default
+settings" is on.
+
+`tests/unit-workshop.js` covers the chat prompt, the labelled context block and session naming; the other
+unit suites cover their own step's wording, and `tests/ui-model-budget.js` covers the per-step
+temperatures and the app-wide slider setting them all.
 
 ## Prompt size and the context budget
 
@@ -772,21 +846,32 @@ can be switched off:
 - **Voice and tense** — where the tense changes, or the narration stops sounding like the same voice
 - **Dialogue** — where a line of speech does not sound like the person saying it
 - **Clarity** — where a sentence is hard to follow, or a pronoun could point at two people
+- **Opening** — whether the first sentences give the reader a question to hold, or only set the scene
+- **Tension** — where the scene is comfortable, and what it would cost the character to make it not so
+
+The last two are read the way a reader reads rather than the way an editor checks. **Pass** takes a set
+of them in one click: **Line pass** (pacing, clarity, voice), **Dialogue pass** (dialogue, voice), **Copy
+pass** (continuity, clarity), **Reader lens** (opening, tension) and **Everything**. A pass sets the
+checklist; a single check can still be ticked on or off afterwards, and the pass button lights up while
+the checklist matches it exactly.
 
 The scene on screen is read from the editor, with the writer's last sentence included; the rest of a
 chapter is read from the database. A read sends the scene's title, its point of view and tense, its
-summary, and the story synopsis with the draft, so a continuity note has something to lean on. A draft
-longer than 30,000 characters is read up to that limit, and the panel says so rather than quietly
-reading half of it.
+summary, and the story synopsis with the draft, so a continuity note has something to lean on. An
+optional note, **What you were trying for here**, goes with it: the read is told the note is the writer's
+own words rather than part of the draft, and to judge the draft against it, so a deliberate choice is
+not flagged as a mistake. A draft longer than 30,000 characters is read up to that limit, and the panel
+says so rather than quietly reading half of it.
 
 Notes arrive as they are written, each with the check it came from, the words it quotes and the
 comment. **Copy notes** takes all of them as one piece of text. **Cancel** stops a read, and so does
 closing the panel. The checklist and the scope save with the rest of the AI settings, and a read uses
 the **Draft feedback** provider and model, which can be pointed somewhere of its own.
 
-`tests/unit-draft-feedback.js` covers the prompt, the notes read out of a half-written answer, the
-prose each scope reads and stopping a read, and `tests/ui-draft-feedback.js` covers the panel, the
-streamed notes, Copy, the checklist and the two ways a read is stopped.
+`tests/unit-draft-feedback.js` covers the prompt, the passes and what the writer's note does to a read,
+the notes read out of a half-written answer, the prose each scope reads and stopping a read, and
+`tests/ui-draft-feedback.js` covers the panel, the streamed notes, Copy, the checklist, a pass setting
+it, the writer's note going out with the read, and the two ways a read is stopped.
 
 ## Brainstorm cards for a beat
 
@@ -801,13 +886,18 @@ strip floats over the editor rather than pushing the buttons under the beat box 
   used. Clicking a card that is already in the beat box changes nothing.
 - **Regenerate** asks again, telling the model which moves have already been offered, so the second
   answer is not the first one repeated.
-- **Moves** asks for three cards or five, and the choice is kept with the rest of the AI settings.
+- **Moves** asks for three cards or five, five by default, and the choice is kept with the rest of the
+  AI settings.
 - **Cancel** stops a run and keeps the cards that already arrived; **Hide** closes the strip and keeps
   them for the button to bring back.
 
 A run reads what a generation from the beat reads: the scene's title, point of view and summary, the
 story synopsis and genre, and the end of the scene's prose, which is where the next move has to start
-from. The cards are asked for in blocks of `NAME:` and `MOVE:` lines separated by a blank line, so one
+from. The lines a card may take are named in the ask — something the character does physically,
+something they say and what it costs them, something they notice for the first time, a choice and what
+it closes off, and an interruption from outside the scene — so five cards are not one idea in five hats;
+`five different directions` on its own mostly returns variations on the first thing the model thought
+of. The cards are asked for in blocks of `NAME:` and `MOVE:` lines separated by a blank line, so one
 can be shown as soon as it is complete; an answer written as a numbered list instead is read as cards
 too. A card is capped in length rather than cut off mid-sentence, and an answer with no moves in it says
 so rather than leaving a blank strip. Nothing is written into the scene: a card is a suggestion until
@@ -869,16 +959,20 @@ What is working now:
 - A chapter's own outline: its beats and scene titles, **Create scenes**, and the editable scene rows above the editor
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder
 - Prose prompts that say what to do: the point of view written out as its rule, the writer's own voice read from the scene, six rules for the passage, and the rules restated immediately before the beat
+- The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the brainstorm, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
+- A workshop chat prompt that talks like a story consultant rather than a supportive assistant, and a labelled block of story material that is reference rather than a request
+- A story bible system prompt that says why the format is the format, and block steps told to keep the notes' names and details and invent only what the story needs
+- One temperature per step: 0.9 for prose, 0.8 for the chat, 0.3 for draft feedback and 0.2 for summaries, each with a slider of its own, and the app-wide slider setting them all
 - Summaries with an instruction of their own when the project has no summary prompt, and the scene's own first sentences when there is no AI to call
 - Prompt size and the context budget: the size line beside the beat, the part-by-part preview, and trimming the reference material to fit
 - Prompt budgets that follow the model: half the context window of the model each feature runs on, with the writer's own number for a model with no known window
 - Model lists that keep up with the providers: each picker offers only models its provider still serves, and a saved model that has been retired moves on to the model that replaced it
 - Suggested context for a beat: the entries and scene summaries a beat probably needs, offered in the Context Panel with a reason and one click to include
-- Feedback on a draft: notes on the scene or its chapter against a checklist, each one quoting the prose, with Copy and Cancel
-- Brainstorm cards for a beat: a few different moves offered as click-to-use cards under the beat, with Regenerate, a three-or-five choice, and the writer's own beat kept
+- Feedback on a draft: notes on the scene or its chapter against a checklist of eight things, each one quoting the prose, with passes (line, dialogue, copy, reader lens), a note saying what the writer was trying for, Copy and Cancel
+- Brainstorm cards for a beat: five different kinds of turn offered as click-to-use cards under the beat, with Regenerate, a three-or-five choice, and the writer's own beat kept
 - Project loading that holds up as a project grows: the chapters, scenes and prose of a project are read in a few requests rather than one per row, and startup no longer reads every scene
-- Braindump, story synopsis, genre, style and style examples, and their place in the prompt context
-- Rewrite with named styles: Tighter, More descriptive and Show, don't tell, a custom instruction, the saved prompts, the prompt the modal will send, the marked changes before accepting, and Retry
+- Braindump, story synopsis, genre, style, style examples and banned words, and their place in the prompt context
+- Rewrite with named styles: Tighter, More descriptive and Show, don't tell, each saying how long its answer should run, a custom instruction, the saved prompts, the prompt the modal will send, the marked changes before accepting, and Retry
 - Find and replace in the open scene: match case, whole word, Prev and Next, Replace and Replace all, each one saved
 - Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them
 - AI provider configuration

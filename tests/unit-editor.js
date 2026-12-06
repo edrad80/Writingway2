@@ -3,13 +3,17 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-// The module is a browser IIFE that hangs itself off `window`, so give it one.
+// The module is a browser IIFE that hangs itself off `window`, so give it one, and
+// leave it in place: the app's own wording is read from src/modules/instructions.js
+// while the editor works, not copied when it loads.
 function load() {
     global.window = {};
-    require('../src/modules/editor.js');
-    const Editor = global.window.Editor;
-    delete global.window;
-    return Editor;
+    for (const file of ['instructions', 'editor']) {
+        const path = require.resolve(`../src/modules/${file}.js`);
+        delete require.cache[path];
+        require(path);
+    }
+    return global.window.Editor;
 }
 
 const editor = load();
@@ -21,6 +25,24 @@ test('the three named styles are the ones the modal offers', () => {
     for (const preset of editor.REWRITE_PRESETS) {
         assert.ok(preset.instruction.length > 20, `${preset.id} says what to do`);
     }
+});
+
+test('each style says what to do, and how long the answer should run', () => {
+    const length = {
+        tighter: /shorter than the original/i,
+        descriptive: /close to the original length/i,
+        show: /about the same length/i
+    };
+    for (const preset of editor.REWRITE_PRESETS) {
+        assert.match(preset.instruction, length[preset.id],
+            `${preset.id} says how long the rewrite should be, since a rewrite that keeps its length when it was asked to tighten is one the writer has to do again`);
+        assert.ok(!/vivid|polished|engaging/i.test(preset.instruction),
+            `${preset.id} names the thing to do rather than the quality to reach for`);
+    }
+    assert.match(editor.REWRITE_DEFAULT_INSTRUCTION, /Keep the voice of the original/,
+        'the default asks for the voice to be kept');
+    assert.ok(!/vivid and polished/i.test(editor.REWRITE_DEFAULT_INSTRUCTION),
+        'and no longer reaches for a quality it cannot define');
 });
 
 test('the instruction comes from the style, a custom one, or a saved prompt', () => {

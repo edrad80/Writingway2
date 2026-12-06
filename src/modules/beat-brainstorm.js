@@ -14,8 +14,10 @@
     const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
     // How many cards the writer can ask for, in the order the strip offers them.
+    // Five is the default because the whole point of the strip is to choose
+    // between different kinds of turn, and three cards rarely span them.
     const COUNTS = [3, 5];
-    const DEFAULT_COUNT = 3;
+    const DEFAULT_COUNT = 5;
 
     // The most cards the strip will show, and the most of one card it will keep. A
     // move that runs longer than this has stopped being a move.
@@ -27,9 +29,7 @@
     const BEAT_LIMIT = 2000;
     const PROSE_LIMIT = 6000;
 
-    const SYSTEM = 'You are a story consultant inside a writing app. You answer only in the format ' +
-        'you are asked for: one block of two lines per suggestion, and nothing else. No preamble, no ' +
-        'numbering, no headings, and never an explanation of your reasoning.';
+    const SYSTEM = () => (window.Instructions || {}).BRAINSTORM_SYSTEM || '';
 
     // A line of the answer: "- **NAME:** ..." and its like.
     const FIELD = /^\s*(?:[-*>#\s]*)\**\s*(NAME|MOVE)\s*\**\s*[:\-\u2013]\s*(.*)$/i;
@@ -60,9 +60,13 @@
      */
     function buildPrompt({ beat, count: wanted, avoid, context }) {
         const many = chosenCount(null, wanted);
+        const defaults = window.Instructions || {};
+        // The lines the cards may take are named, because "five different
+        // directions" on its own gets five variations on the first idea.
         const instructions = [
-            'The writer is deciding what happens next in a scene. Different things could happen;',
-            `propose ${many} of them, each one a different direction for the story.`,
+            defaults.BRAINSTORM_INTRO,
+            typeof defaults.BRAINSTORM_ASK === 'function' ? defaults.BRAINSTORM_ASK(many) : '',
+            ...(defaults.BRAINSTORM_AXES || []).map(axis => `- ${axis}`),
             '',
             'Answer with one block of two lines per suggestion, in exactly this form, and nothing else:',
             '',
@@ -76,8 +80,8 @@
             '- NAME is a few words a small card can carry: under eight words, no numbering, no quotes.',
             '- MOVE says what happens, in one or two sentences, in the same voice as the prose. Write ' +
                 'the event, not what it means and not what the writer should feel about it.',
-            '- Each MOVE takes the story somewhere different: another decision, another complication, ' +
-                'another person acting. Not the same move said three ways.',
+            '- Each card takes a different line from the list above. The same turn said twice, or a ' +
+                'set that all takes the one line, is not what the writer is choosing between.',
             `- Do not summarise the scene, and do not continue the prose: only what could happen next${
                 many === 1 ? '' : ' in the beat not yet written'}.`,
             '- Write no text before the first block, between blocks, or after the last one.'
@@ -92,7 +96,7 @@
         ].filter(Boolean).join('\n\n');
 
         return [
-            { role: 'system', content: SYSTEM },
+            { role: 'system', content: SYSTEM() },
             { role: 'user', content: user }
         ];
     }

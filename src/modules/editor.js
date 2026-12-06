@@ -6,30 +6,12 @@
 (function () {
     const rewrites = new WeakMap();
 
-    // The named rewrite styles offered in the modal. Each one is the instruction
-    // the model is given; 'custom' hands that sentence to the author instead.
-    const REWRITE_PRESETS = [
-        {
-            id: 'tighter',
-            label: 'Tighter',
-            instruction: 'Rewrite the passage to be tighter: cut clutter, filler and repeated words, ' +
-                'sharpen the verbs, and keep the same meaning, voice and events.'
-        },
-        {
-            id: 'descriptive',
-            label: 'More descriptive',
-            instruction: 'Rewrite the passage with more description: add concrete sensory detail and ' +
-                'specific nouns, without adding events or changing what happens.'
-        },
-        {
-            id: 'show',
-            label: "Show, don't tell",
-            instruction: 'Rewrite the passage to show rather than tell: turn stated feelings and ' +
-                'conclusions into action, gesture, dialogue and detail the reader can see.'
-        }
-    ];
-    const REWRITE_DEFAULT_INSTRUCTION = 'Rewrite the following passage to be more vivid and polished ' +
-        'while preserving its meaning and details. Keep roughly the same length.';
+    // The named rewrite styles offered in the modal, and the instruction an empty
+    // custom one falls back to. Both are the app's own wording, so they live in
+    // src/modules/instructions.js with the rest of it; they are read when they are
+    // asked for, so the two files can load in either order.
+    const presetList = () => (window.Instructions || {}).REWRITE_PRESETS || [];
+    const defaultInstruction = () => (window.Instructions || {}).REWRITE_DEFAULT || '';
 
     // Roughly how many tokens a whole passage needs: the model answers near the
     // length of the original, so the app-wide setting (about a paragraph) would
@@ -110,10 +92,10 @@
         const savedText = String(saved?.content || '').trim();
         if (savedText) return savedText;
         if (app?.rewritePresetId === 'custom') {
-            return String(app.rewriteCustomInstruction || '').trim() || REWRITE_DEFAULT_INSTRUCTION;
+            return String(app.rewriteCustomInstruction || '').trim() || defaultInstruction();
         }
-        const preset = REWRITE_PRESETS.find(p => p.id === app?.rewritePresetId);
-        return preset ? preset.instruction : REWRITE_DEFAULT_INSTRUCTION;
+        const preset = presetList().find(p => p.id === app?.rewritePresetId);
+        return preset ? preset.instruction : defaultInstruction();
     }
 
     const Editor = {
@@ -437,9 +419,12 @@
         }
     };
 
-    // Expose the named styles and the diff for callers and tests.
-    Editor.REWRITE_PRESETS = REWRITE_PRESETS;
-    Editor.REWRITE_DEFAULT_INSTRUCTION = REWRITE_DEFAULT_INSTRUCTION;
+    // Expose the named styles and the diff for callers and tests. The wording is
+    // read from src/modules/instructions.js each time it is asked for.
+    Object.defineProperty(Editor, 'REWRITE_PRESETS', { get: presetList, enumerable: true });
+    Object.defineProperty(Editor, 'REWRITE_DEFAULT_INSTRUCTION', {
+        get: defaultInstruction, enumerable: true
+    });
     Editor.rewriteTokenRoom = rewriteTokenRoom;
     Editor.diffWords = diffWords;
     Editor.resolveRewriteInstruction = resolveRewriteInstruction;

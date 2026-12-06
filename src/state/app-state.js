@@ -222,7 +222,7 @@ function createAppState() {
         // ========== Story Details (braindump, synopsis, genre, style) ==========
         // Edited in the Compendium panel and sent with every prose and workshop
         // prompt. The saved copy lives on the project record as project.story.
-        storyDetails: { braindump: '', synopsis: '', genre: '', style: '', styleExamples: '' },
+        storyDetails: { braindump: '', synopsis: '', genre: '', style: '', styleExamples: '', bannedWords: '' },
         storyDetailsProjectId: '', // The project storyDetails was loaded from
         storySaveStatus: '', // Result of the last story details save
         // Story bible generation: which step is running, and how it went
@@ -277,13 +277,17 @@ function createAppState() {
         aiCredentialProvider: '',
         aiProviderKeys: {}, // provider -> API key
         aiProviderEndpoints: {}, // provider -> endpoint URL
-        // Per-feature provider/model choices. An empty provider or model means
-        // "use the default settings above".
+        // Per-feature provider/model choices, and the temperature it is asked at.
+        // An empty provider or model means "use the default settings above"; a null
+        // temperature means "use the value the feature recommends" (AI_TASKS in
+        // src/modules/ai-settings.js). Every task in AI_TASKS needs an entry here:
+        // the settings list reads the row it is drawing, not a fallback.
         aiTaskSettings: {
-            writing: { provider: '', model: '' },
-            drafting: { provider: '', model: '' },
-            workshop: { provider: '', model: '' },
-            feedback: { provider: '', model: '' }
+            writing: { provider: '', model: '', temperature: null },
+            drafting: { provider: '', model: '', temperature: null },
+            workshop: { provider: '', model: '', temperature: null },
+            feedback: { provider: '', model: '', temperature: null },
+            summary: { provider: '', model: '', temperature: null }
         },
         availableLocalModels: [],
         showAIQuickStart: false,
@@ -321,6 +325,9 @@ function createAppState() {
         projectSaveTimeout: null,
 
         // ========== Generation Parameters ==========
+        // What a step is asked for when it has no temperature of its own: the
+        // per-step values live in AI_TASKS (src/modules/ai-settings.js), and a step
+        // can be given one of its own in AI Settings.
         temperature: 0.8,
         maxTokens: 300,
         useProviderDefaults: false, // Don't send temperature/maxTokens, let provider use their defaults
@@ -344,6 +351,9 @@ function createAppState() {
         showDraftFeedback: false,
         feedbackScope: 'scene', // 'scene' or 'chapter'
         feedbackAspects: null, // null until the writer's choice is known, then aspect ids
+        // What the writer says they were trying for, so a note can tell a thing done
+        // on purpose from a thing gone wrong. Kept for the session, not saved.
+        feedbackNote: '',
         feedbackNotes: [],
         feedbackBusy: false,
         feedbackStatus: '',
@@ -363,7 +373,9 @@ function createAppState() {
         brainstormBusy: false,
         brainstormStatus: '',
         brainstormTone: '',
-        brainstormCount: 3,
+        // Five until the writer chooses otherwise: the point of the strip is to
+        // choose between different kinds of turn, and three cards rarely span them.
+        brainstormCount: 5,
         brainstormPrevious: '',
 
         // ========== Available Models Per Provider ==========

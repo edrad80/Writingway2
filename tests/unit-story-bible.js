@@ -4,10 +4,11 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 // The modules are browser IIFEs that hang themselves off `window`, so give them
-// one, in the order main.html loads them.
+// one, in the order main.html loads them. instructions.js comes first: the story
+// bible's step prompts are built when it loads.
 function load() {
     global.window = {};
-    for (const file of ['csv-format', 'compendium-csv', 'outline-csv', 'story-details', 'story-bible']) {
+    for (const file of ['instructions', 'csv-format', 'compendium-csv', 'outline-csv', 'story-details', 'story-bible']) {
         require(`../src/modules/${file}.js`);
     }
     const modules = {
@@ -170,6 +171,8 @@ test('the prompt carries the notes a step reads, and nothing it does not', () =>
     assert.equal(synopsis.length, 2);
     assert.equal(synopsis[0].role, 'system');
     assert.ok(synopsis[0].content.includes('fiction writing app'), 'the system message sets the job');
+    assert.ok(synopsis[0].content.includes('reads your answer line by line'),
+        'and says why the format is the format: an extra sentence becomes a stray field');
     assert.ok(synopsis[1].content.includes('BRAINDUMP (the writer\'s raw notes):\n' + values.braindump));
     assert.ok(synopsis[1].content.includes('CURRENT SYNOPSIS (write a better one):\n' + values.synopsis));
     assert.ok(synopsis[1].content.includes('GENRE: literary mystery'));
@@ -182,6 +185,10 @@ test('the prompt carries the notes a step reads, and nothing it does not', () =>
         'a step that adds entries is told what is already there');
     assert.ok(characters[1].content.includes('Between three and six characters'));
     assert.ok(characters[1].content.includes('Name: <full name>'), 'the format is spelled out');
+    assert.ok(characters[1].content.includes('Keep the names and details the notes already give'),
+        'a block step builds on what is on file');
+    assert.ok(characters[1].content.includes('invent only what the story needs on the page'),
+        'and keeps its invention to what the story will show');
 
     const world = bible.buildPrompt(bible.step('worldbuilding'), inputs);
     assert.ok(world[1].content.includes('WORLD ELEMENTS ALREADY ON FILE'));

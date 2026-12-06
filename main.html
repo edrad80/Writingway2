@@ -28,6 +28,10 @@
     <!-- Phase 2 Refactoring: State management extracted -->
     <script defer src="src/state/app-state.js"></script>
     <script defer src="src/state/watchers.js"></script>
+    <!-- The app's own wording for each AI step, in one place. Loaded before the
+         features that read it, since the story bible's step prompts are built
+         when it loads. -->
+    <script defer src="src/modules/instructions.js"></script>
     <!-- Phase 3 Refactoring: Editor functionality extracted -->
     <script defer src="src/modules/editor.js"></script>
     <!-- Find and replace inside the open scene -->
@@ -1792,6 +1796,20 @@
                                         style="width:100%;margin-top:4px;padding:6px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
                                 </label>
 
+                                <label
+                                    style="display:block;font-size:11px;color:var(--text-secondary);margin-top:8px;"
+                                    title="How much room this step gives the model. Lower is steadier; higher is more varied."
+                                    :style="useProviderDefaults ? 'opacity:0.5;pointer-events:none;' : ''">
+                                    TEMPERATURE <span x-text="aiTaskTemperature(task.id).toFixed(1)"></span>
+                                    <span
+                                        x-show="!(aiTaskSettings[task.id] && aiTaskSettings[task.id].temperature)"
+                                        x-text="'(what this step recommends)'"></span>
+                                    <input type="range" min="0.1" max="1.5" step="0.1"
+                                        :value="aiTaskTemperature(task.id)"
+                                        @input="setAITaskTemperature(task.id, $event.target.value)"
+                                        :disabled="useProviderDefaults" style="width:100%;margin-top:4px;">
+                                </label>
+
                                 <p style="font-size:11px;color:var(--text-secondary);margin:6px 0 0 0;"
                                     x-show="aiTaskSettings[task.id].provider">
                                     Uses <span x-text="aiTaskProvider(task.id)"></span> ·
@@ -2294,8 +2312,8 @@
                             <span class="story-count" x-text="storyDetailsCount()"></span>
                         </summary>
                         <p style="margin:6px 0 0;font-size:12px;color:var(--text-secondary);line-height:1.4;">
-                            The synopsis, genre, style and style examples are sent with every prose and workshop
-                            prompt. Everything here is saved with the project.
+                            The synopsis, genre, style, style examples and banned words are sent with every
+                            prose and workshop prompt. Everything here is saved with the project.
                         </p>
                         <div class="story-row">
                             <label for="storyBraindump">Braindump</label>
@@ -2332,6 +2350,12 @@
                                 placeholder="Paste a passage or two you would like the prose to read like"
                                 x-model="storyDetails.styleExamples"
                                 @change="saveStoryDetails()"></textarea>
+                        </div>
+                        <div class="story-row">
+                            <label for="storyBannedWords">Avoid these words</label>
+                            <textarea id="storyBannedWords" rows="2"
+                                placeholder="Words and phrases this story never uses, separated by commas"
+                                x-model="storyDetails.bannedWords" @change="saveStoryDetails()"></textarea>
                         </div>
                         <!-- Story bible: each button builds the next part of the story notes -->
                         <div class="story-generate">
@@ -3114,7 +3138,7 @@
 
                             <!-- Temperature -->
                             <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:12px;"
-                                title="Controls randomness. Lower (0.3-0.6) = more focused and consistent. Higher (0.8-1.2) = more creative and varied."
+                                title="How much room the model is given. Lower (0.3-0.6) is steadier, higher (0.8-1.2) more varied. This sets every step; each step below can be given its own."
                                 :style="useProviderDefaults ? 'opacity:0.5;pointer-events:none;' : ''">
                                 TEMPERATURE: <span x-text="temperature.toFixed(1)"></span>
                                 <input type="range" x-model.number="temperature" min="0.1" max="1.5" step="0.1"
@@ -3125,6 +3149,9 @@
                                     <span>Focused</span>
                                     <span>Balanced</span>
                                     <span>Creative</span>
+                                </div>
+                                <div style="font-size:10px;color:var(--text-tertiary);margin-top:2px;">
+                                    Sets every step listed further down; each step can then be given its own.
                                 </div>
                             </label>
 
@@ -3457,6 +3484,17 @@
                     <span class="feedback-read" x-text="feedbackPreviewText"></span>
                 </div>
 
+                <!-- Sets of things to look for, taken in one click: the passes an
+                     editor runs over a draft, and the lenses a reader reads it through -->
+                <div class="feedback-passes">
+                    <span class="feedback-passes-label">Pass</span>
+                    <template x-for="pass in feedbackPassList()" :key="pass.id">
+                        <button class="btn btn-secondary feedback-pass-btn" :title="pass.hint"
+                            :class="{ 'feedback-pass-on': feedbackPassOn(pass.id) }"
+                            @click="applyFeedbackPass(pass.id)" x-text="pass.label"></button>
+                    </template>
+                </div>
+
                 <!-- What to look for -->
                 <div class="feedback-aspects">
                     <template x-for="aspect in feedbackAspectList()" :key="aspect.id">
@@ -3466,6 +3504,14 @@
                             <span x-text="aspect.label"></span>
                         </label>
                     </template>
+                </div>
+
+                <!-- What the writer was going for, in their own words. With it a note
+                     can tell a thing done on purpose from a thing gone wrong. -->
+                <div class="feedback-tried">
+                    <label for="feedbackNote">What you were trying for here (optional)</label>
+                    <textarea id="feedbackNote" rows="2" x-model="feedbackNote"
+                        placeholder="e.g. the silence is meant to be awkward, not tense"></textarea>
                 </div>
 
                 <div class="feedback-actions">

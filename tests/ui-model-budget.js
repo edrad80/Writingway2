@@ -136,6 +136,40 @@ run(async page => {
         'a feature on the default provider keeps its row plain');
     assert.ok((await feedbackRow.innerText()).includes('Refresh'), 'and the row is there for every feature');
 
+    // Each feature names the temperature it is asked at, and can be given one of its
+    // own: prose wants room to surprise, a read of the draft wants the same answer
+    // twice.
+    const writingRowText = await writingRow.innerText();
+    assert.ok(writingRowText.includes('TEMPERATURE 0.9'),
+        `the writing row names the temperature the step recommends, saw: ${writingRowText}`);
+    assert.ok(writingRowText.includes('what this step recommends'),
+        'and says the number is the step\'s own recommendation');
+    assert.ok((await feedbackRow.innerText()).includes('TEMPERATURE 0.3'),
+        'a read of the draft is asked for at a steadier temperature');
+    const setTaskTemperature = (name, value) => page.evaluate(({ name, value }) => {
+        const row = [...document.querySelectorAll('.ai-task-row')]
+            .find(element => element.innerText.includes(name));
+        const slider = row.querySelector('input[type="range"]');
+        slider.value = String(value);
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+    }, { name, value });
+    await setTaskTemperature('Draft writing', 0.5);
+    await page.waitForFunction(() => window.__test.getApp().aiTaskSettings.writing.temperature === 0.5);
+    assert.equal(await page.evaluate(() =>
+        JSON.parse(localStorage.getItem('writingway:aiSettings')).tasks.writing.temperature), 0.5,
+    'a step given its own temperature keeps it');
+    assert.equal(await page.evaluate(() => window.__test.getApp().aiTaskSettings.feedback.temperature), null,
+        'and the other steps are left as they were');
+
+    // The app-wide slider sets every step at once, which is what a writer reaching
+    // for it means.
+    await page.evaluate(() => { window.__test.getApp().temperature = 1.1; });
+    await page.waitForFunction(() => window.__test.getApp().aiTaskSettings.feedback.temperature === 1.1);
+    assert.equal(await page.evaluate(() => window.__test.getApp().aiTaskSettings.writing.temperature), 1.1,
+        'moving it sets every step');
+    assert.equal(await page.evaluate(() => window.AISettings.resolveTask(window.__test.getApp(),
+        'feedback').temperature), 1.1, 'and that is the temperature a step then asks at');
+
     // The picker offers only models the provider still serves. Claude 3.5 Sonnet,
     // which the app itself used to start a writer on, retired on October 28, 2025.
     const options = await page.evaluate(() => [...document.querySelector('select[x-model="aiModel"]').options]

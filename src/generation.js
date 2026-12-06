@@ -3,34 +3,28 @@
 // - buildPrompt(beat, sceneContext, options) => string
 // - streamGeneration(prompt, onToken(token)) => Promise<void>
 (function () {
+    // The app's own wording for each step lives in src/modules/instructions.js, so
+    // it can be read and changed in one place. Read at call time, so the order the
+    // two files load in does not matter.
+    const instr = () => window.Instructions || {};
+
     // How a point of view narrows what the model may show, written as the rule the
     // model acts on rather than as the label the menu shows. A label on its own
     // ("close third") leaves the model to guess, and the guess is usually a looser,
     // more distant passage than the writer asked for.
     function povMechanism(pov, name) {
         const label = String(pov || '').toLowerCase();
+        const mechanisms = instr().POV_MECHANISMS || {};
         const who = name || 'the protagonist';
-        if (label.includes('1st')) return `${who} tells it in their own voice: only what they know, notice and think.`;
-        if (label.includes('2nd')) return `The reader is addressed as ${who}, and sees only what ${who} sees.`;
-        if (label.includes('omniscient')) return "Any character's thoughts are open to you: move between them on purpose, never by accident.";
-        return `Stay inside ${who}: the scene holds only what ${who} can see, hear, feel, think and remember, ` +
-            "and never another character's thoughts.";
+        const mechanism = label.includes('1st') ? mechanisms.first
+            : label.includes('2nd') ? mechanisms.second
+            : label.includes('omniscient') ? mechanisms.omniscient
+            : mechanisms.limited;
+        return typeof mechanism === 'function' ? mechanism(who) : '';
     }
 
-    // What the default prose prompt asks for, in the order the model reads it.
-    // Each rule names the thing to do ("open on something the character can see")
-    // rather than the quality to reach for ("write vividly"), which is what a model
-    // can act on, and the last one heads off the construction models reach for most.
-    const CRAFT_RULES = [
-        'Open on something the point-of-view character can see, hear or feel.',
-        'Stay inside the beat. End where the beat ends, on a concrete action or image, not a summary, an aftermath or a moral.',
-        'Vary sentence length. Favour concrete nouns and strong verbs.',
-        'Describe only what this character would notice, and only as much as the moment needs.',
-        'Make who is speaking clear from what they do and how they talk, rather than from adverbs on the dialogue tag.',
-        'Say what a thing is, rather than reaching for a construction like "not just X, but Y".'
-    ];
-
     function buildPrompt(beat, sceneContext, options = {}) {
+        const defaults = instr();
         const povName = (options.povCharacter && options.povCharacter.trim()) ? options.povCharacter.trim() : 'the protagonist';
         const tenseText = (options.tense === 'present') ? 'present tense' : 'past tense';
         const povText = options.pov || '3rd person limited';
@@ -47,13 +41,9 @@
         } else {
             // Default system prompt. The length is asked for once, in the request
             // itself, rather than in two places that could disagree.
-            systemPrompt = "You are the author's co-writer on this story. You draft one passage at a time, " +
-                'and you answer with prose alone: no headings, no notes, no explanation.\n\n' +
-                `${povSentence}\n\n` +
-                "Carry the author's voice from the prose already in this scene: match how long their " +
-                'sentences run, how they punctuate dialogue, and how formal their words are. Do not reach ' +
-                'for a fancier word than the scene already uses.\n\n' +
-                'How to write the passage:\n' + CRAFT_RULES.map(rule => `- ${rule}`).join('\n');
+            systemPrompt = `${defaults.PROSE_ROLE}\n\n${povSentence}\n\n${defaults.PROSE_VOICE}\n\n` +
+                `${defaults.PROSE_RULES_HEADING}\n` +
+                (defaults.PROSE_RULES || []).map(rule => `- ${rule}`).join('\n');
         }
 
         let contextText = '';
@@ -149,27 +139,27 @@
         // details and the references all sit between the system prompt and the
         // request, so this is the last thing read before the beat itself. It is part
         // of the request, so it is never given up to fit a budget.
-        const place = options.scenePosition
-            ? `This is scene ${options.scenePosition.index} of ${options.scenePosition.total}` +
-              (options.chapterTitle ? ` in "${options.chapterTitle}"` : '') +
-              '. The chapter is not finished after this scene: leave its question open.\n'
+        const place = options.scenePosition && defaults.passagePlace
+            ? `${defaults.passagePlace(options.scenePosition.index, options.scenePosition.total,
+                options.chapterTitle)}\n`
             : '';
         // A scene with no prose in it is opened rather than continued.
-        const opening = !String(sceneContext || '').trim()
-            ? 'The scene has no prose in it yet: open it.'
-            : 'Continue from the last line of the scene, without repeating it.';
+        const opening = !String(sceneContext || '').trim() ? defaults.PASSAGE_OPEN : defaults.PASSAGE_CONTINUE;
         blocks.push({
             role: 'user', label: 'How to write this passage',
-            text: `\n\nHOW TO WRITE THIS PASSAGE:\n${povSentence}\n` +
-                `Stay inside the beat, and end on a concrete action or image.\n${place}${opening}`
+            text: `\n\n${defaults.PASSAGE_LABEL}\n${povSentence}\n` +
+                `${defaults.PASSAGE_STAY}\n${place}${opening}`
         });
 
         // A chapter draft asks for a scene's worth of prose; a single beat asks
         // for the next couple of paragraphs.
         const closing = options.wordTarget > 0
-            ? `Write about ${options.wordTarget} words:`
-            : 'Write the next 2-3 paragraphs:';
-        blocks.push({ role: 'user', label: 'The beat', text: `\n\nBEAT TO EXPAND:\n${cleanedBeat}\n\n${closing}` });
+            ? defaults.closingScene(options.wordTarget)
+            : defaults.CLOSING_PARAGRAPHS;
+        blocks.push({
+            role: 'user', label: 'The beat',
+            text: `\n\n${defaults.BEAT_LABEL}\n${cleanedBeat}\n\n${closing}`
+        });
 
         // The budget is only reported, and context only given up, when the module
         // that knows how is loaded. Without it a prompt is built exactly as it was
@@ -201,19 +191,11 @@
         return result;
     }
 
-    // What the app asks for when the writer has saved no summary prompt of their
-    // own. A summary is read back as context by the prose steps, so it says what
-    // happens and leaves out how it was said.
-    const SUMMARY_INSTRUCTION = 'Summarize this scene in two or three sentences, in the present tense, ' +
-        'saying who is in it, what they want, what changes by the end, and where it leaves the ' +
-        'point-of-view character. Write plain facts, with no praise, questions or advice. Answer with ' +
-        'the summary alone.';
-
-    // The same, for a chapter summarized from the summaries of its scenes.
-    const CHAPTER_SUMMARY_INSTRUCTION = 'Summarize this chapter in one paragraph, in the present tense, ' +
-        'from the scene summaries below: what happens, in the order it happens, what the chapter turns ' +
-        'on, and where it leaves the point-of-view character. Write plain facts, with no praise, ' +
-        'questions or advice. Answer with the summary alone.';
+    // The app's own summary wording lives in src/modules/instructions.js with the
+    // rest of it. It is read when a summary is asked for rather than copied at load
+    // time, so the two files can load in either order and there is still one copy of
+    // the words.
+    const summaryInstruction = chapter => instr()[chapter ? 'CHAPTER_SUMMARY' : 'SUMMARY'] || '';
 
     /**
      * The messages for a summary: the writer's own summary prompt when they have
@@ -226,10 +208,10 @@
     function buildSummaryPrompt(text, instruction = '', { chapter = false } = {}) {
         const saved = String(instruction || '').trim();
         const ask = chapter
-            ? `Please create a cohesive chapter summary from these scene summaries:\n\n${text}`
-            : `Please summarize the following scene text:\n\n${text}`;
+            ? `${instr().CHAPTER_SUMMARY_ASK}\n\n${text}`
+            : `${instr().SUMMARY_ASK}\n\n${text}`;
         return [
-            { role: 'system', content: saved || (chapter ? CHAPTER_SUMMARY_INSTRUCTION : SUMMARY_INSTRUCTION) },
+            { role: 'system', content: saved || summaryInstruction(chapter) },
             { role: 'user', content: ask }
         ];
     }
@@ -246,6 +228,7 @@
             apiKey: app?.aiApiKey || '',
             model: app?.aiModel || '',
             endpoint: app?.aiEndpoint || 'http://localhost:8080',
+            temperature: Number(app?.temperature) || 0.8,
             missingKey: false
         };
     }
@@ -264,8 +247,9 @@
      * @param {Function} onToken - Called with each piece of the answer
      * @param {Object} app - Alpine app instance
      * @param {Object} [options] - signal to cancel, the feature (task) whose
-     *  provider and model to use, and maxTokens for a call that needs more room
-     *  than the app's setting (a whole scene rather than the next paragraph)
+     *  provider, model and temperature to use, and maxTokens for a call that needs
+     *  more room than the app's setting (a whole scene rather than the next
+     *  paragraph)
      */
     async function streamGeneration(prompt, onToken, app, { signal, task, maxTokens: roomFor } = {}) {
         // Each feature can use its own provider and model; see AI Settings
@@ -276,7 +260,12 @@
         const aiModel = resolved.model;
         const aiEndpoint = resolved.endpoint;
         const useProviderDefaults = app?.useProviderDefaults || false;
-        const temperature = app?.temperature || 0.8;
+        // Each feature asks at its own temperature: prose wants room to surprise,
+        // a read of the draft wants the same answer twice. See AI_TASKS in
+        // src/modules/ai-settings.js.
+        const temperature = Number(resolved.temperature) > 0
+            ? Number(resolved.temperature)
+            : (Number(app?.temperature) || 0.8);
         // A caller that asks for a whole scene needs more room than the app's
         // setting allows for the next couple of paragraphs.
         const maxTokens = roomFor || app?.maxTokens || 300;
@@ -884,6 +873,10 @@
     window.Generation = {
         buildPrompt, buildBeatPrompt, streamGeneration, loadPromptHistory, generateFromBeat,
         clearResult, cancel, leaveScene, retry, discard,
-        povMechanism, buildSummaryPrompt, SUMMARY_INSTRUCTION, CHAPTER_SUMMARY_INSTRUCTION
+        povMechanism, buildSummaryPrompt,
+        // The app's own summary instruction, read from src/modules/instructions.js
+        // when it is asked for rather than copied at load time.
+        get SUMMARY_INSTRUCTION() { return summaryInstruction(false); },
+        get CHAPTER_SUMMARY_INSTRUCTION() { return summaryInstruction(true); }
     };
 })();

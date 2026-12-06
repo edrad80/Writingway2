@@ -102,8 +102,9 @@ run(async page => {
     assert.deepEqual(await page.locator(`${PANEL} .feedback-aspect`).evaluateAll(labels => labels.map(label =>
         [label.textContent.trim(), label.querySelector('input').checked])), [
         ['Pacing', true], ['Point of view', true], ['Continuity', true],
-        ['Voice and tense', true], ['Dialogue', true], ['Clarity', true]
-    ], 'the checklist starts with everything switched on');
+        ['Voice and tense', true], ['Dialogue', true], ['Clarity', true],
+        ['Opening', true], ['Tension', true]
+    ], 'the checklist starts with everything switched on, the reader lenses included');
     assert.equal((await page.locator(`${PANEL} .feedback-scope-on`).textContent()).trim(), 'This scene');
     await page.waitForFunction(() => /^Reading /.test(window.__test.getApp().feedbackPreviewText));
     assert.equal((await page.locator(`${PANEL} .feedback-read`).textContent()).trim(),
@@ -167,13 +168,48 @@ run(async page => {
     await page.locator(`${PANEL} .feedback-aspect:has-text("Pacing") input`).uncheck();
     assert.deepEqual(await page.evaluate(() =>
         JSON.parse(localStorage.getItem('writingway:aiSettings')).feedbackAspects),
-    ['pov', 'continuity', 'voice', 'dialogue', 'clarity'], 'and is kept with the AI settings');
+    ['pov', 'continuity', 'voice', 'dialogue', 'clarity', 'opening', 'tension'],
+    'and is kept with the AI settings');
     await clearPrompts(page);
     await typeRun(page);
     await page.waitForFunction(() => window.__test.getApp().feedbackBusy === false);
     const [withoutPacing] = await prompts(page);
     assert.ok(!withoutPacing.includes('- Pacing:'), 'what was switched off is not looked for');
     assert.ok(withoutPacing.includes('- Continuity:'), 'and the rest still is');
+
+    // A pass takes a set of things to look for in one click: the copy pass is what
+    // contradicts the story and what is hard to follow, and nothing else.
+    await page.locator(`${PANEL} .feedback-pass-btn:has-text("Copy pass")`).click();
+    assert.deepEqual(await page.evaluate(() => window.__test.getApp().feedbackAspects),
+        ['continuity', 'clarity'], 'a pass sets the checklist to exactly its own aspects');
+    assert.deepEqual(await page.evaluate(() =>
+        JSON.parse(localStorage.getItem('writingway:aiSettings')).feedbackAspects),
+    ['continuity', 'clarity'], 'and the pass is what is kept with the settings');
+    await clearPrompts(page);
+    await typeRun(page);
+    await page.waitForFunction(() => window.__test.getApp().feedbackBusy === false);
+    const [copyPass] = await prompts(page);
+    assert.ok(copyPass.includes('- Continuity:') && copyPass.includes('- Clarity:'));
+    assert.ok(!copyPass.includes('- Dialogue:'), 'a pass asks for nothing outside itself');
+
+    // What the writer was trying for goes with the read, and the notes are told to
+    // judge the draft against it.
+    await page.locator(`${PANEL} #feedbackNote`).fill('The silence is meant to be awkward.');
+    await clearPrompts(page);
+    await typeRun(page);
+    await page.waitForFunction(() => window.__test.getApp().feedbackBusy === false);
+    const [withNote] = await prompts(page);
+    assert.ok(withNote.includes('WHAT THE WRITER WAS TRYING FOR (their own words, not part ' +
+        'of the draft): The silence is meant to be awkward.'));
+    assert.ok(withNote.includes('Judge the draft against that'));
+
+    // Back to everything, and no note, so the rest of the run reads the whole
+    // checklist as the panel opens.
+    await page.locator(`${PANEL} #feedbackNote`).fill('');
+    await page.locator(`${PANEL} .feedback-pass-btn:has-text("Everything")`).click();
+    assert.equal(await page.evaluate(() => window.__test.getApp().feedbackAspects.length),
+        await page.evaluate(() => window.DraftFeedback.allAspects().length),
+        'Everything switches the whole checklist back on');
 
     // The chapter scope reads every scene of the chapter, in order.
     await page.locator(CHAPTER_BUTTON).click();
@@ -259,13 +295,13 @@ run(async page => {
     await page.locator(`${PANEL} .modal-header button`).click();
     await page.waitForFunction(() => window.__test.getApp().showDraftFeedback === false);
     await page.evaluate(() => { window.__test.getApp().showAISettings = true; });
-    await page.waitForFunction(() => document.querySelectorAll('[x-text="task.name"]').length >= 4);
+    await page.waitForFunction(() => document.querySelectorAll('[x-text="task.name"]').length >= 5);
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[x-text="task.name"]')]
         .map(element => element.textContent.trim())), [
-        'Draft writing', 'Chapter draft', 'Workshop chat', 'Draft feedback'
+        'Draft writing', 'Chapter draft', 'Workshop chat', 'Draft feedback', 'Summaries'
     ], 'AI Configuration offers a draft feedback feature of its own');
-    assert.equal(await page.locator('[x-model="aiTaskSettings[task.id].provider"]').count(), 4,
-        'each of the four features has its own provider picker');
+    assert.equal(await page.locator('[x-model="aiTaskSettings[task.id].provider"]').count(), 5,
+        'each of the five features has its own provider picker');
 
     console.log('Draft feedback: the checklist, the streamed notes and Copy passed.');
 });

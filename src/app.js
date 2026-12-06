@@ -612,6 +612,43 @@ document.addEventListener('alpine:init', () => {
             async refreshTaskModels(taskId) {
                 await window.AISettings.fetchProviderModelsFor(this, this.aiTaskProvider(taskId));
             },
+            // How much room a feature gives the model: prose wants room to
+            // surprise, a read of the draft wants the same answer twice. Each
+            // feature has a value it recommends (see AI_TASKS in
+            // src/modules/ai-settings.js), and the slider changes it for that
+            // feature alone.
+            aiTaskTemperature(taskId) {
+                if (!window.AISettings || typeof window.AISettings.taskTemperature !== 'function') {
+                    return Number(this.temperature) || 0.8;
+                }
+                const own = (this.aiTaskSettings && this.aiTaskSettings[taskId]) || {};
+                return window.AISettings.taskTemperature(this, own, taskId);
+            },
+            aiTaskRecommendedTemperature(taskId) {
+                const entry = (window.AISettings ? window.AISettings.AI_TASKS : [])
+                    .find(task => task.id === taskId);
+                return entry ? entry.temperature : null;
+            },
+            setAITaskTemperature(taskId, value) {
+                const number = Number(value);
+                const config = {
+                    ...((this.aiTaskSettings && this.aiTaskSettings[taskId]) || {}),
+                    temperature: Number.isFinite(number) && number > 0 ? number : null
+                };
+                this.aiTaskSettings = { ...this.aiTaskSettings, [taskId]: config };
+                this.saveGenerationParams();
+            },
+            // The app-wide slider sets every step at once, which is what a writer
+            // reaching for it means. A step can then be given a value of its own.
+            setAllTaskTemperatures(value) {
+                const number = Number(value);
+                if (!Number.isFinite(number) || number <= 0) return;
+                const settings = { ...this.aiTaskSettings };
+                for (const task of this.aiTaskList()) {
+                    settings[task.id] = { ...(settings[task.id] || {}), temperature: number };
+                }
+                this.aiTaskSettings = settings;
+            },
 
             // Update Checker
             async checkForUpdates() {
@@ -1105,7 +1142,7 @@ document.addEventListener('alpine:init', () => {
                             await window.Generation.streamGeneration(messages, (token) => {
                                 result += token;
                                 if (this.summaryTargetSceneId === id) this.summaryText = result;
-                            }, this);
+                            }, this, { task: 'summary' });
                             return;
                         } catch (aiError) {
                             console.warn('AI summary failed, falling back to heuristic:', aiError);
@@ -1222,7 +1259,7 @@ document.addEventListener('alpine:init', () => {
                                 }
                                 result += token;
                                 this.summaryText = result;
-                            }, this);
+                            }, this, { task: 'summary' });
                             return;
                         } catch (aiError) {
                             console.warn('AI chapter summary failed, falling back to heuristic:', aiError);
@@ -2568,6 +2605,26 @@ document.addEventListener('alpine:init', () => {
             // Everything that can be looked for, for the checklist.
             feedbackAspectList() {
                 return window.DraftFeedback ? window.DraftFeedback.ASPECTS : [];
+            },
+
+            // The sets of them that can be taken in one click: the passes an editor
+            // runs over a draft, and the lenses a reader reads it through.
+            feedbackPassList() {
+                return window.DraftFeedback ? window.DraftFeedback.PASSES : [];
+            },
+
+            // A pass sets what is looked for; the writer can still tick a single
+            // aspect on afterwards.
+            applyFeedbackPass(id) {
+                if (!window.DraftFeedback) return;
+                this.feedbackAspects = window.DraftFeedback.passAspects(id);
+                this.saveGenerationParams();
+            },
+
+            feedbackPassOn(id) {
+                return window.DraftFeedback
+                    ? window.DraftFeedback.passOn(id, this.feedbackAspects || [])
+                    : false;
             },
 
             // The checklist starts with everything switched on, until the writer

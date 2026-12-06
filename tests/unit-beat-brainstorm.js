@@ -4,16 +4,19 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 // The module is a browser IIFE that hangs itself off `window` and reads `db`, so it
-// gets both. They stay in place: the module reads them while it works.
+// gets both. They stay in place: the module reads them while it works. The app's own
+// wording lives in src/modules/instructions.js, which the prompt is built from.
 function load(options = {}) {
     global.window = {
         Generation: { streamGeneration: options.stream || (async () => {}) }
     };
     if (options.storyDetails) global.window.StoryDetails = options.storyDetails;
     global.db = options.db || { content: { get: async () => null } };
-    const path = require.resolve('../src/modules/beat-brainstorm.js');
-    delete require.cache[path];
-    require(path);
+    for (const file of ['instructions', 'beat-brainstorm']) {
+        const path = require.resolve(`../src/modules/${file}.js`);
+        delete require.cache[path];
+        require(path);
+    }
     return global.window.BeatBrainstorm;
 }
 
@@ -31,7 +34,7 @@ const appOf = (over = {}) => ({
     brainstormBusy: false,
     brainstormStatus: '',
     brainstormTone: '',
-    brainstormCount: 3,
+    brainstormCount: 5,
     brainstormPrevious: '',
     ...over
 });
@@ -61,6 +64,10 @@ test('a prompt asks for as many moves as the writer chose, in the shape the stri
     assert.match(system.content, /one block of two lines per suggestion/, 'the system prompt fixes the format');
     assert.match(user.content, /propose 3 of them/, 'the count the writer chose is asked for');
     assert.match(user.content, /- Exactly 3 blocks, and no more\./);
+    assert.match(user.content, /- a choice the character makes, and what it closes off/,
+        'the lines the cards may take are named, so five cards are not one idea in five hats');
+    assert.match(user.content, /different line from the list above/,
+        'and the model is told to spread the cards across them');
     assert.match(user.content, /NAME: a few words naming the move/);
     assert.match(user.content, /MOVE: one or two sentences saying what happens/);
     assert.match(user.content, /A blank line between one block and the next/,
@@ -87,13 +94,14 @@ test('a prompt asks for as many moves as the writer chose, in the shape the stri
 test('only the counts the strip offers are asked for', () => {
     const brainstorm = load();
     assert.deepEqual(brainstorm.COUNTS, [3, 5]);
-    assert.equal(brainstorm.DEFAULT_COUNT, 3);
+    assert.equal(brainstorm.DEFAULT_COUNT, 5, 'five cards, since three rarely span the kinds of turn');
     assert.equal(brainstorm.chosenCount(null, 5), 5);
     assert.equal(brainstorm.chosenCount(null, '5'), 5);
-    assert.equal(brainstorm.chosenCount(null, 4), 3, 'a number the strip does not offer is not asked for');
-    assert.equal(brainstorm.chosenCount(null, 0), 3);
+    assert.equal(brainstorm.chosenCount(null, 4), 5, 'a number the strip does not offer is not asked for');
+    assert.equal(brainstorm.chosenCount(null, 0), 5);
     assert.equal(brainstorm.chosenCount({ brainstormCount: 5 }, undefined), 5, 'the writer\'s saved choice');
-    assert.equal(brainstorm.chosenCount({}, undefined), 3);
+    assert.equal(brainstorm.chosenCount({ brainstormCount: 3 }, undefined), 3);
+    assert.equal(brainstorm.chosenCount({}, undefined), 5);
 });
 
 test('the cards are read out of an answer as it arrives', () => {

@@ -4,16 +4,19 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 // The module is a browser IIFE that hangs itself off `window` and reads `db`, so it
-// gets both. They stay in place: the module reads them while it works.
+// gets both. They stay in place: the module reads them while it works. The app's own
+// wording lives in src/modules/instructions.js, which the prompt is built from.
 function load(options = {}) {
     global.window = {
         Save: { flush: options.flush || (async () => {}) },
         Generation: { streamGeneration: options.stream || (async () => {}) }
     };
     global.db = options.db || {};
-    const path = require.resolve('../src/modules/draft-feedback.js');
-    delete require.cache[path];
-    require(path);
+    for (const file of ['instructions', 'draft-feedback']) {
+        const path = require.resolve(`../src/modules/${file}.js`);
+        delete require.cache[path];
+        require(path);
+    }
     return global.window.DraftFeedback;
 }
 
@@ -35,6 +38,7 @@ const appOf = (over = {}) => ({
     aiStatus: 'ready',
     feedbackScope: 'scene',
     feedbackAspects: ['pacing', 'continuity'],
+    feedbackNote: '',
     feedbackNotes: [],
     feedbackBusy: false,
     feedbackStatus: '',
@@ -333,9 +337,62 @@ test('cancelling a read stops it and keeps what it had', async () => {
 
 test('the checklist starts with everything on, and is what the writer chose after that', () => {
     const feedback = fresh();
-    assert.deepEqual(feedback.allAspects(), ['pacing', 'pov', 'continuity', 'voice', 'dialogue', 'clarity']);
+    assert.deepEqual(feedback.allAspects(),
+        ['pacing', 'pov', 'continuity', 'voice', 'dialogue', 'clarity', 'opening', 'tension'],
+        'the two reader lenses are on the checklist with the rest');
     const chosen = appOf({ feedbackAspects: ['dialogue'] });
     const prompt = feedback.buildPrompt({ aspectIds: chosen.feedbackAspects, draft: 'prose' });
     assert.match(prompt[1].content, /- Dialogue:/);
     assert.ok(!prompt[1].content.includes('- Pacing:'));
+});
+
+test('a pass is a set of things to look for, taken in one click', () => {
+    const feedback = fresh();
+    assert.deepEqual(feedback.PASSES.map(item => item.id), ['all', 'line', 'dialogue', 'copy', 'reader']);
+    for (const pass of feedback.PASSES) {
+        assert.ok(pass.hint, `${pass.id} says what it covers`);
+    }
+    assert.deepEqual(feedback.passAspects('line'), ['pacing', 'clarity', 'voice']);
+    assert.deepEqual(feedback.passAspects('reader'), ['opening', 'tension'],
+        'the reader lens is what someone reading without the notes would notice');
+    assert.deepEqual(feedback.passAspects('all'), feedback.allAspects());
+    assert.deepEqual(feedback.passAspects('gone'), [], 'an unknown pass asks for nothing');
+
+    // A pass reads as on only while the checklist matches it exactly.
+    assert.equal(feedback.passOn('line', ['voice', 'pacing', 'clarity']), true);
+    assert.equal(feedback.passOn('line', ['pacing', 'clarity']), false);
+    assert.equal(feedback.passOn('reader', ['opening', 'tension']), true);
+
+    // The prompt a pass builds asks for exactly its own aspects.
+    const prompt = feedback.buildPrompt({ aspectIds: feedback.passAspects('copy'), draft: 'prose' });
+    assert.match(prompt[1].content, /- Continuity:/);
+    assert.match(prompt[1].content, /- Clarity:/);
+    assert.ok(!prompt[1].content.includes('- Dialogue:'));
+});
+
+test('what the writer was trying for rides with the read, and is judged against', async () => {
+    const feedback = fresh();
+    const app = appOf({ feedbackNote: '  The silence is meant to be awkward, not tense.  ' });
+    const read = await feedback.readDraft(app, 'scene');
+    assert.match(read.context.join('\n'),
+        /WHAT THE WRITER WAS TRYING FOR \(their own words, not part of the draft\): The silence is meant to be awkward, not tense\./,
+        'their words are labelled as theirs, so the model does not review them as prose');
+
+    const withNote = feedback.buildPrompt({ aspectIds: ['pacing'], draft: 'prose', triedFor: 'a quiet scene' });
+    assert.match(withNote[1].content, /Judge the draft against that/,
+        'a note the writer made changes what counts as a mistake');
+    const without = feedback.buildPrompt({ aspectIds: ['pacing'], draft: 'prose' });
+    assert.ok(!without[1].content.includes('Judge the draft against that'),
+        'with nothing said, there is nothing to judge against');
+});
+
+test('a note longer than the limit is cut, and a blank one is left out', async () => {
+    const feedback = fresh();
+    const read = await feedback.readDraft(appOf({ feedbackNote: 'x'.repeat(900) }), 'scene');
+    const line = read.context.find(part => part.startsWith('WHAT THE WRITER'));
+    assert.ok(line.length < 700 && line.endsWith('…'), 'the note is trimmed rather than sent whole');
+
+    const blank = await feedback.readDraft(appOf({ feedbackNote: '   ' }), 'scene');
+    assert.equal(blank.context.some(part => part.startsWith('WHAT THE WRITER')), false,
+        'a blank note adds nothing');
 });

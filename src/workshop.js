@@ -38,8 +38,10 @@ window.workshopChat = {
 
         // Get the selected workshop prompt
         const selectedPrompt = app.prompts.find(p => p.id === app.selectedWorkshopPromptId);
+        const defaults = window.Instructions || {};
         const systemPrompt = selectedPrompt?.content ||
-            "You are a creative writing assistant helping to brainstorm and develop story ideas. Be thoughtful, creative, and supportive.";
+            defaults.WORKSHOP_SYSTEM ||
+            'You are a story consultant talking with the author about their project.';
 
         // Add system message
         messages.push({
@@ -52,7 +54,10 @@ window.workshopChat = {
         if (context) {
             messages.push({
                 role: 'system',
-                content: `\n\n--- Project Context ---\n${context}\n--- End Context ---\n`
+                // The story material a message pulls in is reference, not a request:
+                // without saying so, a model answers the notes back as if the author
+                // had asked about them.
+                content: `\n\n--- Project Context ---\n${defaults.WORKSHOP_CONTEXT_NOTE || ''}\n${context}\n--- End Context ---\n`
             });
         }
 
@@ -581,16 +586,20 @@ window.workshopChat = {
             }
 
             const messageContent = firstMessage.trim();
+            const defaults = window.Instructions || {};
 
             // Create a simple prompt to generate a short name
             const namePrompt = [
                 {
                     role: 'system',
-                    content: 'You are a helpful assistant that generates short, descriptive titles. Generate a 3-5 word title for a chat conversation based on the first message. Only respond with the title, nothing else. Do not use quotes.'
+                    content: defaults.CHAT_NAME_SYSTEM ||
+                        'Answer with a three to five word title for this conversation, and nothing else.'
                 },
                 {
                     role: 'user',
-                    content: `Generate a 3-5 word title for this chat:\n\n${messageContent.substring(0, 500)}`
+                    content: defaults.chatNameAsk
+                        ? defaults.chatNameAsk(messageContent.substring(0, 500))
+                        : `Name this conversation from its first message:\n\n${messageContent.substring(0, 500)}`
                 }
             ];
 
@@ -613,11 +622,13 @@ window.workshopChat = {
             let generatedName = '';
             const result = await window.Generation.streamGeneration(namePrompt, (token) => {
                 generatedName += token;
-            }, app);
+            }, app, { task: 'workshop' });
 
-            // Clean up the generated name (remove quotes, trim, limit length)
+            // Clean up the generated name (remove quotes, a trailing period, trim,
+            // limit length)
             generatedName = generatedName.trim()
                 .replace(/^["']|["']$/g, '') // Remove surrounding quotes
+                .replace(/\.+$/, '') // A name is not a sentence
                 .replace(/\n/g, ' ') // Replace newlines with spaces
                 .replace(/\s+/g, ' ') // Normalize whitespace
                 .substring(0, 50); // Limit to 50 characters

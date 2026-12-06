@@ -3,11 +3,32 @@
 (function () {
     // Features that can each use their own provider and model. Anything not
     // listed here uses the default provider/model configured above them.
+    //
+    // Each one also names the temperature it is asked at, because the steps want
+    // different things from the same model: prose wants room to surprise, while a
+    // read of the draft wants the same answer twice. A feature can be given a
+    // temperature of its own in AI Settings; this is what it uses until then.
     const AI_TASKS = [
-        { id: 'writing', name: 'Draft writing', hint: 'Scene generation, continuation, and rewrites' },
-        { id: 'drafting', name: 'Chapter draft', hint: 'Writing a whole chapter from its scenes' },
-        { id: 'workshop', name: 'Workshop chat', hint: 'Replies in the workshop chat' },
-        { id: 'feedback', name: 'Draft feedback', hint: 'Notes on a scene or chapter against a checklist' }
+        {
+            id: 'writing', name: 'Draft writing', temperature: 0.9,
+            hint: 'Scene generation, continuation, and rewrites'
+        },
+        {
+            id: 'drafting', name: 'Chapter draft', temperature: 0.9,
+            hint: 'Writing a whole chapter from its scenes'
+        },
+        {
+            id: 'workshop', name: 'Workshop chat', temperature: 0.8,
+            hint: 'Replies in the workshop chat'
+        },
+        {
+            id: 'feedback', name: 'Draft feedback', temperature: 0.3,
+            hint: 'Notes on a scene or chapter against a checklist'
+        },
+        {
+            id: 'summary', name: 'Summaries', temperature: 0.2,
+            hint: 'Scene and chapter summaries'
+        }
     ];
 
     const PROVIDER_NAMES = {
@@ -172,6 +193,22 @@
     }
 
     /**
+     * The temperature a feature is asked at: the one set for it in AI Settings,
+     * else the one AI_TASKS recommends for it, else the app-wide value.
+     * @param {Object} app - Alpine app instance
+     * @param {Object} task - The feature's own settings
+     * @param {string} [taskId]
+     * @returns {number}
+     */
+    function taskTemperature(app, task, taskId) {
+        const own = Number(task && task.temperature);
+        if (Number.isFinite(own) && own > 0) return own;
+        const recommended = Number((AI_TASKS.find(item => item.id === taskId) || {}).temperature);
+        if (Number.isFinite(recommended) && recommended > 0) return recommended;
+        return Number(app && app.temperature) || 0.8;
+    }
+
+    /**
      * Resolve the provider, model and credentials a feature should use.
      * Local GGUF mode runs one global backend, so per-feature choices apply to
      * API mode only.
@@ -182,13 +219,14 @@
         const mode = (app && app.aiMode) || 'api';
         const defaultProvider = (app && app.aiProvider) || 'anthropic';
         const task = taskConfig(app, taskId);
+        const temperature = taskTemperature(app, task, taskId);
 
         if (mode === 'local') {
             return {
                 mode, task: taskId || null, provider: defaultProvider, apiKey: '',
                 model: (app && app.aiModel) || '',
                 endpoint: (app && app.aiEndpoint) || defaultEndpoint('local'),
-                keyless: true, missingKey: false
+                temperature, keyless: true, missingKey: false
             };
         }
 
@@ -206,6 +244,7 @@
             model,
             apiKey,
             endpoint: providerEndpoint(app, provider),
+            temperature,
             keyless,
             // Reported so callers can fail with a message naming the feature and
             // the provider that is missing a key.
@@ -361,6 +400,9 @@
          */
         resolveTask,
 
+        /** The temperature a feature is asked at (see taskTemperature above) */
+        taskTemperature,
+
         /** The provider a feature uses: its own choice, or the default provider */
         effectiveProvider,
 
@@ -490,7 +532,8 @@
                     feedbackScope: app.feedbackScope === 'chapter' ? 'chapter' : 'scene',
                     // How many alternatives a brainstorm run asks for
                     // (src/modules/beat-brainstorm.js).
-                    brainstormCount: app.brainstormCount === 5 ? 5 : 3,
+                    brainstormCount: [3, 5].includes(Number(app.brainstormCount))
+                        ? Number(app.brainstormCount) : 5,
                     tasks: app.aiTaskSettings,
                     providerEndpoints: providerEndpoints,
                     // Keys are only kept on this browser when the user asked for that
@@ -695,12 +738,21 @@
                         ? settings.feedbackAspects.slice()
                         : null;
                     app.feedbackScope = settings.feedbackScope === 'chapter' ? 'chapter' : 'scene';
-                    app.brainstormCount = Number(settings.brainstormCount) === 5 ? 5 : 3;
+                    app.brainstormCount = [3, 5].includes(Number(settings.brainstormCount))
+                        ? Number(settings.brainstormCount) : 5;
 
                     // Restore per-feature choices, keeping defaults for anything absent
                     const tasks = {};
                     for (const task of AI_TASKS) {
-                        tasks[task.id] = { provider: '', model: '', ...(settings.tasks && settings.tasks[task.id]) };
+                        tasks[task.id] = {
+                            provider: '', model: '', temperature: null,
+                            ...(settings.tasks && settings.tasks[task.id])
+                        };
+                        // A saved temperature that is not a usable number, or a saved
+                        // one that is not the feature's own, falls back to the value
+                        // AI_TASKS recommends.
+                        tasks[task.id].temperature = Number(tasks[task.id].temperature) > 0
+                            ? Number(tasks[task.id].temperature) : null;
                         // A feature on its own provider answers to that provider's
                         // list; one without a provider of its own follows the
                         // default above.

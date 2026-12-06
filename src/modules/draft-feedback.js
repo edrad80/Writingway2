@@ -21,7 +21,10 @@
     // The three lines of a note, as the model is asked to write them.
     const FIELDS = ['ASPECT', 'QUOTE', 'NOTE'];
 
-    // What the writer can have looked for, in the order the panel lists them.
+    // What the writer can have looked for, in the order the panel lists them. Each
+    // one is a thing to point at in the draft rather than a quality to judge, and
+    // the last two are read the way a reader reads rather than the way an editor
+    // checks.
     const ASPECTS = [
         {
             id: 'pacing',
@@ -52,12 +55,32 @@
             id: 'clarity',
             label: 'Clarity',
             ask: 'where a sentence is hard to follow, or a pronoun could point at two people'
+        },
+        {
+            id: 'opening',
+            label: 'Opening',
+            ask: 'whether the first sentences give the reader a question to hold, or only set the scene'
+        },
+        {
+            id: 'tension',
+            label: 'Tension',
+            ask: 'where the scene is comfortable, and what it would cost the character to make it not so'
         }
     ];
 
-    const SYSTEM = 'You are a fiction editor inside a writing app. You answer only in the format you ' +
-        'are asked for: one block of three lines per note, and nothing else. No preamble, no headings, ' +
-        'no list of what you liked, no summary of your work, and never a rewrite of the draft.';
+    // Sets of aspects the writer can take in one click: the passes an editor runs
+    // over a draft, and the two lenses a reader reads it through.
+    const PASSES = [
+        { id: 'all', label: 'Everything', hint: 'Every aspect above' },
+        { id: 'line', label: 'Line pass', hint: 'Pacing, clarity and voice', aspects: ['pacing', 'clarity', 'voice'] },
+        { id: 'dialogue', label: 'Dialogue pass', hint: 'How the speech sounds, and the voice around it', aspects: ['dialogue', 'voice'] },
+        { id: 'copy', label: 'Copy pass', hint: 'What contradicts the story, and what is hard to follow', aspects: ['continuity', 'clarity'] },
+        { id: 'reader', label: 'Reader lens', hint: 'How it reads to someone with no notes: the opening, and the tension', aspects: ['opening', 'tension'] }
+    ];
+
+    // The standing rule for a read: the format is the format. Kept with the rest of
+    // the app's wording in src/modules/instructions.js.
+    const SYSTEM = () => (window.Instructions || {}).FEEDBACK_SYSTEM || '';
 
     // A line of the answer: "- **QUOTE:** ..." and its like.
     const FIELD = /^\s*(?:[-*>#\s]*)\**\s*(ASPECT|QUOTE|NOTE)\s*\**\s*[:\-\u2013]\s*(.*)$/i;
@@ -75,6 +98,21 @@
 
     const allAspects = () => ASPECTS.map(item => item.id);
 
+    const pass = id => PASSES.find(item => item.id === id) || null;
+
+    // What a pass selects: everything, or the aspects it names.
+    const passAspects = id => {
+        const entry = pass(id);
+        return entry ? (entry.aspects ? entry.aspects.slice() : allAspects()) : [];
+    };
+
+    // Whether the writer is currently looking for exactly what a pass names.
+    const passOn = (id, aspects) => {
+        const wanted = passAspects(id);
+        const picked = (Array.isArray(aspects) ? aspects : []).slice().sort();
+        return wanted.length === picked.length && wanted.slice().sort().every((item, i) => item === picked[i]);
+    };
+
     // What the writer chose, or everything when they have not chosen yet.
     function chosen(app, aspects) {
         const picked = Array.isArray(aspects) ? aspects : app.feedbackAspects;
@@ -84,10 +122,10 @@
 
     /**
      * The messages for one read.
-     * @param {Object} inputs - { aspectIds, context, draft }
+     * @param {Object} inputs - { aspectIds, context, draft, triedFor }
      * @returns {Object[]} - Messages for the AI call
      */
-    function buildPrompt({ aspectIds, context, draft }) {
+    function buildPrompt({ aspectIds, context, draft, triedFor }) {
         const picked = chosen({}, aspectIds);
         const first = picked.length ? picked[0].label : ASPECTS[0].label;
         const instructions = [
@@ -110,6 +148,10 @@
             '- NOTE says what the quote does and what to do about it. Never rewrite the draft.',
             '- Only raise what you can point at in the draft. Leave out what reads fine: not filling ' +
                 'the quota is better than inventing a note.',
+            ...(triedFor
+                ? ['- The writer says what they were trying for. Judge the draft against that: do not ' +
+                    'raise what the note makes deliberate, and do say where the draft does not get there.']
+                : []),
             '- Write no text before the first block, between blocks, or after the last one.'
         ].join('\n');
 
@@ -120,7 +162,7 @@
         ].join('\n\n');
 
         return [
-            { role: 'system', content: SYSTEM },
+            { role: 'system', content: SYSTEM() },
             { role: 'user', content: user }
         ];
     }
@@ -214,6 +256,17 @@
         return synopsis ? `STORY SYNOPSIS: ${synopsis.length > 600 ? synopsis.slice(0, 600) + '…' : synopsis}` : '';
     }
 
+    // What the writer said they were going for, if they said. With it, a note can
+    // tell a thing done on purpose from a thing gone wrong; without it, a reader has
+    // no way to know which this is.
+    const WRITER_NOTE_LIMIT = 600;
+    function writerNote(app) {
+        const value = text(app && app.feedbackNote);
+        if (!value) return '';
+        const kept = value.length > WRITER_NOTE_LIMIT ? `${value.slice(0, WRITER_NOTE_LIMIT)}…` : value;
+        return `WHAT THE WRITER WAS TRYING FOR (their own words, not part of the draft): ${kept}`;
+    }
+
     /**
      * The prose one run would read, and what to say about it.
      * @param {Object} app - Alpine app instance
@@ -238,7 +291,8 @@
             const context = [
                 `CHAPTER: ${text(chapter && chapter.title) || 'untitled'}`,
                 mine.length ? `SCENES IN ORDER:\n${mine.map(row => `- ${text(row.title) || 'untitled'}`).join('\n')}` : '',
-                storyLine(app)
+                storyLine(app),
+                writerNote(app)
             ].filter(Boolean);
             return {
                 label: `"${text(chapter && chapter.title) || 'this chapter'}"`,
@@ -254,7 +308,8 @@
             `SCENE: ${text(scene.title) || 'untitled'}`,
             pov ? `POINT OF VIEW: ${pov}` : '',
             text(scene.summary) ? `SCENE SUMMARY: ${text(scene.summary)}` : '',
-            storyLine(app)
+            storyLine(app),
+            writerNote(app)
         ].filter(Boolean);
         return {
             label: `"${text(scene.title) || 'this scene'}"`,
@@ -367,7 +422,8 @@
             const prompt = buildPrompt({
                 aspectIds: picked.map(item => item.id),
                 context: read.context,
-                draft: read.text
+                draft: read.text,
+                triedFor: writerNote(app)
             });
 
             let output = '';
@@ -409,12 +465,16 @@
 
     const DraftFeedback = {
         ASPECTS,
+        PASSES,
         FIELDS,
         SYSTEM,
         CHAR_LIMIT,
         NOTE_LIMIT,
         aspect,
         allAspects,
+        pass,
+        passAspects,
+        passOn,
         buildPrompt,
         readNotes,
         notesText,

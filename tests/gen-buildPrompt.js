@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 const sandbox = { window: {}, console: { debug() {}, warn: console.warn } };
 vm.createContext(sandbox);
-for (const file of ['src/modules/context-budget.js', 'src/modules/model-budgets.js', 'src/generation.js',
+for (const file of ['src/modules/instructions.js', 'src/modules/context-budget.js', 'src/modules/model-budgets.js', 'src/generation.js',
     'src/modules/beat-mentions.js', 'src/modules/context-panel.js', 'src/modules/story-details.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), sandbox, { filename: file });
 }

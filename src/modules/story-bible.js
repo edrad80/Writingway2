@@ -78,9 +78,10 @@
     // Entry properties that are not sheet fields.
     const CORE_KEYS = ['Category', 'Tags', 'Summary', 'Notes'];
 
-    const SYSTEM = 'You are a story development assistant inside a fiction writing app. ' +
-        'You answer in the format you are asked for and nothing else: no preamble, no headings, ' +
-        'no explanation, no commentary on the answer.';
+    // The standing rule for every step: the format is the format, and the app reads
+    // the answer line by line. Kept with the rest of the app's wording in
+    // src/modules/instructions.js.
+    const SYSTEM = () => (window.Instructions || {}).STORY_BIBLE_SYSTEM || '';
 
     // What each field of a format should hold, so the model has no reason to
     // invent a field name of its own.
@@ -113,6 +114,11 @@
         'Effect on Society': 'what it changed for the people who live with it'
     };
 
+    // Asked of every block-writing step: build on what is on file, and keep the
+    // invention to what the story will put on the page. The wording lives with the
+    // rest of the app's in src/modules/instructions.js.
+    const keep = () => (window.Instructions || {}).STORY_BIBLE_KEEP || '';
+
     const INSTRUCTIONS = {
         synopsis: 'Write the synopsis of this story: one or two paragraphs that say who it is about, ' +
             'what they want, what stands in the way, where the story begins and how it ends, and the ' +
@@ -123,14 +129,16 @@
             'Name: <full name>\n' +
             CHARACTER_FORMAT.map(name => `${name}: <${FIELD_HINT[name]}>`).join('\n') +
             '\n\nSeparate the blocks with a blank line. Use only the field names above, in that order, ' +
-            'and leave a field out when the notes do not say. Answer with the blocks alone.',
+            'and leave a field out when the notes do not say.\n\n' +
+            keep() + '\n\nAnswer with the blocks alone.',
         worldbuilding: 'Write the places, items and lore this story needs. Six to twelve elements, one ' +
             'block each, in exactly this format:\n\n' +
             'Name: <name>\n' +
             WORLD_FORMAT.map(name => `${name}: <${FIELD_HINT[name]}>`).join('\n') +
             '\n\nCategory is one of places, items or lore. Role says what the element is: setting, item, ' +
             'technology, organization, key_event or lore. Fill in the fields that fit that Role and leave ' +
-            'the others out. Separate the blocks with a blank line. Answer with the blocks alone.',
+            'the others out. Separate the blocks with a blank line.\n\n' +
+            keep() + '\n\nAnswer with the blocks alone.',
         outline: 'Outline this story as chapters. Write between eight and fifteen chapters, three to five ' +
             'beats each, one block per chapter, in exactly this format:\n\n' +
             'Name: <chapter number and title, for example 1 - The Drowned Bell>\n' +
@@ -142,7 +150,8 @@
             'Closing image or hook: <the last image>\n' +
             'Length and POV reminder: <about 3,500 words>, <close third or first person>, ' +
             '<past or present tense>, only scenes <point of view character> is in.\n\n' +
-            'Separate the blocks with a blank line, and use those labels exactly. Answer with the blocks alone.'
+            'Separate the blocks with a blank line, and use those labels exactly.\n\n' +
+            keep() + '\n\nAnswer with the blocks alone.'
     };
 
     // ---------------------------------------------------------------- reading
@@ -347,7 +356,7 @@
         const context = contextLines(step, inputs);
         const user = [...context, INSTRUCTIONS[step.id]].join('\n\n');
         return [
-            { role: 'system', content: SYSTEM },
+            { role: 'system', content: SYSTEM() },
             { role: 'user', content: user }
         ];
     }
