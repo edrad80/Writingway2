@@ -66,44 +66,44 @@ run(async page => {
     assert.deepEqual(await built(page), { limit: 6000, tokens: 6000, source: 'unknown', model: '' });
 
     // A model whose window the app knows: half of it, and the field steps aside.
-    await choose(page, 'anthropic', 'claude-3-5-sonnet-20241022');
+    await choose(page, 'anthropic', 'claude-sonnet-5-5');
     await settled(page, 'Prompts follow');
     assert.equal(await line(page),
-        'Prompts follow claude-3-5-sonnet-20241022 (a 200,000-token window): half of it, 100,000 tokens.');
+        'Prompts follow claude-sonnet-5-5 (a 1,000,000-token window): half of it, 500,000 tokens.');
     assert.equal(await page.evaluate(() => window.__test.getApp().budgetFollowsModel()), true);
     await page.locator(FIELD).waitFor({ state: 'hidden' });
     assert.equal(await page.locator(FIELD).isVisible(), false,
         'so the number to set steps aside: the model has it');
     assert.deepEqual(await built(page),
-        { limit: 100000, tokens: 100000, source: 'model', model: 'claude-3-5-sonnet-20241022' });
+        { limit: 500000, tokens: 500000, source: 'model', model: 'claude-sonnet-5-5' });
 
     // The line beside the beat is measured against that number, and the preview
     // panel says where it came from.
     await showSceneOptions(page, false);
     await page.locator('.beat-input').fill('Sable counts the accounts twice.');
     await page.waitForFunction(() => !!window.__test.getApp().promptSize);
-    assert.equal(await page.evaluate(() => window.__test.getApp().promptSize.limit), 100000,
+    assert.equal(await page.evaluate(() => window.__test.getApp().promptSize.limit), 500000,
         'the size line reports against the model\'s window');
     assert.ok((await page.locator(SIZE).textContent()).startsWith('≈'),
         'and it still reads as a size');
     await page.locator(DETAILS).click();
     await page.waitForSelector(MODAL);
     assert.equal((await page.locator(`${MODAL} .prompt-preview-budget`).textContent()).trim(),
-        "Budget: 100,000 tokens, half of claude-3-5-sonnet-20241022's 200,000-token window.");
+        "Budget: 500,000 tokens, half of claude-sonnet-5-5's 1,000,000-token window.");
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => window.__test.getApp().showPromptPreview === false);
 
     // Each feature follows the model it will send its prompt to.
     await showSceneOptions(page, true);
-    await choose(page, 'openai', 'gpt-4o-mini', 'writing');
-    await settled(page, '64,000 tokens');
+    await choose(page, 'openai', 'gpt-6.2-sol', 'writing');
+    await settled(page, '525,000 tokens');
     assert.equal(await line(page),
-        'Prompts follow gpt-4o-mini (a 128,000-token window): half of it, 64,000 tokens.');
-    assert.equal((await built(page)).limit, 64000, 'the beat follows the writing model');
-    await choose(page, 'google', 'gemini-2.5-flash', 'drafting');
+        'Prompts follow gpt-6.2-sol (a 1,050,000-token window): half of it, 525,000 tokens.');
+    assert.equal((await built(page)).limit, 525000, 'the beat follows the writing model');
+    await choose(page, 'google', 'gemini-3.8-flash', 'drafting');
     assert.equal((await built(page, { task: 'drafting' })).limit, 524288,
         'and a chapter draft follows the drafting model, which takes 1,048,576 tokens');
-    assert.equal((await built(page)).limit, 64000, 'while the beat is unchanged');
+    assert.equal((await built(page)).limit, 525000, 'while the beat is unchanged');
 
     // A model with no window in the table is not guessed at: the writer's number
     // is used and the line says why.
@@ -118,7 +118,7 @@ run(async page => {
         { limit: 6000, tokens: 6000, source: 'unknown', model: 'a-model-from-next-year' });
 
     // AI Settings names the window beside the model it belongs to.
-    await choose(page, 'anthropic', 'claude-3-5-sonnet-20241022', 'writing');
+    await choose(page, 'anthropic', 'claude-sonnet-5-5', 'writing');
     await page.evaluate(() => { window.__test.getApp().showAISettings = true; });
     await page.locator('.ai-task-row').first().waitFor();
     const rowOf = name => page.locator('.ai-task-row')
@@ -126,15 +126,24 @@ run(async page => {
     // x-show reveals an element a tick after it is asked to (Alpine waits for
     // transitions), so wait for the row to say it rather than sampling it.
     await page.waitForFunction(
-        () => document.querySelectorAll('.ai-task-row')[0].innerText.includes('200,000-token window'),
+        () => document.querySelectorAll('.ai-task-row')[0].innerText.includes('1,000,000-token window'),
         null, { timeout: 5000 });
     const writingRow = rowOf('Draft writing');
-    assert.ok((await writingRow.innerText()).includes('200,000-token window'),
+    assert.ok((await writingRow.innerText()).includes('1,000,000-token window'),
         'the feature whose model it is says how much room it has');
     const feedbackRow = rowOf('Draft feedback');
     assert.equal((await feedbackRow.innerText()).includes('token window'), false,
         'a feature on the default provider keeps its row plain');
     assert.ok((await feedbackRow.innerText()).includes('Refresh'), 'and the row is there for every feature');
+
+    // The picker offers only models the provider still serves. Claude 3.5 Sonnet,
+    // which the app itself used to start a writer on, retired on October 28, 2025.
+    const options = await page.evaluate(() => [...document.querySelector('select[x-model="aiModel"]').options]
+        .map(option => option.value + '|' + option.textContent.trim()));
+    assert.ok(options.includes('claude-sonnet-5-5|Claude Sonnet 5.5 ⭐'),
+        'the picker names the model the writer would start on');
+    assert.equal(options.some(option => option.includes('claude-3-5-sonnet')), false,
+        'and no longer offers the one that retired');
 
     // The switch turns the whole thing off, and is kept with the AI settings.
     await page.evaluate(() => { window.__test.getApp().showAISettings = false; });
@@ -146,7 +155,7 @@ run(async page => {
     await page.locator(FIELD).waitFor({ state: 'visible' });
     assert.equal(await page.locator(FIELD).isVisible(), true, 'and the number to set comes back');
     assert.deepEqual(await built(page),
-        { limit: 6000, tokens: 6000, source: 'manual', model: 'claude-3-5-sonnet-20241022' });
+        { limit: 6000, tokens: 6000, source: 'manual', model: 'claude-sonnet-5-5' });
     assert.equal(await page.evaluate(() =>
         JSON.parse(localStorage.getItem('writingway:aiSettings')).followModelBudget), false,
         'the switch is saved with the AI settings');
@@ -160,18 +169,24 @@ run(async page => {
         const app = window.__test.getApp();
         app.followModelBudget = true;
         app.promptBudget = 6000;
+        // Write back the model the app itself used to start a writer on, so the
+        // saved settings hold a model whose provider has since retired it.
+        const saved = JSON.parse(localStorage.getItem('writingway:aiSettings'));
+        saved.model = 'claude-3-5-sonnet-20241022';
+        localStorage.setItem('writingway:aiSettings', JSON.stringify(saved));
         await app.loadAISettings();
     });
     const restored = await page.evaluate(() => {
         const app = window.__test.getApp();
-        return { follow: app.followModelBudget, budget: app.promptBudget };
+        return { follow: app.followModelBudget, budget: app.promptBudget, model: app.aiModel };
     });
-    assert.deepEqual(restored, { follow: false, budget: 2500 }, 'the saved switch and number come back');
+    assert.deepEqual(restored, { follow: false, budget: 2500, model: 'claude-sonnet-5-5' },
+        'the saved switch and number come back, and a retired model as the one that replaced it');
 
     // Switching it back on puts the model in charge again.
     await page.locator(FOLLOW).check();
     await settled(page, 'Prompts follow');
-    assert.equal((await built(page)).limit, 100000);
+    assert.equal((await built(page)).limit, 500000);
 
     // On a phone the line and the number to set still fit the panel.
     await page.setViewportSize({ width: 390, height: 800 });

@@ -319,7 +319,7 @@
                 'X-Title': 'Writingway'
             };
             body = {
-                model: model || 'google/gemini-2.5-flash',
+                model: model || 'google/gemini-3.8-flash',
                 messages: messages,
                 stream: !shouldDisableStreaming // Disable streaming for thinking models or if forced
             };
@@ -336,7 +336,7 @@
                 'anthropic-version': '2023-06-01'
             };
             body = {
-                model: model || 'claude-3-5-sonnet-20241022',
+                model: model || 'claude-sonnet-5-5',
                 messages: messages.filter(message => message.role !== 'system'),
                 system: messages.filter(message => message.role === 'system').map(message => message.content).join('\n\n'),
                 stream: !userForcedNonStreaming
@@ -356,7 +356,7 @@
                 'Authorization': `Bearer ${apiKey}`
             };
             body = {
-                model: model || 'gpt-4o-mini',
+                model: model || 'gpt-6.2-sol',
                 messages: messages,
                 stream: !shouldDisableStreaming // Disable streaming for thinking models or if forced
             };
@@ -368,7 +368,7 @@
         } else if (provider === 'google') {
             // Google AI uses a different API format - extract text from messages
             const text = messages.map(m => m.content).join('\n\n');
-            url = `https://generativelanguage.googleapis.com/v1beta/models/${model || 'gemini-2.5-flash'}:streamGenerateContent?alt=sse`;
+            url = `https://generativelanguage.googleapis.com/v1beta/models/${model || 'gemini-3.8-flash'}:streamGenerateContent?alt=sse`;
             headers = { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey };
             body = {
                 contents: [{ parts: [{ text: text }] }]
@@ -407,7 +407,7 @@
                 'Authorization': `Bearer ${apiKey}`
             };
             body = {
-                model: model || 'deepseek-chat',
+                model: model || 'deepseek-flash',
                 messages: messages,
                 stream: !shouldDisableStreaming
             };

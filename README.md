@@ -199,6 +199,13 @@ entered. A feature that needs a key it does not have says so in the settings row
 instead of quietly borrowing another provider's key, and a generation attempt
 fails with a message naming the feature and the provider.
 
+Each picker lists the models its provider serves today. When a provider retires or
+deprecates a model it comes out of the list, and a saved choice naming it is read as
+the model that replaced it the next time the settings load, so a project set up
+months ago keeps generating instead of failing on a model that is gone. The
+OpenRouter and OpenAI lists are fetched from the provider when you have a key, and
+OpenAI's own list skips any model past its shutdown date.
+
 The prompt budget follows the model the feature runs on rather than one number for
 every model, so a feature pointed at a million-token model is not measured against a
 small model's limit. See [Prompt size and the context budget](#prompt-size-and-the-context-budget).
@@ -575,13 +582,13 @@ then the chapter so far — and the preview names what was dropped. Both setting
 the AI settings and are never sent to the provider.
 
 **Follow the model's context window** is on by default, so the budget is half the window of the model
-that will receive the prompt: 100,000 tokens for Claude, 64,000 for GPT-4o, 8,192 for the original
-gpt-4, 524,288 for Gemini. Half leaves room for the answer the model is asked to write and slack for
-the size estimate being rough, and it is what makes the number mean the same thing on a small model
-and on a million-token one. The writing feature's model sets a beat's budget and the drafting
-feature's model sets a chapter draft's, so a feature pointed at its own provider is measured for it.
-The line under the switch names the model in charge and what half its window comes to, and the prompt
-preview repeats it beside the size.
+that will receive the prompt: 500,000 tokens for Claude Sonnet 5.5, 525,000 for GPT-6.2 Sol, 524,288
+for Gemini, and 8,192 for the original gpt-4, which takes far less than any of them. Half leaves room
+for the answer the model is asked to write and slack for the size estimate being rough, and it is what
+makes the number mean the same thing on a small model and on a million-token one. The writing
+feature's model sets a beat's budget and the drafting feature's model sets a chapter draft's, so a
+feature pointed at its own provider is measured for it. The line under the switch names the model in
+charge and what half its window comes to, and the prompt preview repeats it beside the size.
 
 The windows are the ones the providers publish for the models the app offers, matched on the model id,
 OpenRouter ids included since they carry the vendor's model name. A model with no window in that table
@@ -599,7 +606,9 @@ budget after trimming is reported as over, and the writer decides what to do abo
 for a model with no known window, `tests/gen-buildPrompt.js` covers the parts of a built prompt, how
 trimming changes it and the budget it is sized against, `tests/ui-context-budget.js` covers the size
 line beside the beat and the preview panel, and `tests/ui-model-budget.js` covers the switch, each
-feature's own model, the prompt preview's budget line and the fallback.
+feature's own model, the prompt preview's budget line and the fallback. `tests/unit-ai-tasks.js`
+covers the provider lists: that no picker offers a model its provider has retired, that every model a
+picker offers has a window here, and that a saved retired model is read as the one that replaced it.
 
 ## Suggested context for a beat
 
@@ -713,6 +722,7 @@ What is working now:
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder
 - Prompt size and the context budget: the size line beside the beat, the part-by-part preview, and trimming the reference material to fit
 - Prompt budgets that follow the model: half the context window of the model each feature runs on, with the writer's own number for a model with no known window
+- Model lists that keep up with the providers: each picker offers only models its provider still serves, and a saved model that has been retired moves on to the model that replaced it
 - Suggested context for a beat: the entries and scene summaries a beat probably needs, offered in the Context Panel with a reason and one click to include
 - Feedback on a draft: notes on the scene or its chapter against a checklist, each one quoting the prose, with Copy and Cancel
 - Braindump, story synopsis, genre and style, and their place in the prompt context

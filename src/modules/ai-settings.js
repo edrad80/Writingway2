@@ -33,6 +33,85 @@
         { id: 'custom', name: 'Custom API Endpoint' }
     ];
 
+    // Models the app used to offer that their provider has retired or deprecated,
+    // each mapped to the model that took its place. A saved choice naming one of
+    // these is moved on when the settings load, so a settings file written months
+    // ago generates with a model the provider still serves instead of failing on
+    // one it does not. A model belongs here when it leaves the list in
+    // src/state/app-state.js.
+    const RETIRED_MODELS = {
+        // Claude 3, 3.5, 3.7 and 4 retired between October 2025 and June 2026;
+        // Sonnet 4.5 on November 30, 2026; Opus 4.5 on January 22, 2027. Each moves
+        // to the current model of its own line, so the tier the writer picked is
+        // kept.
+        anthropic: {
+            'claude-3-5-sonnet-20240620': 'claude-sonnet-5-5',
+            'claude-3-5-sonnet-20241022': 'claude-sonnet-5-5',
+            'claude-3-7-sonnet-20250219': 'claude-sonnet-5-5',
+            'claude-sonnet-4-20250514': 'claude-sonnet-5-5',
+            'claude-sonnet-4-5': 'claude-sonnet-5-5',
+            'claude-sonnet-4-5-20250929': 'claude-sonnet-5-5',
+            'claude-3-5-haiku-20241022': 'claude-haiku-5-5',
+            'claude-3-haiku-20240307': 'claude-haiku-5-5',
+            'claude-3-opus-20240229': 'claude-opus-5-5',
+            'claude-opus-4-20250514': 'claude-opus-5-5',
+            'claude-opus-4-1-20250805': 'claude-opus-5-5',
+            'claude-opus-4-5': 'claude-opus-5-5',
+            'claude-opus-4-5-20251101': 'claude-opus-5-5'
+        },
+        // GPT-3.5 Turbo, GPT-4 and GPT-4 Turbo shut down October 23, 2026; GPT-5 and
+        // the o-series go on December 11, 2026; GPT-4o, GPT-4o mini and GPT-4.1 on
+        // January 14, 2027. The lists from OpenAI's own models endpoint let a key
+        // reach several of these, so they are all mapped.
+        openai: {
+            'gpt-3.5-turbo': 'gpt-6-luna',
+            'gpt-4': 'gpt-6.2-sol',
+            'gpt-4-turbo': 'gpt-6.2-sol',
+            'gpt-4o': 'gpt-6.2-sol',
+            'gpt-4o-mini': 'gpt-6-luna',
+            'gpt-4.1': 'gpt-6.2-sol',
+            'gpt-4.1-mini': 'gpt-6-luna',
+            'gpt-4.1-nano': 'gpt-6-luna',
+            'gpt-5': 'gpt-6.2-sol',
+            'gpt-5-mini': 'gpt-6.1-terra',
+            'gpt-5-nano': 'gpt-6-luna',
+            'gpt-5-pro': 'gpt-6.2-sol',
+            'o1': 'gpt-6.2-sol',
+            'o1-pro': 'gpt-6.2-sol',
+            'o3': 'gpt-6.2-sol',
+            'o3-mini': 'gpt-6.1-terra',
+            'o3-pro': 'gpt-6.2-sol',
+            'o4-mini': 'gpt-6.1-terra'
+        },
+        // Gemini 2.5 Flash and 2.5 Pro were deprecated on December 1, 2026 and now
+        // route elsewhere; Gemini 3 Pro Preview shut down on March 9, 2026.
+        google: {
+            'gemini-2.5-flash': 'gemini-3.8-flash',
+            'gemini-2.5-pro': 'gemini-3.1-pro-preview',
+            'gemini-3-pro-preview': 'gemini-3.1-pro-preview'
+        },
+        // DeepSeek serves deepseek-flash (V4.1 Flash) and deepseek-v4-pro; the chat
+        // and reasoner names the app used to offer are the previous generation.
+        deepseek: {
+            'deepseek-chat': 'deepseek-flash',
+            'deepseek-reasoner': 'deepseek-v4-pro'
+        }
+    };
+
+    /**
+     * The model a saved choice should be read as, replacing one the provider has
+     * retired or deprecated with its successor.
+     * @param {string} provider - Provider the choice belongs to
+     * @param {string} model - Saved model id
+     * @returns {string} - A model the provider still serves, or the id unchanged
+     */
+    function migrateModel(provider, model) {
+        const id = String(model || '').trim();
+        if (!id) return '';
+        const replacements = RETIRED_MODELS[provider] || {};
+        return replacements[id.toLowerCase()] || id;
+    }
+
     function localAIAvailable(app) {
         return !!(app && app.runtimeInfo && app.runtimeInfo.localAIAvailable);
     }
@@ -132,6 +211,8 @@
         AI_TASKS,
         AI_PROVIDERS,
         PROVIDER_NAMES,
+        RETIRED_MODELS,
+        migrateModel,
 
         /**
          * Fetch available models from the current provider
@@ -182,7 +263,7 @@
                             .map(m => ({
                                 id: m.id,
                                 name: m.name || m.id,
-                                recommended: m.id.includes(':free') || m.id.includes('gemini-2.5-flash')
+                                recommended: m.id.includes(':free') || m.id.includes('gemini-3.8-flash')
                             }));
                         app.modelsFetched = true;
                     }
@@ -198,10 +279,18 @@
                         // Filter to chat models only
                         app.providerModels.openai = data.data
                             .filter(m => m.id.includes('gpt'))
+                            // This list holds every model the key can reach, so it
+                            // can carry ones already shut down. A shutdown date in
+                            // the past means the model no longer answers; an
+                            // unreadable one is not taken as proof.
+                            .filter(m => {
+                                const gone = m.shutdown_date ? Date.parse(m.shutdown_date) : NaN;
+                                return !(gone <= Date.now());
+                            })
                             .map(m => ({
                                 id: m.id,
                                 name: m.id.toUpperCase().replace(/-/g, ' '),
-                                recommended: m.id === 'gpt-4o' || m.id === 'gpt-4o-mini'
+                                recommended: m.id === 'gpt-6.2-sol' || m.id === 'gpt-6-luna'
                             }));
                         app.modelsFetched = true;
                     }
@@ -601,6 +690,11 @@
                     const tasks = {};
                     for (const task of AI_TASKS) {
                         tasks[task.id] = { provider: '', model: '', ...(settings.tasks && settings.tasks[task.id]) };
+                        // A feature on its own provider answers to that provider's
+                        // list; one without a provider of its own follows the
+                        // default above.
+                        const provider = tasks[task.id].provider || app.aiProvider;
+                        tasks[task.id].model = migrateModel(provider, tasks[task.id].model);
                     }
                     app.aiTaskSettings = tasks;
 
@@ -619,7 +713,7 @@
                     }
 
                     // Set model AFTER fetching the list to ensure the dropdown has the option
-                    app.aiModel = savedModel;
+                    app.aiModel = migrateModel(app.aiProvider, savedModel);
                 }
 
                 if (!localAIAvailable(app) && app.aiMode === 'local') {

@@ -22,30 +22,45 @@
 
     // Context windows, most specific match first. `provider` is the provider the
     // model belongs to; an OpenRouter id carries the vendor's own model name, so
-    // the same windows are matched on those ids too.
+    // the same windows are matched on those ids too. A model the app no longer
+    // offers is kept where its window is known, so a settings file written before
+    // a model was replaced is still measured against the right window.
     const WINDOWS = [
-        // Anthropic publishes 200,000 for every Claude 3 and newer model the app
-        // lists (claude-3-5-sonnet, claude-3-5-haiku, claude-3-opus).
+        // Anthropic publishes 1,000,000 for its current lines (Claude Fable and
+        // Mythos 5, Opus 4.6 and newer, Sonnet 4.6 and newer, Haiku 5) and
+        // 200,000 for the ones before them (Opus 4.5, Sonnet 4.5 and 4, Haiku 4.5,
+        // the retired Claude 3 family).
+        { provider: 'anthropic', match: /^claude-(fable|mythos)-5/, tokens: 1000000 },
+        { provider: 'anthropic', match: /^claude-(opus|sonnet)-(4-6|4-7|4-8|5)/, tokens: 1000000 },
+        { provider: 'anthropic', match: /^claude-haiku-5/, tokens: 1000000 },
         { provider: 'anthropic', match: /^claude-/, tokens: 200000 },
-        // OpenAI: the original gpt-4 takes 8,192, which is why it is matched
-        // after the 128,000 models.
+        // OpenAI publishes 1,050,000 for the GPT-6 family. The original gpt-4 takes
+        // 8,192 and gpt-3.5 16,385, which is why they are matched after the
+        // 128,000 models.
+        { provider: 'openai', match: /^gpt-6/, tokens: 1050000 },
         { provider: 'openai', match: /^gpt-3\.5/, tokens: 16385 },
         { provider: 'openai', match: /^gpt-4o/, tokens: 128000 },
         { provider: 'openai', match: /^gpt-4-turbo/, tokens: 128000 },
         { provider: 'openai', match: /^gpt-4/, tokens: 8192 },
-        // DeepSeek publishes a million tokens for its current models
-        // (deepseek-flash, deepseek-v4-pro). The legacy chat and reasoner names
-        // the app lists were published at 128,000, so they keep that: a budget
-        // smaller than the window only flags a prompt earlier, never too late.
+        // DeepSeek publishes 1,048,576 for its current models (deepseek-flash,
+        // deepseek-v4-pro). The previous-generation chat and reasoner names were
+        // published at 128,000 and keep that: a budget smaller than the window
+        // only flags a prompt earlier, never too late.
         { provider: 'deepseek', match: /^deepseek-(chat|reasoner)/, tokens: 131072 },
         { provider: 'deepseek', match: /^deepseek-/, tokens: 1048576 },
         // Google publishes 1,048,576 input tokens for Gemini 1.5 and newer.
         { provider: 'google', match: /^gemini-/, tokens: 1048576 },
-        // OpenRouter passes the vendor's model name through in the id.
+        // OpenRouter passes the vendor's model name through in the id, and writes
+        // Anthropic versions with a dot (anthropic/claude-sonnet-5.5).
+        { provider: 'openrouter', match: /claude-(fable|mythos)-5/, tokens: 1000000 },
+        { provider: 'openrouter', match: /claude-(opus|sonnet)-(4[.-][6-9]|5)/, tokens: 1000000 },
+        { provider: 'openrouter', match: /claude-haiku-5/, tokens: 1000000 },
         { provider: 'openrouter', match: /claude-/, tokens: 200000 },
+        { provider: 'openrouter', match: /gpt-6/, tokens: 1050000 },
         { provider: 'openrouter', match: /gpt-4o|gpt-4-turbo/, tokens: 128000 },
         { provider: 'openrouter', match: /gemini-/, tokens: 1048576 },
-        { provider: 'openrouter', match: /deepseek-/, tokens: 131072 }
+        { provider: 'openrouter', match: /deepseek-(chat|reasoner)/, tokens: 131072 },
+        { provider: 'openrouter', match: /deepseek-/, tokens: 1048576 }
     ];
 
     const isNumber = value => typeof value === 'number' && isFinite(value) && value > 0;

@@ -134,7 +134,7 @@ async function run() {
     // model the prompt goes to, and the prompt says where that number came from
     // (src/modules/model-budgets.js).
     const beatApp = extra => ({
-        ...app, aiProvider: 'anthropic', aiModel: 'claude-3-5-sonnet-20241022',
+        ...app, aiProvider: 'anthropic', aiModel: 'claude-sonnet-5-5',
         promptBudget: 6000, followModelBudget: true,
         resolveProsePromptInfo: async () => ({}),
         buildContextFromPanel: async () => ({ compendiumEntries: [], sceneSummaries: [] }),
@@ -143,9 +143,9 @@ async function run() {
         ...extra
     });
     const followed = await sandbox.window.Generation.buildBeatPrompt(beatApp({}), 'A beat.', '');
-    assert.equal(followed.budget.limit, 100000, 'half of the writing model\'s 200,000-token window');
+    assert.equal(followed.budget.limit, 500000, 'half of the writing model\'s 1,000,000-token window');
     assert.deepEqual([followed.budgetInfo.source, followed.budgetInfo.model],
-        ['model', 'claude-3-5-sonnet-20241022'], 'and the prompt says which model it followed');
+        ['model', 'claude-sonnet-5-5'], 'and the prompt says which model it followed');
 
     const ownNumber = await sandbox.window.Generation.buildBeatPrompt(
         beatApp({ followModelBudget: false }), 'A beat.', '');

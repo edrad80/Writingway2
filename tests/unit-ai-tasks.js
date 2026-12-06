@@ -1,5 +1,7 @@
 // Per-feature AI selection: resolution rules, per-provider credentials, and the
-// provider a feature's request actually reaches.
+// provider a feature's request actually reaches. Also the model lists: every
+// picker offering only models its provider still serves, and a saved choice of a
+// model that has been retired moving on to the one that replaced it.
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
@@ -23,7 +25,7 @@ function loadApp(fetch) {
     const defaults = {
         aiMode: 'api',
         aiProvider: 'anthropic',
-        aiModel: 'claude-3-5-sonnet-20241022',
+        aiModel: 'claude-sonnet-5-5',
         aiApiKey: 'anthropic-key',
         aiEndpoint: '',
         aiTaskSettings: { writing: { provider: '', model: '' }, workshop: { provider: '', model: '' } },
@@ -48,7 +50,7 @@ test('a feature with no choice of its own uses the default provider and model', 
     for (const task of ['writing', 'workshop', undefined]) {
         const resolved = window.AISettings.resolveTask(state, task);
         assert.equal(resolved.provider, 'anthropic');
-        assert.equal(resolved.model, 'claude-3-5-sonnet-20241022');
+        assert.equal(resolved.model, 'claude-sonnet-5-5');
         assert.equal(resolved.apiKey, 'anthropic-key');
         assert.equal(resolved.missingKey, false);
     }
@@ -59,16 +61,16 @@ test('a feature on another provider uses that provider and its recommended model
     const state = makeApp({ aiTaskSettings: { writing: { provider: 'deepseek', model: '' }, workshop: { provider: '', model: '' } } });
     const writing = window.AISettings.resolveTask(state, 'writing');
     assert.equal(writing.provider, 'deepseek');
-    assert.equal(writing.model, 'deepseek-chat');
+    assert.equal(writing.model, 'deepseek-flash');
     // The other feature is untouched
     assert.equal(window.AISettings.resolveTask(state, 'workshop').provider, 'anthropic');
 });
 
 test('a feature can pick the model of the default provider without changing the others', () => {
     const { window, makeApp } = loadApp(ok);
-    const state = makeApp({ aiTaskSettings: { writing: { provider: 'anthropic', model: 'claude-3-opus-20240229' }, workshop: { provider: '', model: '' } } });
-    assert.equal(window.AISettings.resolveTask(state, 'writing').model, 'claude-3-opus-20240229');
-    assert.equal(window.AISettings.resolveTask(state, 'workshop').model, 'claude-3-5-sonnet-20241022');
+    const state = makeApp({ aiTaskSettings: { writing: { provider: 'anthropic', model: 'claude-opus-5-5' }, workshop: { provider: '', model: '' } } });
+    assert.equal(window.AISettings.resolveTask(state, 'writing').model, 'claude-opus-5-5');
+    assert.equal(window.AISettings.resolveTask(state, 'workshop').model, 'claude-sonnet-5-5');
 });
 
 test('each provider keeps its own key and endpoint', () => {
@@ -91,7 +93,7 @@ test('each provider keeps its own key and endpoint', () => {
 
 test('a feature whose provider has no key is reported rather than silently using another key', () => {
     const { window, makeApp } = loadApp(ok);
-    const state = makeApp({ aiTaskSettings: { writing: { provider: 'openai', model: 'gpt-4o' }, workshop: { provider: '', model: '' } } });
+    const state = makeApp({ aiTaskSettings: { writing: { provider: 'openai', model: 'gpt-6.2-sol' }, workshop: { provider: '', model: '' } } });
     const writing = window.AISettings.resolveTask(state, 'writing');
     assert.equal(writing.missingKey, true);
     assert.equal(writing.apiKey, '');
@@ -103,7 +105,7 @@ test('hosted deployments treat Anthropic and DeepSeek as keyless for every featu
     const { window, makeApp } = loadApp(ok);
     const state = makeApp({
         runtimeInfo: { hosted: true },
-        aiTaskSettings: { writing: { provider: 'deepseek', model: 'deepseek-reasoner' }, workshop: { provider: 'openai', model: 'gpt-4o' } }
+        aiTaskSettings: { writing: { provider: 'deepseek', model: 'deepseek-v4-pro' }, workshop: { provider: 'openai', model: 'gpt-6.2-sol' } }
     });
     assert.equal(window.AISettings.resolveTask(state, 'writing').missingKey, false);
     // A provider the server holds no key for still needs one
@@ -115,7 +117,7 @@ test('local GGUF mode ignores per-feature choices', () => {
     const state = makeApp({
         aiMode: 'local',
         aiEndpoint: 'http://localhost:8080',
-        aiTaskSettings: { writing: { provider: 'openai', model: 'gpt-4o' }, workshop: { provider: '', model: '' } }
+        aiTaskSettings: { writing: { provider: 'openai', model: 'gpt-6.2-sol' }, workshop: { provider: '', model: '' } }
     });
     const resolved = window.AISettings.resolveTask(state, 'writing');
     assert.equal(resolved.mode, 'local');
@@ -128,13 +130,13 @@ test('choosing a provider for a feature selects that provider\'s recommended mod
     const state = makeApp();
     await window.AISettings.setTaskProvider(state, 'workshop', 'deepseek');
     assert.equal(state.aiTaskSettings.workshop.provider, 'deepseek');
-    assert.equal(state.aiTaskSettings.workshop.model, 'deepseek-chat');
+    assert.equal(state.aiTaskSettings.workshop.model, 'deepseek-flash');
     assert.equal(state.aiTaskSettings.writing.provider, '');
     const saved = JSON.parse(localStorage.getItem('writingway:aiSettings'));
     assert.equal(saved.tasks.workshop.provider, 'deepseek');
     // The default provider and model are unchanged
     assert.equal(saved.provider, 'anthropic');
-    assert.equal(saved.model, 'claude-3-5-sonnet-20241022');
+    assert.equal(saved.model, 'claude-sonnet-5-5');
 });
 
 test('each provider keeps its key when switching the default provider', async () => {
@@ -161,12 +163,16 @@ test('loading settings restores per-feature choices and credential maps', async 
     const state = makeApp();
     await window.AISettings.loadAISettings(state);
     assert.equal(state.aiTaskSettings.workshop.provider, 'deepseek');
-    assert.equal(state.aiTaskSettings.workshop.model, 'deepseek-reasoner');
+    // Both saved models were retired, so each is read as the model that replaced
+    // it: the settings still generate instead of failing on a model the provider
+    // no longer serves.
+    assert.equal(state.aiTaskSettings.workshop.model, 'deepseek-v4-pro');
     // A feature without a saved choice falls back to the default
     assert.equal(state.aiTaskSettings.writing.provider, '');
     assert.equal(window.AISettings.resolveTask(state, 'workshop').apiKey, 'deepseek-key');
-    assert.equal(window.AISettings.resolveTask(state, 'workshop').model, 'deepseek-reasoner');
-    assert.equal(window.AISettings.resolveTask(state, 'writing').model, 'claude-3-5-haiku-20241022');
+    assert.equal(window.AISettings.resolveTask(state, 'workshop').model, 'deepseek-v4-pro');
+    assert.equal(window.AISettings.resolveTask(state, 'writing').model, 'claude-haiku-5-5',
+        'and a retired model moves within its own line, not to another tier');
 });
 
 test('the writing feature\'s request goes to its own provider with its own key', async () => {
@@ -180,7 +186,7 @@ test('the writing feature\'s request goes to its own provider with its own key',
         };
     });
     const state = makeApp({
-        aiTaskSettings: { writing: { provider: 'openai', model: 'gpt-4o' }, workshop: { provider: '', model: '' } },
+        aiTaskSettings: { writing: { provider: 'openai', model: 'gpt-6.2-sol' }, workshop: { provider: '', model: '' } },
         aiProviderKeys: { openai: 'openai-key' }
     });
     let output = '';
@@ -189,7 +195,7 @@ test('the writing feature\'s request goes to its own provider with its own key',
     assert.equal(calls.length, 1);
     assert.equal(calls[0].url, 'https://api.openai.com/v1/chat/completions');
     assert.equal(calls[0].request.headers['Authorization'], 'Bearer openai-key');
-    assert.equal(JSON.parse(calls[0].request.body).model, 'gpt-4o');
+    assert.equal(JSON.parse(calls[0].request.body).model, 'gpt-6.2-sol');
 });
 
 test('the workshop feature reaches its own provider while the default stays put', async () => {
@@ -205,7 +211,7 @@ test('the workshop feature reaches its own provider while the default stays put'
         return { ok: true, headers: { get: () => 'application/json' }, json: async () => data };
     });
     const state = makeApp({
-        aiTaskSettings: { writing: { provider: '', model: '' }, workshop: { provider: 'google', model: 'gemini-2.5-flash' } },
+        aiTaskSettings: { writing: { provider: '', model: '' }, workshop: { provider: 'google', model: 'gemini-3.8-flash' } },
         aiProviderKeys: { google: 'google-key' }
     });
     let output = '';
@@ -213,7 +219,7 @@ test('the workshop feature reaches its own provider while the default stays put'
     assert.equal(calls.length, 1);
     assert.equal(output, 'google reply');
     assert.ok(calls[0].url.includes('generativelanguage.googleapis.com'));
-    assert.ok(calls[0].url.includes('gemini-2.5-flash'));
+    assert.ok(calls[0].url.includes('gemini-3.8-flash'));
     assert.equal(calls[0].request.headers['x-goog-api-key'], 'google-key');
 
     // A call with no feature keeps using the default provider
@@ -222,15 +228,51 @@ test('the workshop feature reaches its own provider while the default stays put'
     assert.equal(calls.length, 2);
     assert.equal(calls[1].url, 'https://api.anthropic.com/v1/messages');
     assert.equal(calls[1].request.headers['x-api-key'], 'anthropic-key');
-    assert.equal(JSON.parse(calls[1].request.body).model, 'claude-3-5-sonnet-20241022');
+    assert.equal(JSON.parse(calls[1].request.body).model, 'claude-sonnet-5-5');
     assert.equal(output, 'anthropic reply');
 });
 
 test('a feature with no key fails with a message naming the feature and provider', async () => {
     const { window, makeApp } = loadApp(async () => { throw new Error('should not be called'); });
-    const state = makeApp({ aiTaskSettings: { writing: { provider: 'openai', model: 'gpt-4o' }, workshop: { provider: '', model: '' } } });
+    const state = makeApp({ aiTaskSettings: { writing: { provider: 'openai', model: 'gpt-6.2-sol' }, workshop: { provider: '', model: '' } } });
     await assert.rejects(
         () => window.Generation.streamGeneration('beat', () => {}, state, { task: 'writing' }),
         /No API key is set for OpenAI, used by Draft writing/
     );
+});
+
+test('no picker offers a model its provider has retired', () => {
+    const { window } = loadApp(ok);
+    const models = window.createAppState().providerModels;
+    const retired = window.AISettings.RETIRED_MODELS;
+    for (const provider of ['anthropic', 'deepseek', 'openai', 'google']) {
+        const list = models[provider];
+        assert.ok(list.length > 0, `${provider} still offers models`);
+        assert.ok(list.some(model => model.recommended), `${provider} has a model to start on`);
+        for (const model of list) {
+            assert.equal(retired[provider][model.id], undefined,
+                `${provider} still lists ${model.id}, which is mapped as retired`);
+            assert.ok(model.name, `${model.id} has a name to show`);
+        }
+    }
+});
+
+test('a saved model that has been retired is read as the model that replaced it', () => {
+    const { window } = loadApp(ok);
+    const { migrateModel } = window.AISettings;
+    // The model the app itself used to start a writer on, for each provider
+    assert.equal(migrateModel('anthropic', 'claude-3-5-sonnet-20241022'), 'claude-sonnet-5-5');
+    assert.equal(migrateModel('openai', 'gpt-4o'), 'gpt-6.2-sol');
+    assert.equal(migrateModel('deepseek', 'deepseek-chat'), 'deepseek-flash');
+    assert.equal(migrateModel('google', 'gemini-2.5-flash'), 'gemini-3.8-flash');
+    // The tier the writer picked is kept where the provider still has one
+    assert.equal(migrateModel('anthropic', 'claude-3-opus-20240229'), 'claude-opus-5-5');
+    assert.equal(migrateModel('anthropic', 'claude-3-5-haiku-20241022'), 'claude-haiku-5-5');
+    assert.equal(migrateModel('openai', 'gpt-4o-mini'), 'gpt-6-luna');
+    // A current model, an unknown model and an empty choice are left alone
+    assert.equal(migrateModel('anthropic', 'claude-sonnet-5-5'), 'claude-sonnet-5-5');
+    assert.equal(migrateModel('custom', 'a-model-from-next-year'), 'a-model-from-next-year');
+    assert.equal(migrateModel('anthropic', ''), '');
+    // A settings file can hold the id in any case
+    assert.equal(migrateModel('openai', 'GPT-4o'), 'gpt-6.2-sol');
 });

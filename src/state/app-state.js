@@ -356,30 +356,31 @@ function createAppState() {
         feedbackCharacters: 0,
 
         // ========== Available Models Per Provider ==========
+        // Only models the provider still serves. A retired or deprecated model
+        // belongs in RETIRED_MODELS in src/modules/ai-settings.js, which moves a
+        // saved choice on to its replacement.
         providerModels: {
             openrouter: [],
             anthropic: [
-                { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', recommended: true },
-                { id: 'claude-3-5-haiku-20241022', name: 'Claude 3.5 Haiku' },
-                { id: 'claude-3-opus-20240229', name: 'Claude 3 Opus' }
+                { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', recommended: true },
+                { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
+                { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' }
             ],
             deepseek: [
-                { id: 'deepseek-chat', name: 'DeepSeek Chat', recommended: true },
-                { id: 'deepseek-reasoner', name: 'DeepSeek Reasoner' }
+                { id: 'deepseek-flash', name: 'DeepSeek V4.1 Flash', recommended: true },
+                { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro' }
             ],
             openai: [
-                { id: 'gpt-4o', name: 'GPT-4o', recommended: true },
-                { id: 'gpt-4o-mini', name: 'GPT-4o Mini' },
-                { id: 'gpt-4-turbo', name: 'GPT-4 Turbo' },
-                { id: 'gpt-3.5-turbo', name: 'GPT-3.5 Turbo' }
+                { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', recommended: true },
+                { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra' },
+                { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra' },
+                { id: 'gpt-6-luna', name: 'GPT-6 Luna' }
             ],
             google: [
-                { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', recommended: true },
-                { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
-                { id: 'gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash Lite' },
-                { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro Preview' },
-                { id: 'gemini-3-flash-preview', name: 'Gemini 3 Flash Preview' },
-                { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite' }
+                { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', recommended: true },
+                { id: 'gemini-4-carbon', name: 'Gemini 4 Carbon' },
+                { id: 'gemini-4-neon', name: 'Gemini 4 Neon' },
+                { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro Preview' }
             ],
             lmstudio: [], // Models fetched dynamically from LM Studio server
             nanogpt: [] // NanoGPT models entered manually by user
