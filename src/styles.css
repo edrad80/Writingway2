@@ -1230,6 +1230,164 @@ body {
     }
 }
 
+/* Feedback on a draft: the checklist, the read in flight, and the notes, each
+   one quoting the prose it is about */
+.draft-feedback-modal {
+    width: 92%;
+    max-width: 760px;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.feedback-explainer {
+    margin: 10px 0 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.feedback-scope {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.feedback-scope-btn {
+    padding: 4px 10px;
+    font-size: 12px;
+}
+
+.feedback-scope-on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+    font-weight: 600;
+}
+
+.feedback-read {
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.feedback-aspects {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-bottom: 14px;
+}
+
+.feedback-aspect {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.feedback-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    min-height: 32px;
+    margin-bottom: 12px;
+}
+
+.feedback-status {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+}
+
+.feedback-status-success {
+    color: #66bb6a;
+}
+
+.feedback-status-error {
+    color: #ff8a80;
+}
+
+.feedback-status-info {
+    color: var(--text-secondary);
+}
+
+.feedback-notes {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 80px;
+    overflow-y: auto;
+}
+
+.feedback-note {
+    padding: 10px 12px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+}
+
+.feedback-note-aspect {
+    display: inline-block;
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.feedback-note-quote {
+    margin: 8px 0 6px;
+    padding-left: 10px;
+    border-left: 2px solid var(--border);
+    font-size: 13px;
+    font-style: italic;
+    line-height: 1.5;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.feedback-note-text {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+
+.feedback-empty {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-tertiary);
+}
+
+.feedback-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+/* A phone stacks the read line under the scope buttons and keeps the checklist
+   close together */
+@media (max-width: 560px) {
+    .feedback-aspects {
+        gap: 6px 10px;
+    }
+
+    .feedback-read {
+        flex: 1 1 100%;
+    }
+}
+
 /* The chapter's scenes, just above the prose: a title and a beat per row */
 .chapter-scene-strip {
     flex: 0 0 auto;

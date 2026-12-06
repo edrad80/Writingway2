@@ -282,7 +282,8 @@ function createAppState() {
         aiTaskSettings: {
             writing: { provider: '', model: '' },
             drafting: { provider: '', model: '' },
-            workshop: { provider: '', model: '' }
+            workshop: { provider: '', model: '' },
+            feedback: { provider: '', model: '' }
         },
         availableLocalModels: [],
         showAIQuickStart: false,
@@ -334,6 +335,22 @@ function createAppState() {
         promptSizeText: '',
         promptSizeBusy: false,
         promptSizeTimer: null,
+
+        // Feedback on a draft: the notes the panel is holding, and the read in
+        // flight. See src/modules/draft-feedback.js.
+        showDraftFeedback: false,
+        feedbackScope: 'scene', // 'scene' or 'chapter'
+        feedbackAspects: null, // null until the writer's choice is known, then aspect ids
+        feedbackNotes: [],
+        feedbackBusy: false,
+        feedbackStatus: '',
+        feedbackTone: '',
+        feedbackCopied: false,
+        feedbackCopiedTimer: null,
+        feedbackPreviewText: '',
+        feedbackSource: '',
+        feedbackTruncated: false,
+        feedbackCharacters: 0,
 
         // ========== Available Models Per Provider ==========
         providerModels: {

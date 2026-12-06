@@ -1,0 +1,271 @@
+// Feedback on a draft: the panel in the editor header, what it reads, the notes it
+// streams in quoting the prose, the notes it copies, and how a read is stopped.
+// The AI is stubbed, so this covers what the app sends and what it shows.
+const assert = require('node:assert/strict');
+const { run, openProject } = require('./browser-fixture');
+
+const BUTTON = '.editor-header-actions button:has-text("Feedback")';
+const PANEL = '.draft-feedback-modal';
+const RUN = `${PANEL} .feedback-actions .btn-primary`;
+const CANCEL = `${PANEL} .feedback-actions .btn-secondary`;
+const STATUS = `${PANEL} .feedback-status`;
+const NOTE = `${PANEL} .feedback-note`;
+const COPY = `${PANEL} .feedback-footer .btn-secondary`;
+const SCENE_BUTTON = `${PANEL} .feedback-scope-btn:has-text("This scene")`;
+const CHAPTER_BUTTON = `${PANEL} .feedback-scope-btn:has-text("This chapter")`;
+
+const PROSE = 'The wind took the sail. Sable crossed the yard in three steps and the bell rang.';
+const SECOND = 'The harbour bell answered from the far side of the water.';
+const PACING = 'ASPECT: Pacing\nQUOTE: Sable crossed the yard in three steps\n' +
+    'NOTE: The crossing is over before the scene feels it. Let the yard take a moment.\n\n';
+const CONTINUITY = 'ASPECT: Continuity\nQUOTE: the bell rang\n' +
+    'NOTE: The bell rang at the start of this scene as well.\n';
+
+// Replace the AI with an answer in the shape the panel reads. The second note is
+// held back until the test releases it, so the notes can be watched arriving.
+// With __hang set, a call waits for the abort instead of answering, so a read can
+// be stopped mid-answer.
+const stubRead = page => page.evaluate(({ pacing, continuity }) => {
+    window.__prompts = [];
+    window.__calls = [];
+    window.__hold = false;
+    window.__hang = false;
+    window.Generation.streamGeneration = async (prompt, emit, app, options = {}) => {
+        const messages = Array.isArray(prompt) ? prompt : prompt.messages;
+        const user = messages.find(message => message.role === 'user').content;
+        window.__prompts.push(user);
+        window.__calls.push({
+            task: options.task,
+            system: messages.find(message => message.role === 'system').content
+        });
+        if (window.__hang) {
+            await new Promise(resolve => options.signal.addEventListener('abort', resolve, { once: true }));
+            options.signal.throwIfAborted();
+        }
+        emit(pacing);
+        if (window.__hold) {
+            await new Promise(resolve => { window.__release = resolve; });
+        }
+        emit(continuity);
+        return { text: '' };
+    };
+}, { pacing: PACING, continuity: CONTINUITY });
+
+const status = async page => (await page.locator(STATUS).textContent()).trim();
+const prompts = page => page.evaluate(() => window.__prompts.slice());
+const clearPrompts = page => page.evaluate(() => { window.__prompts = []; });
+
+// One note as the panel shows it: the aspect, the words it quotes, the comment.
+const noteAt = (page, index) => page.locator(NOTE).nth(index).evaluate(element => [
+    element.querySelector('.feedback-note-aspect').textContent.trim(),
+    element.querySelector('.feedback-note-quote').textContent.trim(),
+    element.querySelector('.feedback-note-text').textContent.trim()
+]);
+
+// The panel's width, the width its notes need, and where Copy sits.
+const measure = page => page.evaluate(() => {
+    const panel = document.querySelector('.draft-feedback-modal');
+    const notes = document.querySelector('.feedback-notes');
+    const copy = document.querySelector('.feedback-footer .btn-secondary');
+    return {
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        panelRight: Math.round(panel.getBoundingClientRect().right),
+        notes: notes.scrollWidth - notes.clientWidth,
+        copyRight: Math.round(copy.getBoundingClientRect().right)
+    };
+});
+
+const typeRun = async page => {
+    await page.locator(RUN).click();
+    await page.waitForFunction(() => window.__prompts.length > 0);
+};
+
+run(async page => {
+    const { first, second } = await openProject(page);
+
+    // The writer types, so the scene on screen holds their prose
+    await page.evaluate(async id => {
+        await db.scenes.update(id, { povCharacter: 'Sable', tense: 'past' });
+        await window.__test.getApp().loadScene(id);
+    }, first.id);
+    await page.waitForFunction(id => window.__test.getApp().currentScene.id === id, first.id);
+    await page.locator('.editor-textarea').fill(PROSE);
+    await page.waitForFunction(prose => window.__test.getApp().currentScene.content === prose, PROSE);
+    await page.evaluate(async ({ id, text }) => { await db.content.update(id, { text }); },
+        { id: second.id, text: SECOND });
+
+    await stubRead(page);
+
+    // The panel opens with every check switched on and says what it would read.
+    await page.locator(BUTTON).click();
+    await page.waitForSelector(PANEL);
+    assert.deepEqual(await page.locator(`${PANEL} .feedback-aspect`).evaluateAll(labels => labels.map(label =>
+        [label.textContent.trim(), label.querySelector('input').checked])), [
+        ['Pacing', true], ['Point of view', true], ['Continuity', true],
+        ['Voice and tense', true], ['Dialogue', true], ['Clarity', true]
+    ], 'the checklist starts with everything switched on');
+    assert.equal((await page.locator(`${PANEL} .feedback-scope-on`).textContent()).trim(), 'This scene');
+    await page.waitForFunction(() => /^Reading /.test(window.__test.getApp().feedbackPreviewText));
+    assert.equal((await page.locator(`${PANEL} .feedback-read`).textContent()).trim(),
+        'Reading 16 words in "First scene"', 'and how much prose a read would take in');
+
+    // A read streams its notes in, each one quoting the draft.
+    await page.evaluate(() => { window.__hold = true; });
+    await typeRun(page);
+    await page.waitForFunction(() => window.__test.getApp().feedbackNotes.length === 1);
+    assert.equal(await page.locator(NOTE).count(), 1, 'the first note is shown while the rest arrives');
+    assert.deepEqual(await noteAt(page, 0), ['Pacing', 'Sable crossed the yard in three steps',
+        'The crossing is over before the scene feels it. Let the yard take a moment.']);
+    assert.equal(await page.evaluate(() => window.__test.getApp().feedbackBusy), true);
+    assert.match(await status(page), /^Reading /);
+    await page.waitForSelector(CANCEL, { state: 'visible' });
+    await page.waitForSelector(RUN, { state: 'hidden' });
+    assert.equal(await page.locator(CANCEL).isVisible(), true);
+    assert.equal(await page.locator(RUN).isVisible(), false, 'Run gives way to Cancel while it reads');
+
+    await page.evaluate(() => window.__release());
+    await page.waitForFunction(() => window.__test.getApp().feedbackBusy === false);
+    assert.equal(await page.locator(NOTE).count(), 2);
+    assert.deepEqual(await noteAt(page, 1), ['Continuity', 'the bell rang',
+        'The bell rang at the start of this scene as well.']);
+    assert.equal(await status(page), '2 notes on "First scene"');
+    await page.waitForSelector(`${PANEL} .feedback-empty`, { state: 'hidden' });
+    assert.equal(await page.locator(`${PANEL} .feedback-empty`).isVisible(), false);
+    await page.evaluate(() => { window.__hold = false; });
+
+    // What went out: the draft, where it is from, and what to look for.
+    const [sent] = await prompts(page);
+    assert.ok(sent.includes(PROSE), 'the prose on the page is what the model is given');
+    assert.ok(sent.includes('SCENE: First scene'));
+    assert.ok(sent.includes('POINT OF VIEW: Sable, past tense'), 'with what the scene is written in');
+    assert.ok(sent.includes('- Pacing:') && sent.includes('- Clarity:'), 'and the whole checklist by default');
+    const [call] = await page.evaluate(() => window.__calls.slice());
+    assert.equal(call.task, 'feedback', 'the read picks the feature\'s own provider and model');
+    assert.match(call.system, /fiction editor/);
+
+    // Copy hands the notes over as one piece of text.
+    await page.evaluate(() => {
+        window.__copied = '';
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: async text => { window.__copied = text; } }
+        });
+    });
+    await page.locator(COPY).click();
+    await page.waitForFunction(() => !!window.__copied);
+    const copied = await page.evaluate(() => window.__copied);
+    assert.ok(copied.startsWith('Draft feedback on "First scene" — 2 notes\n'), copied.split('\n')[0]);
+    assert.ok(copied.includes('  "Sable crossed the yard in three steps"'), 'every note quotes the draft');
+    assert.ok(copied.includes('The bell rang at the start of this scene as well.'));
+    await page.waitForFunction(() => [...document.querySelectorAll('.feedback-footer button')]
+        .some(button => button.textContent.trim() === 'Copied'));
+    // The button says so for a moment, then goes back to offering the copy.
+    await page.waitForFunction(() => [...document.querySelectorAll('.feedback-footer button')]
+        .some(button => button.textContent.trim() === 'Copy notes'), null, { timeout: 4000 });
+
+    // The checklist is the writer's: what they switch off is not asked for again.
+    await page.locator(`${PANEL} .feedback-aspect:has-text("Pacing") input`).uncheck();
+    assert.deepEqual(await page.evaluate(() =>
+        JSON.parse(localStorage.getItem('writingway:aiSettings')).feedbackAspects),
+    ['pov', 'continuity', 'voice', 'dialogue', 'clarity'], 'and is kept with the AI settings');
+    await clearPrompts(page);
+    await typeRun(page);
+    await page.waitForFunction(() => window.__test.getApp().feedbackBusy === false);
+    const [withoutPacing] = await prompts(page);
+    assert.ok(!withoutPacing.includes('- Pacing:'), 'what was switched off is not looked for');
+    assert.ok(withoutPacing.includes('- Continuity:'), 'and the rest still is');
+
+    // The chapter scope reads every scene of the chapter, in order.
+    await page.locator(CHAPTER_BUTTON).click();
+    await page.waitForFunction(() => window.__test.getApp().feedbackScope === 'chapter');
+    await page.waitForFunction(() => /in "First chapter"$/.test(window.__test.getApp().feedbackPreviewText));
+    await clearPrompts(page);
+    await typeRun(page);
+    await page.waitForFunction(() => window.__test.getApp().feedbackBusy === false);
+    const [chapterSent] = await prompts(page);
+    assert.ok(chapterSent.includes('CHAPTER: First chapter'));
+    assert.ok(chapterSent.includes('SCENES IN ORDER:\n- First scene\n- Second scene'));
+    assert.ok(chapterSent.includes(PROSE), 'the scene on screen is read from the editor');
+    assert.ok(chapterSent.includes(SECOND), 'and the other scenes from the database');
+    assert.equal(await status(page), '2 notes on "First chapter"');
+
+    // Another scene is another draft: its prose, and no notes about the last one.
+    await page.evaluate(async id => { await window.__test.getApp().loadScene(id); }, second.id);
+    await page.waitForFunction(() => window.__test.getApp().feedbackNotes.length === 0);
+    assert.equal(await page.locator(NOTE).count(), 0);
+    await page.waitForSelector(`${PANEL} .feedback-empty`, { state: 'visible' });
+    assert.equal(await page.locator(`${PANEL} .feedback-empty`).isVisible(), true);
+
+    // A scene with no prose yet has nothing to read.
+    await page.locator(SCENE_BUTTON).click();
+    await page.locator('.editor-textarea').fill('');
+    await page.waitForFunction(() => window.__test.getApp().currentScene.content === '');
+    await clearPrompts(page);
+    await page.locator(RUN).click();
+    await page.waitForFunction(() =>
+        window.__test.getApp().feedbackStatus === 'This scene has no prose yet.');
+    assert.equal(await page.locator(NOTE).count(), 0);
+    assert.equal(await page.locator(STATUS).evaluate(element => element.className.includes('error')), true);
+
+    // Back to prose, and a read stopped by its own Cancel.
+    await page.locator('.editor-textarea').fill(PROSE);
+    await page.evaluate(() => { window.__hang = true; });
+    await clearPrompts(page);
+    await page.locator(RUN).click();
+    await page.waitForFunction(() => window.__test.getApp().feedbackBusy === true);
+    await page.locator(CANCEL).click();
+    await page.waitForFunction(() => window.__test.getApp().feedbackBusy === false);
+    assert.equal(await status(page), 'Cancelled');
+    await page.waitForSelector(RUN, { state: 'visible' });
+    assert.equal(await page.locator(RUN).isVisible(), true, 'and Run comes back');
+    await page.evaluate(() => { window.__hang = false; });
+
+    // Closing the panel while a read is running stops it too.
+    await page.evaluate(() => { window.__hang = true; });
+    await clearPrompts(page);
+    await page.locator(RUN).click();
+    await page.waitForFunction(() => window.__test.getApp().feedbackBusy === true);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__test.getApp().showDraftFeedback === false);
+    assert.equal(await page.evaluate(() => window.__test.getApp().feedbackBusy), false,
+        'the panel leaving the screen takes the read with it');
+    await page.evaluate(() => { window.__hang = false; window.__hold = false; });
+
+    // Notes are what the panel keeps: reopening shows the last read again.
+    await page.locator(BUTTON).click();
+    await page.waitForSelector(PANEL);
+    assert.equal(await page.locator(NOTE).count(), 0, 'a stopped read left no notes behind');
+    await clearPrompts(page);
+    await typeRun(page);
+    await page.waitForFunction(() => window.__test.getApp().feedbackBusy === false);
+    assert.equal(await page.locator(NOTE).count(), 2);
+
+    // A phone gets the panel inside its own width, and Copy within reach.
+    await page.waitForSelector(COPY, { state: 'visible' });
+    assert.equal(await page.locator(COPY).isVisible(), true, 'Copy sits with the notes it copies');
+    const desk = await measure(page);
+    console.log('     desk layout: ' + JSON.stringify(desk));
+    assert.deepEqual([desk.page, desk.notes], [0, 0], 'the panel holds its notes without overflowing');
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.waitForTimeout(200);
+    const phone = await measure(page);
+    console.log('     phone layout: ' + JSON.stringify(phone));
+    assert.equal(phone.page, 0, 'the panel does not run off a phone screen');
+    assert.ok(phone.notes <= 1, `the notes fit a phone (${phone.notes}px over)`);
+    assert.ok(phone.panelRight <= 390 && phone.copyRight <= 390, 'and Copy stays on the screen');
+
+    // The read can be pointed at its own provider and model, like the other features.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator(`${PANEL} .modal-header button`).click();
+    await page.waitForFunction(() => window.__test.getApp().showDraftFeedback === false);
+    await page.evaluate(() => { window.__test.getApp().showAISettings = true; });
+    await page.waitForFunction(() => document.querySelectorAll('[x-text="task.name"]').length >= 4);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[x-text="task.name"]')]
+        .map(element => element.textContent.trim())), [
+        'Draft writing', 'Chapter draft', 'Workshop chat', 'Draft feedback'
+    ], 'AI Configuration offers a draft feedback feature of its own');
+    assert.equal(await page.locator('[x-model="aiTaskSettings[task.id].provider"]').count(), 4,
+        'each of the four features has its own provider picker');
+
+    console.log('Draft feedback: the checklist, the streamed notes and Copy passed.');
+});

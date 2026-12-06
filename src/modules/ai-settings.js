@@ -6,7 +6,8 @@
     const AI_TASKS = [
         { id: 'writing', name: 'Draft writing', hint: 'Scene generation, continuation, and rewrites' },
         { id: 'drafting', name: 'Chapter draft', hint: 'Writing a whole chapter from its scenes' },
-        { id: 'workshop', name: 'Workshop chat', hint: 'Replies in the workshop chat' }
+        { id: 'workshop', name: 'Workshop chat', hint: 'Replies in the workshop chat' },
+        { id: 'feedback', name: 'Draft feedback', hint: 'Notes on a scene or chapter against a checklist' }
     ];
 
     const PROVIDER_NAMES = {
@@ -385,6 +386,10 @@
                     // to stay inside it (src/modules/context-budget.js).
                     promptBudget: app.promptBudget,
                     trimPromptContext: app.trimPromptContext || false,
+                    // What the draft feedback panel looks for, and where it looks
+                    // (src/modules/draft-feedback.js).
+                    feedbackAspects: Array.isArray(app.feedbackAspects) ? app.feedbackAspects : [],
+                    feedbackScope: app.feedbackScope === 'chapter' ? 'chapter' : 'scene',
                     tasks: app.aiTaskSettings,
                     providerEndpoints: providerEndpoints,
                     // Keys are only kept on this browser when the user asked for that
@@ -582,6 +587,10 @@
                     app.forceNonStreaming = settings.forceNonStreaming || false;
                     app.promptBudget = Number(settings.promptBudget) > 0 ? Number(settings.promptBudget) : 6000;
                     app.trimPromptContext = settings.trimPromptContext || false;
+                    app.feedbackAspects = Array.isArray(settings.feedbackAspects)
+                        ? settings.feedbackAspects.slice()
+                        : null;
+                    app.feedbackScope = settings.feedbackScope === 'chapter' ? 'chapter' : 'scene';
 
                     // Restore per-feature choices, keeping defaults for anything absent
                     const tasks = {};

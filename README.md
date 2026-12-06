@@ -56,6 +56,9 @@ It gives you:
 - Suggested for this beat
   The Context Panel reads the beat and the scene it belongs to, and offers the compendium entries and scene summaries the prompt probably wants but nobody named, one click each to include.
 
+- Feedback on a draft
+  A panel that reads the scene on screen, or its whole chapter, against a checklist of pacing, point of view, continuity, voice, dialogue and clarity, and streams back notes that quote the prose they are about. Nothing is rewritten.
+
 - Story bible generation
   Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted.
 
@@ -182,6 +185,7 @@ Features can each use their own provider and model instead of the default:
 - **Draft writing** — scene generation, continuation, and rewrites
 - **Chapter draft** — writing a whole chapter from its scenes
 - **Workshop chat** — replies in the workshop chat
+- **Draft feedback** — notes on a scene or chapter against a checklist
 
 Set them in **AI Configuration → Model per feature**, or pick them inline: the
 writing picker sits in the scene options panel under Generation Settings, and the
@@ -601,6 +605,39 @@ is worked out only while the panel is open.
 `tests/ui-beat-suggestions.js` covers the panel section, one-click include, Include all, and a beat
 with nothing to suggest.
 
+## Feedback on a draft
+
+**Feedback** in the editor header opens a panel that reads the prose on the page and comes back with
+notes, each one quoting the words it is about. Nothing is rewritten and nothing is written over: the
+panel is a second pair of eyes, and the writer decides what to do with what it says.
+
+What is read is either the scene on screen or its whole chapter, scene by scene in order, and the panel
+says how much prose that is before it starts. The checklist decides what is looked for, and anything
+can be switched off:
+
+- **Pacing** — where the draft hurries past something that matters, or lingers where nothing happens
+- **Point of view** — where the point of view slips, or the narration knows something the viewpoint
+  character cannot
+- **Continuity** — where a fact, a name, an object, a place or a time contradicts something else
+- **Voice and tense** — where the tense changes, or the narration stops sounding like the same voice
+- **Dialogue** — where a line of speech does not sound like the person saying it
+- **Clarity** — where a sentence is hard to follow, or a pronoun could point at two people
+
+The scene on screen is read from the editor, with the writer's last sentence included; the rest of a
+chapter is read from the database. A read sends the scene's title, its point of view and tense, its
+summary, and the story synopsis with the draft, so a continuity note has something to lean on. A draft
+longer than 30,000 characters is read up to that limit, and the panel says so rather than quietly
+reading half of it.
+
+Notes arrive as they are written, each with the check it came from, the words it quotes and the
+comment. **Copy notes** takes all of them as one piece of text. **Cancel** stops a read, and so does
+closing the panel. The checklist and the scope save with the rest of the AI settings, and a read uses
+the **Draft feedback** provider and model, which can be pointed somewhere of its own.
+
+`tests/unit-draft-feedback.js` covers the prompt, the notes read out of a half-written answer, the
+prose each scope reads and stopping a read, and `tests/ui-draft-feedback.js` covers the panel, the
+streamed notes, Copy, the checklist and the two ways a read is stopped.
+
 ## Updates
 
 Writingway checks the latest commit on GitHub's `main` branch. If an update is available, download it from the app and restart with `start.bat` or `start.sh`. The launcher validates the staged archive and can restore the previous app files if installation fails or is interrupted. Project files, backup folders, and models are outside the update's install paths.
@@ -654,6 +691,7 @@ What is working now:
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder
 - Prompt size and the context budget: the size line beside the beat, the part-by-part preview, and trimming the reference material to fit
 - Suggested context for a beat: the entries and scene summaries a beat probably needs, offered in the Context Panel with a reason and one click to include
+- Feedback on a draft: notes on the scene or its chapter against a checklist, each one quoting the prose, with Copy and Cancel
 - Braindump, story synopsis, genre and style, and their place in the prompt context
 - Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them
 - AI provider configuration

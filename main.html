@@ -23,6 +23,8 @@
     <script defer src="src/modules/context-budget.js"></script>
     <!-- Context a beat probably needs but does not name -->
     <script defer src="src/modules/beat-suggestions.js"></script>
+    <!-- Notes on a draft, against a checklist -->
+    <script defer src="src/modules/draft-feedback.js"></script>
     <script defer src="src/generation.js"></script>
     <script defer src="src/prompts.js"></script>
     <script defer src="src/ai.js"></script>
@@ -539,6 +541,12 @@
                                     x-text="currentScene ? currentScene.title : 'No scene selected'"></div>
                             </div>
                             <div class="editor-header-actions" style="display:flex;align-items:center;gap:12px;">
+                                <button class="btn btn-secondary" @click="openDraftFeedback()"
+                                    :disabled="!currentScene"
+                                    title="Notes on this draft, quoting the prose"
+                                    aria-label="Feedback on this draft">
+                                    Feedback
+                                </button>
                                 <button class="btn btn-secondary"
                                     @click="showEmbeddedWorkshop = !showEmbeddedWorkshop; if (showEmbeddedWorkshop && (!workshopSessions || workshopSessions.length === 0)) { workshopSessions = [window.workshopChat.createNewSession($data)]; saveWorkshopSessions(); }"
                                     :style="showEmbeddedWorkshop ? 'background: rgba(76,175,80,0.2); border-color: rgba(76,175,80,0.5);' : ''"
@@ -3253,6 +3261,86 @@
                 </div>
             </div>
     </div>
+    </template>
+
+    <!-- Feedback on the draft: what an editor would point at, quoting the prose -->
+    <template x-if="showDraftFeedback">
+        <div class="modal-overlay" @click.self="closeDraftFeedback()">
+            <div class="modal draft-feedback-modal" x-init="initFeedbackAspects()">
+                <div class="modal-header"
+                    style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                    <h3 style="margin:0;">Draft feedback</h3>
+                    <button class="btn btn-secondary" @click="closeDraftFeedback()"
+                        aria-label="Close the feedback panel">Close</button>
+                </div>
+
+                <p class="feedback-explainer">
+                    Notes on the prose against a checklist. Every note quotes the draft, and nothing is
+                    changed for you.
+                </p>
+
+                <!-- What is read: the scene on screen, or its whole chapter -->
+                <div class="feedback-scope">
+                    <button class="btn btn-secondary feedback-scope-btn"
+                        :class="{ 'feedback-scope-on': feedbackScope === 'scene' }"
+                        @click="setFeedbackScope('scene')" title="Read the scene on screen">
+                        This scene
+                    </button>
+                    <button class="btn btn-secondary feedback-scope-btn"
+                        :class="{ 'feedback-scope-on': feedbackScope === 'chapter' }"
+                        @click="setFeedbackScope('chapter')"
+                        title="Read every scene of the chapter, in order">
+                        This chapter
+                    </button>
+                    <span class="feedback-read" x-text="feedbackPreviewText"></span>
+                </div>
+
+                <!-- What to look for -->
+                <div class="feedback-aspects">
+                    <template x-for="aspect in feedbackAspectList()" :key="aspect.id">
+                        <label class="feedback-aspect" :title="aspect.ask">
+                            <input type="checkbox" :checked="(feedbackAspects || []).includes(aspect.id)"
+                                @change="toggleFeedbackAspect(aspect.id)">
+                            <span x-text="aspect.label"></span>
+                        </label>
+                    </template>
+                </div>
+
+                <div class="feedback-actions">
+                    <button class="btn btn-primary" x-show="!feedbackBusy" @click="runDraftFeedback()"
+                        :disabled="!(feedbackAspects || []).length">
+                        Read the draft
+                    </button>
+                    <button class="btn btn-secondary" x-show="feedbackBusy" @click="cancelDraftFeedback()">
+                        Cancel
+                    </button>
+                    <p class="feedback-status" x-show="feedbackStatus" x-cloak
+                        :class="feedbackTone ? 'feedback-status-' + feedbackTone : ''" x-text="feedbackStatus">
+                    </p>
+                </div>
+
+                <!-- The notes, each one quoting the prose -->
+                <div class="feedback-notes">
+                    <template x-for="(note, index) in feedbackNotes" :key="index">
+                        <div class="feedback-note">
+                            <span class="feedback-note-aspect" x-text="note.label"></span>
+                            <blockquote class="feedback-note-quote" x-show="note.quote" x-text="note.quote">
+                            </blockquote>
+                            <p class="feedback-note-text" x-text="note.note"></p>
+                        </div>
+                    </template>
+                    <p class="feedback-empty" x-show="!feedbackBusy && !feedbackNotes.length" x-cloak>
+                        Notes appear here as they come back, each one quoting the draft.
+                    </p>
+                </div>
+
+                <div class="feedback-footer">
+                    <button class="btn btn-secondary" x-show="feedbackNotes.length" @click="copyDraftFeedback()"
+                        x-text="feedbackCopied ? 'Copied' : 'Copy notes'"></button>
+                    <button class="btn btn-primary" @click="closeDraftFeedback()">Close</button>
+                </div>
+            </div>
+        </div>
     </template>
 
     <!-- Inline workshop-chat template (so the page works over file://). -->

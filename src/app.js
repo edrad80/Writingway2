@@ -209,6 +209,7 @@ document.addEventListener('alpine:init', () => {
                         // The prompt preview closes through its own path, which
                         // forgets the prompt it was holding.
                         this.closePromptPreview();
+                        this.closeDraftFeedback();
                         // stop propagation so nested handlers don't re-open
                         e.preventDefault();
                         e.stopPropagation();
@@ -1990,6 +1991,10 @@ document.addEventListener('alpine:init', () => {
                 this.schedulePromptSize();
                 // The scene is what the suggestions lean on: its POV and its tags.
                 this.scheduleBeatSuggestions();
+                // Notes read from another scene are notes about prose that is no
+                // longer on screen.
+                this.feedbackNotes = [];
+                if (this.showDraftFeedback) await this.refreshFeedbackPreview();
             },
 
             async moveSceneToChapter(sceneId, targetChapterId) {
@@ -2492,6 +2497,107 @@ document.addEventListener('alpine:init', () => {
 
             includeAllSuggestions() {
                 for (const item of this.beatSuggestions.slice()) this.includeSuggestion(item);
+            },
+
+            // The feedback panel: notes on the scene on screen, or on its whole
+            // chapter, against the checklist the writer chooses.
+            // See src/modules/draft-feedback.js.
+
+            // Everything that can be looked for, for the checklist.
+            feedbackAspectList() {
+                return window.DraftFeedback ? window.DraftFeedback.ASPECTS : [];
+            },
+
+            // The checklist starts with everything switched on, until the writer
+            // says otherwise.
+            initFeedbackAspects() {
+                if (this.feedbackAspects === null) {
+                    this.feedbackAspects = window.DraftFeedback ? window.DraftFeedback.allAspects() : [];
+                }
+            },
+
+            async openDraftFeedback() {
+                this.initFeedbackAspects();
+                this.showDraftFeedback = true;
+                await this.refreshFeedbackPreview();
+            },
+
+            // Closing the panel stops a read in flight: the notes are about the page
+            // the writer is looking at, and they have left it.
+            closeDraftFeedback() {
+                if (this.feedbackBusy && window.DraftFeedback) window.DraftFeedback.cancel(this);
+                this.showDraftFeedback = false;
+            },
+
+            async setFeedbackScope(scope) {
+                this.feedbackScope = scope === 'chapter' ? 'chapter' : 'scene';
+                this.saveGenerationParams();
+                await this.refreshFeedbackPreview();
+            },
+
+            toggleFeedbackAspect(id) {
+                this.initFeedbackAspects();
+                const chosen = this.feedbackAspects || [];
+                this.feedbackAspects = chosen.includes(id)
+                    ? chosen.filter(item => item !== id)
+                    : [...chosen, id];
+                this.saveGenerationParams();
+            },
+
+            // What a run would read, said before it starts rather than after.
+            async refreshFeedbackPreview() {
+                this.feedbackPreviewText = '';
+                if (!window.DraftFeedback || !this.currentScene) return '';
+                try {
+                    const read = await window.DraftFeedback.readDraft(this, this.feedbackScope);
+                    this.feedbackPreviewText = window.DraftFeedback.previewText(read);
+                } catch (e) {
+                    console.warn('Could not read the draft for the feedback panel:', e);
+                }
+                return this.feedbackPreviewText;
+            },
+
+            async runDraftFeedback() {
+                if (!window.DraftFeedback) return '';
+                return window.DraftFeedback.run(this);
+            },
+
+            cancelDraftFeedback() {
+                if (window.DraftFeedback) window.DraftFeedback.cancel(this);
+            },
+
+            // The notes as one piece of text, the way the prompt preview copies.
+            async copyDraftFeedback() {
+                if (!this.feedbackNotes.length || !window.DraftFeedback) return;
+                const body = window.DraftFeedback.notesText(this.feedbackNotes, {
+                    label: this.feedbackSource,
+                    truncated: this.feedbackTruncated,
+                    characters: this.feedbackCharacters
+                });
+                let copied = false;
+                try {
+                    await navigator.clipboard.writeText(body);
+                    copied = true;
+                } catch (e) {
+                    copied = false;
+                }
+                if (!copied) {
+                    const holder = document.createElement('textarea');
+                    holder.value = body;
+                    holder.style.position = 'fixed';
+                    holder.style.opacity = '0';
+                    document.body.appendChild(holder);
+                    holder.select();
+                    try {
+                        copied = document.execCommand('copy');
+                    } catch (e) {
+                        copied = false;
+                    }
+                    holder.remove();
+                }
+                this.feedbackCopied = copied;
+                clearTimeout(this.feedbackCopiedTimer);
+                this.feedbackCopiedTimer = setTimeout(() => { this.feedbackCopied = false; }, 1400);
             },
 
             // Resolve the prose prompt content by id: check in-memory prompts then fall back to DB read.
