@@ -60,7 +60,7 @@ It gives you:
   A panel that reads the scene on screen, or its whole chapter, against a checklist of pacing, point of view, continuity, voice, dialogue and clarity, and streams back notes that quote the prose they are about. Nothing is rewritten.
 
 - Brainstorm cards for a beat
-  **Brainstorm** beside the beat asks for a handful of different things that could happen next and shows each one as a card: a short name and the move. Clicking a card puts it in the beat box, **Regenerate** asks for different ones, and the beat the writer already had can be put back.
+  **Brainstorm** beside the beat asks for a handful of different things that could happen next and shows each one as a card in a strip above the beat box: a short name and the move. Clicking a card puts it in the beat box, **Regenerate** asks for different ones, and the beat the writer already had can be put back.
 
 - Story bible generation
   Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted.
@@ -675,8 +675,9 @@ streamed notes, Copy, the checklist and the two ways a read is stopped.
 ## Brainstorm cards for a beat
 
 **Brainstorm**, beside the beat box, asks for a few different things that could happen next and puts
-each one in the strip under the beat as a card: a short name and the move itself. The cards arrive as
-the answer is written, so the first one is readable before the last one exists.
+each one in a strip that opens above the beat box, as a card: a short name and the move itself. The
+cards arrive as the answer is written, so the first one is readable before the last one exists, and the
+strip floats over the editor rather than pushing the buttons under the beat box off the screen.
 
 - **Use this** puts a card in the beat box. The move can then be edited, and **Generate Text** writes
   from it like any other beat.

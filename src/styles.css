@@ -1107,8 +1107,31 @@ body {
     white-space: nowrap;
 }
 
-/* Alternative next moves for the beat: one card each, to click into the beat box
-   (see src/modules/beat-brainstorm.js) */
+/* The cards float above the beat panel rather than sitting in it: the panel is a
+   fixed height the writer drags and the cards do not fit inside it, so in the flow
+   they push the buttons under the beat box off the bottom of the screen, where
+   nothing can scroll to them. Each card clicks into the beat box
+   (see src/modules/beat-brainstorm.js). */
+.beat-panel-strip {
+    position: relative;
+}
+
+.brainstorm {
+    position: absolute;
+    left: 30px;
+    right: 30px;
+    bottom: 100%;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    max-height: min(42vh, 340px);
+    margin-bottom: 8px;
+    padding: 10px 12px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.35);
+}
 .brainstorm {
     margin-top: 8px;
     padding: 10px 12px;
@@ -1184,12 +1207,14 @@ body {
     color: var(--text-tertiary);
 }
 
-/* The cards scroll among themselves: the beat panel around them keeps its height */
+/* The cards scroll among themselves, so a long answer does not make the strip taller
+   than the panel the writer has room for */
 .brainstorm-cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
     gap: 8px;
-    max-height: 34vh;
+    min-height: 0;
+    max-height: 26vh;
     overflow-y: auto;
 }
 
@@ -3401,6 +3426,12 @@ html.light-mode .backup-warning-banner,
         padding: 12px;
     }
 
+    /* The cards float in the panel's own padding, which is narrower here */
+    .brainstorm {
+        left: 12px;
+        right: 12px;
+    }
+
     .beat-separator {
         display: none;
     }
@@ -3596,6 +3627,15 @@ html.light-mode .backup-warning-banner,
     .beat-panel {
         max-height: 45dvh !important;
         overflow-y: auto !important;
+    }
+
+    /* With the panel scrolling there is no room above it for the cards to float:
+       they ride inside the panel, which is scrolled to reach them. */
+    .brainstorm {
+        position: static;
+        max-height: none;
+        margin-bottom: 0;
+        margin-top: 8px;
     }
 }
 

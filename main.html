@@ -823,6 +823,7 @@
                     <div class="beat-separator" aria-hidden="true"
                         @mousedown="beatSplitterDragging = true; $event.preventDefault();"></div>
                     <div class="beat-panel"
+                        :class="{ 'beat-panel-strip': showBrainstorm }"
                         :style="`height: ${beatPanelHeight}px; min-height: ${beatPanelHeight}px; max-height: ${beatPanelHeight}px;`">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">
                             <h3 style="margin:0;">Generate from Beat</h3>

@@ -32,22 +32,15 @@ const ANSWER = [
 ].join('\n');
 
 // Replace the AI with that answer, in pieces, so the cards can be watched arriving.
-// With __hold set the answer stops after its first piece until the test releases it;
-// with __hang set a call waits for the abort instead of answering, so a run can be
-// stopped mid-answer.
+// With __hold set the answer stops after its first piece until the test releases it.
 const stubRead = page => page.evaluate(answer => {
     window.__prompts = [];
     window.__calls = [];
     window.__hold = false;
-    window.__hang = false;
     window.Generation.streamGeneration = async (prompt, emit, app, options = {}) => {
         const messages = Array.isArray(prompt) ? prompt : prompt.messages;
         window.__prompts.push(messages.find(message => message.role === 'user').content);
         window.__calls.push({ task: options.task });
-        if (window.__hang) {
-            await new Promise(resolve => options.signal.addEventListener('abort', resolve, { once: true }));
-            options.signal.throwIfAborted();
-        }
         const pieces = answer.match(/[\s\S]{1,40}/g);
         emit(pieces[0]);
         if (window.__hold) await new Promise(resolve => { window.__release = resolve; });
@@ -83,6 +76,27 @@ const measure = page => page.evaluate(() => {
         listOverflow: list.scrollWidth - list.clientWidth
     };
 });
+
+// Whether the buttons under the beat box can still be reached with the cards open in
+// front of them: the writer has to be able to generate from a card they just took.
+const reach = async page => {
+    await page.locator('.beat-actions button:has-text("Generate Text")').scrollIntoViewIfNeeded();
+    return page.evaluate(() => {
+        const over = element => {
+            const box = element.getBoundingClientRect();
+            const top = document.elementFromPoint(Math.round(box.left + box.width / 2),
+                Math.round(box.top + box.height / 2));
+            return {
+                inside: box.top >= 0 && box.bottom <= innerHeight,
+                hittable: !!top && (element === top || element.contains(top))
+            };
+        };
+        const actions = document.querySelector('.beat-actions');
+        const button = [...actions.querySelectorAll('button')]
+            .find(item => item.textContent.trim() === 'Generate Text');
+        return { button: over(button), beat: over(document.querySelector('.beat-input')) };
+    });
+};
 
 run(async page => {
     const { first } = await openProject(page);
@@ -192,15 +206,26 @@ run(async page => {
     assert.equal(await page.locator(COUNT).inputValue(), '5');
 
     // A run stopped by its own Cancel keeps the cards that arrived.
-    await page.evaluate(() => { window.__hang = true; });
+    await page.evaluate(() => {
+        window.__partial = false;
+        window.Generation.streamGeneration = async (prompt, emit, app, options = {}) => {
+            emit('NAME: She burns the letter\nMOVE: The smoke finds the roof.\n\n');
+            window.__partial = true;
+            await new Promise(resolve => options.signal.addEventListener('abort', resolve, { once: true }));
+            options.signal.throwIfAborted();
+        };
+    });
     await page.locator(AGAIN).click();
-    await page.waitForFunction(() => window.__test.getApp().brainstormBusy === true);
+    await page.waitForFunction(() => window.__partial === true);
+    await page.waitForFunction(() => window.__test.getApp().brainstormCards.length === 1);
     await page.locator(CANCEL).click();
     await page.waitForFunction(() => window.__test.getApp().brainstormBusy === false);
-    assert.equal(await status(page), 'Cancelled');
+    assert.equal(await status(page), 'Cancelled, with 1 move so far');
     assert.equal(await page.locator(STRIP).isVisible(), true, 'the strip stays where the writer can see it');
+    assert.deepEqual(await cards(page), [{
+        label: 'She burns the letter', text: 'The smoke finds the roof.'
+    }], 'the card that had arrived is still there to read');
     await page.waitForSelector(AGAIN, { state: 'visible' });
-    await page.evaluate(() => { window.__hang = false; });
 
     // A run that answers nothing the strip can read says so rather than leaving a
     // blank strip behind.
@@ -253,6 +278,11 @@ run(async page => {
     console.log('     desk layout: ' + JSON.stringify(desk));
     assert.deepEqual([desk.page, desk.listOverflow], [0, 0],
         'a wide screen holds the cards without overflowing');
+    const deskReach = await reach(page);
+    console.log('     desk reach: ' + JSON.stringify(deskReach));
+    assert.deepEqual(deskReach, {
+        button: { inside: true, hittable: true }, beat: { inside: true, hittable: true }
+    }, 'the cards are above the beat box, not over it: the beat and its buttons still work');
     await page.setViewportSize({ width: 390, height: 800 });
     await page.waitForTimeout(200);
     const phone = await measure(page);
@@ -261,6 +291,11 @@ run(async page => {
     assert.ok(phone.stripRight <= 390 && phone.widestCard <= 390 && phone.widestButton <= 390,
         'every card and its button is inside the screen');
     assert.ok(phone.listOverflow <= 1, `the cards fit the phone (${phone.listOverflow}px over)`);
+    const phoneReach = await reach(page);
+    console.log('     phone reach: ' + JSON.stringify(phoneReach));
+    assert.deepEqual(phoneReach, {
+        button: { inside: true, hittable: true }, beat: { inside: true, hittable: true }
+    }, 'and a phone can still reach the beat box and the buttons under the cards');
 
     // How many moves to offer survives a reload of the settings.
     await page.setViewportSize({ width: 1440, height: 900 });
