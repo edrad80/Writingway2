@@ -274,13 +274,14 @@ run(async page => {
     assert.equal(await page.evaluate(projectId =>
         db.chapters.where('projectId').equals(projectId).count(), project.id), before);
 
-    // The chapter's outline fields are shown and editable in the summary panel.
+    // The chapter's outline is shown and editable in the summary panel: the
+    // sheet's columns, with the beats it was written from and its scene titles.
     const chapterId = await chapterIdByTitle(page, 'Chapter 1: Twelve Accounts');
     await page.evaluate(async id => window.__test.getApp().openChapterSummary(id), chapterId);
     await page.waitForSelector('.summary-panel.open .sheet-fields');
     assert.deepEqual(await page.locator('.summary-panel .sheet-field-name').allTextContents(),
-        ['Goal and obstacle', 'Constraint', 'Information released', 'Belief', 'Closing image or hook',
-            'Length and POV', 'POV Character']);
+        ['Goal and obstacle', 'Constraint', 'Beats', 'Information released', 'Belief', 'Closing image or hook',
+            'Length and POV', 'POV Character', 'Scenes']);
     const belief = page.locator('.summary-panel .sheet-field-row', { hasText: 'Belief' }).locator('textarea');
     assert.equal(await belief.inputValue(), one.fields.Belief);
     await belief.fill('Someone knew he would be dead at 00:09.');
@@ -291,13 +292,23 @@ run(async page => {
     assert.equal(saved.Belief, 'Someone knew he would be dead at 00:09.');
     assert.match(saved['Closing image or hook'], /^The headlines are empty/);
     assert.equal(saved['POV Character'], 'Clara');
+    // The panel reads the beats back from the scenes, so the beat the edited
+    // sheet landed on a scene is the one the chapter's outline shows.
+    assert.equal(saved.Beats.split('\n')[6], 'she checks the news and there is nothing at all.',
+        'the beat the sheet changed is the one the scene carries');
+    assert.deepEqual(saved.Beats.split('\n'), afterEdit[1].scenes.map(scene => scene.summary),
+        'the chapter keeps the beats its scenes came from');
+    assert.deepEqual(saved.Scenes.split('\n'), one.scenes.map(scene => scene.title),
+        'and the titles of the scenes it holds');
 
-    // A chapter with no outline shows no outline fields.
+    // A chapter with no outline shows the beats its own scenes came from.
     await page.evaluate(async id => window.__test.getApp().openChapterSummary(id), chapter.id);
     await page.waitForFunction(() => window.__test.getApp().summaryTargetChapterId !== null);
-    assert.equal(await page.locator('.summary-panel .sheet-field-row').count(), 0, 'no outline field is rendered');
-    assert.equal(await page.locator('.summary-panel .sheet-fields').isVisible(), false,
-        'the chapter outline section stays hidden without an outline');
+    assert.deepEqual(await page.locator('.summary-panel .sheet-field-name').allTextContents(), ['Beats', 'Scenes']);
+    assert.equal(await page.locator('.summary-panel .sheet-field-row', { hasText: 'Beats' })
+        .locator('textarea').inputValue(), 'First scene\nSecond scene', 'its beats are its scenes');
+    assert.equal(await page.locator('.summary-panel .sheet-field-actions .btn').textContent(),
+        'Update 2 scenes', 'and Create scenes would update them');
 
     console.log('Chapter outline export, beat-to-scene import and chapter outline fields passed.');
 });

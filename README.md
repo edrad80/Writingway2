@@ -45,7 +45,7 @@ It gives you:
   Compendium characters and worldbuilding (places, items and lore) can be exported to a CSV sheet and imported back, one column per field, so a spreadsheet and the app stay in step. Characters and worldbuilding are separate panels, one Main Menu entry each.
 
 - Chapter outline sheet
-  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again.
+  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Create scenes** turns those beats into scenes, and the chapter's scenes sit above the editor as rows that edit and save each scene's title and beat.
 
 - Story details
   A project's braindump, synopsis, genre and style sit under one heading in the Compendium panel and go out with every prose and workshop prompt, so the model knows what the story is and how it should read.
@@ -336,7 +336,9 @@ Every field can be built from the ones above it, the way a Story Bible is worked
   into its own field. It asks first when it would replace a synopsis that is already there.
 - **Generate characters**, **Generate worldbuilding** and **Generate outline**, under the notes,
   read everything above them and add what comes back: the cast and the world as Compendium entries,
-  the outline as chapters with their outline fields and one scene per beat.
+  the outline as chapters with their outline fields and one scene per beat. Every scene carries the
+  beat it plays, so such a chapter opens with the outline it was built from, and **Create scenes**
+  turns it into scenes again after the beats are edited.
 
 A step only runs once the notes it reads are written. Until then its button is disabled and says
 what is missing (`Write a braindump or a synopsis first`). A step that has already run can be run
@@ -479,17 +481,38 @@ with past or present tense read the same way. The POV character comes from the b
 The app asks first and says what it will do. Nothing is ever deleted:
 
 - A row whose `Name` matches a chapter (ignoring case) updates that chapter's fields.
-- A beat whose scene title already exists in that chapter updates that scene's summary; every other
-  beat is added as a new scene at the end of the chapter.
+- A beat whose scene title, or whose own words as a summary, already belong to a scene in that chapter
+  updates that scene; every other beat is added as a new scene at the end of the chapter. A scene is
+  claimed by one beat only, so a scene that was renamed in the app is still updated rather than copied.
 - A row with a new name becomes a new chapter, after the chapters the project already has.
 
 The result is shown above the editor, as `Imported 2 chapters (2 new, 0 updated) and 9 new scenes` or
-`Exported 3 chapters (11 scenes)`, with a **Dismiss** button to clear it. The chapter's outline fields
-are also editable in the Chapter Summary panel under **Chapter outline**, and save with the summary.
+`Exported 3 chapters (11 scenes)`, with a **Dismiss** button to clear it.
 
-`tests/unit-outline-csv.js` covers the block in both directions, the scene titles and the POV
-reading, and `tests/ui-outline-csv.js` covers the two Main Menu entries, the beat-to-scene import,
-the update in place and the chapter outline fields.
+### A chapter's own outline
+
+A chapter carries the outline it was written from: its beats and its scene titles are stored on the
+chapter itself and are editable in the Chapter Summary panel under **Chapter outline**, saving with the
+summary. A chapter that has no beats yet starts with the beats and titles of the scenes it already
+holds, so the panel opens on what the chapter is made of. `Beats` and `Scenes` are always shown; the
+sheet's other columns appear only when the chapter has them.
+
+**Create scenes**, at the foot of that panel, turns the beats into scenes of the chapter: one scene per
+beat, matched to the scenes the chapter already holds by title or by the beat the scene already plays.
+The button says what it will do — *Create 3 scenes*, *Update 2 scenes*, or *Create 2 scenes, update 2* —
+and asks first, in the same words. Nothing is ever deleted, and a chapter with no beats cannot press it.
+
+### The scenes above the editor
+
+The chapter's scenes are listed in a strip above the prose editor. Each row edits the title of the scene
+and the beat it plays, and both are saved onto the scene, with the strip showing *Saving*, *Saved* or
+*Save failed*. Editing a beat there updates the matching line of the chapter's outline, and the prose
+already written in a scene is never touched.
+
+`tests/unit-outline-csv.js` covers the block in both directions, the scene titles and the POV reading,
+`tests/unit-outline-manager.js` covers the scene plan, and `tests/ui-outline-csv.js` covers the two Main
+Menu entries, the beat-to-scene import, the update in place and the chapter outline fields.
+`tests/ui-chapter-scenes.js` covers Create scenes and the editable strip.
 
 ## Updates
 
@@ -540,6 +563,7 @@ What is working now:
 - Compendium/worldbuilding
 - Character and worldbuilding CSV import and export
 - Chapter outline CSV import and export
+- A chapter's own outline: its beats and scene titles, **Create scenes**, and the editable scene rows above the editor
 - Braindump, story synopsis, genre and style, and their place in the prompt context
 - Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them
 - AI provider configuration

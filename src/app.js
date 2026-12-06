@@ -751,14 +751,42 @@ document.addEventListener('alpine:init', () => {
                 }
             },
 
-            // A chapter's outline fields: an outline sheet's columns, in the sheet's
-            // order, followed by anything else the chapter holds.
+            // A chapter's outline: the beats it is written from, the titles of its
+            // scenes, then the outline sheet's other columns, in the sheet's order.
+            // A chapter that has only ever known its beats as scenes gets them from
+            // there, so the panel always shows the outline the chapter holds.
             loadChapterOutlineFields(chapter) {
-                const fields = (chapter && chapter.fields) || {};
-                const known = (window.OutlineCsv ? window.OutlineCsv.FIELD_NAMES : []).filter(name => name in fields);
-                this.chapterOutlineFields = { ...fields };
+                const fields = { ...((chapter && chapter.fields) || {}) };
+                const scenes = (chapter && chapter.scenes) || [];
+                const csv = window.OutlineCsv;
+                if (csv) {
+                    const blank = name => !String(fields[name] || '').trim();
+                    if (scenes.length && blank(csv.BEATS_COLUMN)) {
+                        fields[csv.BEATS_COLUMN] = scenes
+                            .map(scene => String(scene.summary || scene.title || '').trim())
+                            .filter(Boolean).join('\n');
+                    }
+                    if (scenes.length && blank(csv.SCENES_COLUMN)) {
+                        fields[csv.SCENES_COLUMN] = scenes
+                            .map(scene => String(scene.title || '').trim()).filter(Boolean).join('\n');
+                    }
+                    for (const name of [csv.BEATS_COLUMN, csv.SCENES_COLUMN]) {
+                        if (!(name in fields)) fields[name] = '';
+                    }
+                }
+                const order = csv ? csv.COLUMNS : [];
+                const known = (csv ? [csv.BEATS_COLUMN, csv.SCENES_COLUMN] : [])
+                    .concat((csv ? csv.FIELD_NAMES : []).filter(name => name in fields))
+                    .sort((one, other) => order.indexOf(one) - order.indexOf(other));
+                this.chapterOutlineFields = fields;
                 this.chapterOutlineFieldNames = known.concat(
                     Object.keys(fields).filter(name => !known.includes(name)));
+            },
+
+            // How many fields the chapter outline shows, said properly
+            chapterOutlineFieldCount() {
+                const total = (this.chapterOutlineFieldNames || []).length;
+                return `${total} field${total === 1 ? '' : 's'}`;
             },
 
             // The outline fields as they should be stored: the filled ones only.
@@ -769,6 +797,162 @@ document.addEventListener('alpine:init', () => {
                     if (text) values[name] = text;
                 }
                 return values;
+            },
+
+            // The chapter the summary panel is open on
+            summaryChapter() {
+                if (!this.summaryTargetChapterId) return null;
+                return (this.chapters || []).find(chapter => chapter.id === this.summaryTargetChapterId) || null;
+            },
+
+            // The beats the chapter outline holds, as the panel shows them
+            chapterBeats() {
+                if (!window.OutlineCsv) return [];
+                return window.OutlineCsv.beatsIn(this.chapterOutlineFields || {});
+            },
+
+            // What Create scenes would do: one scene per beat, a scene the chapter
+            // already holds updated rather than added a second time.
+            chapterScenePlan() {
+                const empty = { total: 0, added: 0, changed: 0 };
+                if (!window.OutlineManager || !window.OutlineCsv) return empty;
+                const fields = this.chapterOutlineFields || {};
+                const chapter = this.summaryChapter();
+                const plan = window.OutlineManager.planScenes(
+                    window.OutlineCsv.scenesFromBeats(this.chapterBeats(), window.OutlineCsv.sceneTitlesIn(fields)),
+                    (chapter && chapter.scenes) || []);
+                return {
+                    total: plan.length,
+                    added: plan.filter(item => !item.scene).length,
+                    changed: plan.filter(item => item.scene).length
+                };
+            },
+
+            chapterScenesReady() {
+                return !this.chapterScenesBusy && this.chapterScenePlan().total > 0;
+            },
+
+            // The button says what it is about to do
+            chapterScenesLabel() {
+                const scenes = n => `${n} scene${n === 1 ? '' : 's'}`;
+                const plan = this.chapterScenePlan();
+                if (!plan.total) return 'Create scenes';
+                if (!plan.added) return `Update ${scenes(plan.total)}`;
+                return `Create ${scenes(plan.added)}` + (plan.changed ? `, update ${plan.changed}` : '');
+            },
+
+            chapterScenesHint() {
+                const plan = this.chapterScenePlan();
+                if (!plan.total) return 'Add a beat to the chapter outline first';
+                return `One scene per beat: ${plan.added} new, ${plan.changed} updating a scene the chapter already has`;
+            },
+
+            // Make the scenes the chapter outline names, and keep the outline it was
+            // built from on the chapter.
+            async createChapterScenes() {
+                const chapter = this.summaryChapter();
+                if (!chapter || !window.OutlineManager) return;
+                this.chapterScenesBusy = true;
+                try {
+                    const result = await window.OutlineManager.createChapterScenes(this, chapter, {
+                        fields: this.chapterOutlineFields
+                    });
+                    if (result.ok) {
+                        // The beats and the scene titles as they were just written,
+                        // with anything else typed in the panel left as it is.
+                        this.chapterOutlineFields = { ...result.fields };
+                    } else if (result.total) {
+                        window.OutlineManager.setNotice(this, 'Nothing was added', 'info', 3000);
+                    }
+                } finally {
+                    this.chapterScenesBusy = false;
+                }
+            },
+
+            // The chapter the editor is on: the one the open scene belongs to
+            openChapter() {
+                const scene = this.currentScene;
+                if (!scene) return null;
+                const chapters = this.chapters || [];
+                return chapters.find(chapter => chapter.id === scene.chapterId)
+                    || chapters.find(chapter => (chapter.scenes || []).some(item => item.id === scene.id))
+                    || null;
+            },
+
+            // The scenes of that chapter, in order: the strip above the editor
+            openChapterScenes() {
+                const chapter = this.openChapter();
+                return (chapter && chapter.scenes) || [];
+            },
+
+            openChapterSceneCount() {
+                const total = this.openChapterScenes().length;
+                return `${total} scene${total === 1 ? '' : 's'}`;
+            },
+
+            // A scene title or beat edited in the strip is saved onto the scene
+            async saveSceneRow(scene) {
+                if (!scene || !scene.id) return;
+                const title = String(scene.title || '').trim();
+                const summary = String(scene.summary || '').trim();
+                if (!title) {
+                    this.sceneStripStatus = 'A scene needs a title';
+                    await this.loadChapters();
+                    return;
+                }
+                this.sceneStripStatus = 'Saving...';
+                try {
+                    const now = Date.now();
+                    // The beat as the scene held it before this edit, so the outline
+                    // on the chapter can follow it.
+                    const stored = await db.scenes.get(scene.id);
+                    const previous = String((stored && stored.summary) || '').trim();
+                    await db.scenes.update(scene.id, {
+                        title,
+                        summary,
+                        modified: new Date(),
+                        updatedAt: now
+                    });
+                    for (const item of this.scenes || []) {
+                        if (item.id === scene.id) Object.assign(item, { title, summary, updatedAt: now });
+                    }
+                    Object.assign(scene, { title, summary, updatedAt: now });
+                    if (window.TabSync) {
+                        window.TabSync.broadcast(window.TabSync.MSG_TYPES.SCENE_SAVED, {
+                            id: scene.id,
+                            projectId: scene.projectId,
+                            chapterId: scene.chapterId,
+                            updatedAt: now
+                        });
+                    }
+                    if (previous !== summary) await this.followBeat(scene, previous, summary);
+                    this.sceneStripStatus = 'Saved';
+                } catch (e) {
+                    console.error('Failed to save the scene row:', e);
+                    this.sceneStripStatus = 'Save failed';
+                    await this.loadChapters();
+                }
+            },
+
+            // A beat the writer edited above the editor replaces the same beat in
+            // the chapter's own outline, so the panel and a later Create scenes do
+            // not put the old wording back.
+            async followBeat(scene, previous, next) {
+                const chapter = this.openChapter();
+                const csv = window.OutlineCsv;
+                if (!chapter || !csv || !previous) return;
+                const key = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                const beats = csv.beatsIn(chapter.fields || {});
+                const index = beats.findIndex(beat => key(beat) === key(previous));
+                if (index === -1) return;
+                beats[index] = next;
+                const fields = { ...(chapter.fields || {}), [csv.BEATS_COLUMN]: beats.join('\n') };
+                try {
+                    await db.chapters.update(chapter.id, { fields, modified: new Date(), updatedAt: Date.now() });
+                    chapter.fields = fields;
+                } catch (e) {
+                    console.error('Failed to carry the beat onto the chapter outline:', e);
+                }
             },
 
             // Placeholder: generate a quick summary from the scene content (client-side heuristic)

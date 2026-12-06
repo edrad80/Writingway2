@@ -931,6 +931,136 @@ body {
     border-color: var(--accent);
 }
 
+/* The beats are what the scenes are made from, so they get room to be read */
+.sheet-field-input-tall {
+    min-height: 132px;
+}
+
+/* Create scenes, under the chapter outline's fields */
+.sheet-field-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.sheet-field-hint {
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+}
+
+/* The chapter's scenes, just above the prose: a title and a beat per row */
+.chapter-scene-strip {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    max-height: 26vh;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-secondary);
+}
+
+.chapter-scene-strip-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 20px 4px;
+    font-size: 11px;
+    color: var(--text-tertiary);
+}
+
+.chapter-scene-strip-title {
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.chapter-scene-strip-status {
+    margin-left: auto;
+    color: var(--success);
+}
+
+.chapter-scene-strip-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-y: auto;
+    padding: 0 20px 10px;
+}
+
+.chapter-scene-strip-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 3px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+
+.chapter-scene-strip-row.active {
+    border-color: var(--accent);
+    background: var(--bg-primary);
+}
+
+.chapter-scene-strip-name,
+.chapter-scene-strip-beat {
+    padding: 4px 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg-primary);
+    font-family: inherit;
+    font-size: 12px;
+}
+
+.chapter-scene-strip-name {
+    flex: 0 0 220px;
+    color: var(--text-primary);
+}
+
+.chapter-scene-strip-beat {
+    flex: 1 1 auto;
+    min-height: 27px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    resize: vertical;
+}
+
+.chapter-scene-strip-name:focus,
+.chapter-scene-strip-beat:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.chapter-scene-strip-words {
+    flex: 0 0 auto;
+    padding-top: 5px;
+    font-size: 11px;
+    white-space: nowrap;
+    color: var(--text-tertiary);
+}
+
+@media (max-width: 768px) {
+    .chapter-scene-strip {
+        max-height: 34vh;
+    }
+
+    .chapter-scene-strip-head,
+    .chapter-scene-strip-rows {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .chapter-scene-strip-row {
+        flex-wrap: wrap;
+    }
+
+    .chapter-scene-strip-name {
+        flex: 1 1 100%;
+    }
+}
+
 .tag-input {
     padding: 8px 10px;
     background: var(--bg-primary);

@@ -218,3 +218,46 @@ test('an exported outline imports back to the same chapters and scenes', () => {
     assert.deepEqual(chapters[1].beats, ['The drive'], 'a scene with no summary is its own beat');
     assert.deepEqual(chapters[1].sceneTitles, ['The drive']);
 });
+
+test('a chapter reads its own beats and scene titles off its fields', () => {
+    assert.deepEqual(outline.beatsIn({ Beats: 'One beat\nTwo beats' }), ['One beat', 'Two beats']);
+    assert.deepEqual(outline.beatsIn({ Beats: 'One beat; two beats' }), ['One beat', 'two beats'],
+        'a single line splits on the separator the outline uses');
+    assert.deepEqual(outline.beatsIn({ Beats: '  \n \n' }), [], 'blank lines are not beats');
+    assert.deepEqual(outline.beatsIn({}), []);
+    assert.deepEqual(outline.beatsIn(undefined), []);
+    assert.deepEqual(outline.sceneTitlesIn({ Scenes: 'The bet\nThe trace' }), ['The bet', 'The trace']);
+    assert.deepEqual(outline.sceneTitlesIn({}), []);
+});
+
+test('a chapter with beats but no scenes yet exports the outline it carries', () => {
+    const chapter = {
+        title: 'Chapter 5: Before the First Call',
+        fields: {
+            Beats: 'One beat\nTwo beats',
+            Scenes: 'The bet\nThe trace',
+            'Information released': 'The bet is live.'
+        }
+    };
+    const row = outline.chapterToRow(chapter, []);
+    assert.equal(row.Beats, 'One beat\nTwo beats');
+    assert.equal(row.Scenes, 'The bet\nThe trace', 'the titles the chapter is holding come out too');
+    assert.equal(row['Information released'], 'The bet is live.');
+    assert.equal(row.Summary, 'Beats: One beat; Two beats\n\nInformation released: The bet is live.');
+
+    // Once the chapter has scenes, the sheet describes them instead.
+    const withScenes = outline.chapterToRow(chapter, [
+        { title: 'The bet', summary: 'One beat, rewritten' },
+        { title: 'The trace', summary: 'Two beats' }
+    ]);
+    assert.equal(withScenes.Beats, 'One beat, rewritten\nTwo beats', 'the scenes are the beats');
+    assert.equal(withScenes.Scenes, 'The bet\nThe trace');
+    assert.equal(withScenes.Summary, 'Beats: One beat, rewritten; Two beats\n\nInformation released: The bet is live.');
+});
+
+test('scene titles are left to the beats when the lists do not line up', () => {
+    assert.deepEqual(outline.scenesFromBeats(['One beat', 'Two beats'], ['Only one']).map(scene => scene.title),
+        ['One beat', 'Two beats'], 'one title for two beats is ignored');
+    assert.deepEqual(outline.scenesFromBeats(['One beat', 'Two beats']).map(scene => scene.title),
+        ['One beat', 'Two beats'], 'no titles at all reads from the beats');
+});

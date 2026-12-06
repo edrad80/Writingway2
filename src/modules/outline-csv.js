@@ -4,16 +4,20 @@
 //   Summary               -> the Sudowrite outline block, rebuilt from the fields
 //   Goal and obstacle     -> chapter.fields['Goal and obstacle'] (Constraint split out)
 //   Constraint            -> chapter.fields['Constraint']
-//   Beats                 -> one beat per line, and every beat becomes one scene
+//   Beats                 -> chapter.fields['Beats'], one beat per line
 //   Information released  -> chapter.fields['Information released']
 //   Belief                -> chapter.fields['Belief']
 //   Closing image or hook -> chapter.fields['Closing image or hook']
 //   Length and POV        -> chapter.fields['Length and POV']
 //   POV Character         -> chapter.fields['POV Character']
-//   Scenes                -> the chapter's scene titles, one per line
+//   Scenes                -> chapter.fields['Scenes'], one title per line
 //
 // A sheet with only Name and Summary (what Sudowrite itself exports) works too:
 // the block is parsed into the same fields, and its Beats become the scenes.
+//
+// The beats and the scene titles are stored on the chapter, so a chapter keeps
+// the outline row it was built from: the Chapter outline panel shows them, and
+// the Create scenes button on the chapter makes the scenes from them.
 (function () {
     // RFC 4180 reading and writing is shared with the compendium sheets
     // (src/modules/csv-format.js, loaded first).
@@ -154,16 +158,20 @@
     }
 
     /**
-     * One scene per beat, titled from the beat or from the sheet's own titles.
-     * Two beats that would share a title get a number, so neither is lost.
+     * One scene per beat, titled from the beat or from the sheet's own titles when
+     * it names one for every beat. Two beats that would share a title get a number,
+     * so neither is lost.
      * @param {string[]} beats
      * @param {string[]} [titles]
      * @returns {{ title: string, summary: string }[]}
      */
     function scenesFromBeats(beats, titles = []) {
+        const list = (beats || []).map(text).filter(Boolean);
+        // A sheet only names the scenes when it names one for every beat.
+        const named = (titles || []).length === list.length ? titles : [];
         const used = new Set();
-        return (beats || []).map(text).filter(Boolean).map((beat, index) => {
-            const wanted = text(titles[index]) || sceneLabel(beat);
+        return list.map((beat, index) => {
+            const wanted = text(named[index]) || sceneLabel(beat);
             let title = wanted;
             let suffix = 2;
             while (used.has(title.toLowerCase())) title = `${wanted} (${suffix++})`;
@@ -200,19 +208,44 @@
     }
 
     /**
-     * One outline row for a chapter and its scenes.
+     * The beats a chapter's own outline holds.
+     * @param {Object} [fields] - Chapter fields
+     * @returns {string[]}
+     */
+    function beatsIn(fields) {
+        return splitBeats((fields || {})[BEATS_COLUMN]);
+    }
+
+    /**
+     * The scene titles a chapter's own outline holds.
+     * @param {Object} [fields] - Chapter fields
+     * @returns {string[]}
+     */
+    function sceneTitlesIn(fields) {
+        return splitBeats((fields || {})[SCENES_COLUMN]);
+    }
+
+    /**
+     * One outline row for a chapter and its scenes. The beats and the scene
+     * titles come from the scenes when the chapter has any, so the sheet always
+     * describes what the project holds; a chapter with no scenes yet exports the
+     * outline it is carrying instead, so a round trip loses nothing.
      * @param {Object} chapter
      * @param {Object[]} [scenes]
      * @returns {Object}
      */
     function chapterToRow(chapter, scenes) {
         const fields = (chapter && chapter.fields) || {};
-        const beats = beatsOf(scenes);
+        const held = scenes || [];
+        const beats = held.length ? beatsOf(held) : beatsIn(fields);
+        const titles = held.length
+            ? held.map(scene => text(scene && scene.title)).filter(Boolean)
+            : sceneTitlesIn(fields);
         const row = {};
         row[NAME_COLUMN] = text(chapter && chapter.title);
         for (const name of FIELD_NAMES) row[name] = text(fields[name]);
         row[BEATS_COLUMN] = beats.join('\n');
-        row[SCENES_COLUMN] = (scenes || []).map(scene => text(scene && scene.title)).filter(Boolean).join('\n');
+        row[SCENES_COLUMN] = titles.join('\n');
         row[SUMMARY_COLUMN] = buildOutlineBlock(fields, beats);
         return row;
     }
@@ -277,6 +310,8 @@
         sceneLabel,
         scenesFromBeats,
         povSettings,
+        beatsIn,
+        sceneTitlesIn,
         chapterToRow,
         chaptersToCsv,
         csvToChapters

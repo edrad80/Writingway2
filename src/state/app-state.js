@@ -166,9 +166,11 @@ function createAppState() {
         summaryTargetChapterId: null,
         selectedSummaryPromptId: null,
         showSummaryPromptList: false,
-        // A chapter's outline fields, as an imported outline sheet fills them
+        // A chapter's outline: the sheet's columns, its beats and its scene titles
         chapterOutlineFields: {},
         chapterOutlineFieldNames: [],
+        chapterScenesBusy: false, // Create scenes is making the chapter's scenes
+        sceneStripStatus: '', // Result of the last save of a scene row above the editor
 
         // ========== Scene Tags ==========
         sceneTags: '', // Comma-separated tags for current scene

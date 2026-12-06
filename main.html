@@ -671,6 +671,35 @@
 
                                 <template x-if="currentScene">
                                     <div style="position:relative;height:100%;display:flex;flex-direction:column;">
+                                        <!-- The chapter's scenes, above the prose: a scene's title and the
+                                             beat it plays can be edited here, and save onto the scene -->
+                                        <div class="chapter-scene-strip" x-show="openChapterScenes().length" x-cloak>
+                                            <div class="chapter-scene-strip-head">
+                                                <span class="chapter-scene-strip-title"
+                                                    x-text="(openChapter() || {}).title || 'This chapter'"></span>
+                                                <span class="chapter-scene-strip-count"
+                                                    x-text="openChapterSceneCount()"></span>
+                                                <span class="chapter-scene-strip-status" x-text="sceneStripStatus"></span>
+                                            </div>
+                                            <div class="chapter-scene-strip-rows">
+                                                <template x-for="scene in openChapterScenes()" :key="scene.id">
+                                                    <div class="chapter-scene-strip-row"
+                                                        :class="{ 'active': currentScene && currentScene.id === scene.id }">
+                                                        <input type="text" class="chapter-scene-strip-name"
+                                                            x-model="scene.title" @change="saveSceneRow(scene)"
+                                                            @keydown.enter.prevent="$event.target.blur()"
+                                                            aria-label="Scene title" title="The scene's title">
+                                                        <textarea rows="1" class="chapter-scene-strip-beat"
+                                                            x-model="scene.summary" @change="saveSceneRow(scene)"
+                                                            placeholder="The beat this scene plays"
+                                                            aria-label="The beat this scene plays"
+                                                            title="The beat this scene plays"></textarea>
+                                                        <span class="chapter-scene-strip-words"
+                                                            x-text="`${scene.wordCount || 0} words`"></span>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </div>
                                         <!-- Edit Mode: Textarea -->
                                         <textarea x-show="!showMarkdownPreview" class="editor-textarea"
                                             :class="{ 'has-generated-text': showGeneratedHighlight }"
@@ -1215,25 +1244,34 @@
                         <textarea x-model="summaryText" rows="12"
                             style="width:100%;padding:12px;background:var(--bg-primary);border:1px solid var(--border);color:var(--text-primary);border-radius:6px;resize:vertical;"></textarea>
 
-                        <!-- The chapter outline an imported outline sheet carries -->
+                        <!-- The chapter's own outline: the outline sheet row it came from -->
                         <div x-show="summaryTargetChapterId && (chapterOutlineFieldNames || []).length" x-cloak
                             style="margin-top:16px;">
                             <details class="sheet-fields" open>
                                 <summary>
                                     <span>Chapter outline</span>
-                                    <span class="sheet-field-count"
-                                        x-text="`${(chapterOutlineFieldNames || []).length} fields`"></span>
+                                    <span class="sheet-field-count" x-text="chapterOutlineFieldCount()"></span>
                                 </summary>
                                 <p style="margin:6px 0 0;font-size:12px;color:var(--text-secondary);line-height:1.4;">
-                                    One field per piece of the outline sheet row. Saved with the summary below.
+                                    One field per piece of the outline sheet row, with the beats and the scene titles
+                                    this chapter keeps. Saved with the summary below.
                                 </p>
                                 <template x-for="name in (chapterOutlineFieldNames || [])" :key="name">
                                     <div class="sheet-field-row" style="margin-top:8px;">
                                         <label class="sheet-field-name" x-text="name"></label>
-                                        <textarea class="sheet-field-input" x-model="chapterOutlineFields[name]"
+                                        <textarea class="sheet-field-input"
+                                            :class="{ 'sheet-field-input-tall': name === 'Beats' }"
+                                            x-model="chapterOutlineFields[name]"
                                             :placeholder="`Add ${name.toLowerCase()}`"></textarea>
                                     </div>
                                 </template>
+                                <!-- The beats above become the chapter's scenes, one each -->
+                                <div class="sheet-field-actions">
+                                    <button type="button" class="btn btn-secondary" @click="createChapterScenes()"
+                                        :disabled="!chapterScenesReady()" :title="chapterScenesHint()"
+                                        x-text="chapterScenesBusy ? 'Working…' : chapterScenesLabel()"></button>
+                                    <span class="sheet-field-hint" x-text="chapterScenesHint()"></span>
+                                </div>
                             </details>
                         </div>
                     </div>
