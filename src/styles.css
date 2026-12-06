@@ -951,6 +951,34 @@ body {
     color: var(--text-secondary);
 }
 
+/* Drafting the whole chapter from its scenes, under Create scenes */
+.sheet-field-draft {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border);
+}
+
+/* How the last chapter draft went */
+.sheet-field-status {
+    margin: 8px 0 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.sheet-field-status.story-status-success {
+    color: var(--success, #4caf50);
+}
+
+.sheet-field-status.story-status-error {
+    color: var(--danger, #ef4444);
+}
+
 /* The chapter's scenes, just above the prose: a title and a beat per row */
 .chapter-scene-strip {
     flex: 0 0 auto;
@@ -1002,6 +1030,12 @@ body {
 .chapter-scene-strip-row.active {
     border-color: var(--accent);
     background: var(--bg-primary);
+}
+
+/* The scene a chapter draft is writing right now */
+.chapter-scene-strip-row.writing {
+    border-color: var(--accent);
+    border-style: dashed;
 }
 
 .chapter-scene-strip-name,

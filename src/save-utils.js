@@ -120,6 +120,60 @@
         }
     }
 
+    /**
+     * Write prose into a scene that is not the one on screen: the chapter draft
+     * streams a scene at a time, and only the last of them is open. The scene and
+     * its content commit together, as a save from the editor does, and leaving
+     * the loaded timestamps out skips the cross-tab conflict check (there is no
+     * editor copy to lose).
+     * @param {Object} app - Alpine app instance
+     * @param {Object} scene - The scene record to write into
+     * @param {string} text - The prose
+     * @returns {Promise<Object>} - The saved scene
+     */
+    async function writeSceneText(app, scene, text) {
+        if (!scene || !scene.id) throw new Error('No scene to write.');
+        const settings = {
+            povCharacter: scene.povCharacter ?? app.povCharacter ?? '',
+            pov: scene.pov || app.pov || '3rd person limited',
+            tense: scene.tense || app.tense || 'past'
+        };
+        const response = await fetch('/api/scene-save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sceneId: scene.id, text, settings, mentions: [] })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) throw new Error(result.error || `Save failed (HTTP ${response.status})`);
+        const saved = result.scene || null;
+        const updatedAt = saved ? saved.updatedAt : Date.now();
+        const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
+
+        Object.assign(scene, { wordCount, updatedAt });
+        for (const list of [app.scenes, ...(app.chapters || []).map(chapter => chapter.scenes)]) {
+            const item = list?.find(entry => entry.id === scene.id);
+            if (item) Object.assign(item, { title: scene.title, summary: scene.summary, wordCount, updatedAt });
+        }
+        // The scene on screen is bound to the editor: show the new prose at once.
+        if (app.currentScene && app.currentScene.id === scene.id) {
+            Object.assign(app.currentScene, {
+                content: text,
+                wordCount,
+                summaryStale: saved ? saved.summaryStale : app.currentScene.summaryStale,
+                loadedUpdatedAt: updatedAt,
+                contentLoadedUpdatedAt: updatedAt
+            });
+        }
+        try {
+            window.TabSync?.broadcast(window.TabSync.MSG_TYPES.SCENE_SAVED, {
+                id: scene.id, projectId: scene.projectId, chapterId: scene.chapterId, updatedAt
+            });
+        } catch (error) {
+            console.warn('Could not notify other tabs of the scene write:', error);
+        }
+        return saved || scene;
+    }
+
     async function flush(app) {
         if (!app.currentScene) return true;
         await pending.get(app.instanceKey || app);
@@ -178,5 +232,5 @@
         }
     }
 
-    window.Save = { saveScene, flush, saveProject, setNotice };
+    window.Save = { saveScene, writeSceneText, flush, saveProject, setNotice };
 })();

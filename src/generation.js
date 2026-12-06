@@ -18,14 +18,25 @@
                 .replace(/\{tense\}/gi, tenseText)
                 .replace(/\{pov\}/gi, povText);
         } else {
-            // Default fallback system prompt
-            systemPrompt = `${povSentence} You are a creative writing assistant. The author provides a BEAT (what happens next) and you expand it into vivid, engaging prose. Write 2-3 paragraphs that bring the beat to life. Match the author's tone and style. Use sensory details. Show, don't tell.`;
+            // Default fallback system prompt. A word target asks for a whole scene
+            // rather than the 2-3 paragraphs a single beat is worth.
+            const length = options.wordTarget > 0
+                ? `Write about ${options.wordTarget} words, a scene's worth, in as many paragraphs as it takes.`
+                : 'Write 2-3 paragraphs that bring the beat to life.';
+            systemPrompt = `${povSentence} You are a creative writing assistant. The author provides a BEAT (what happens next) and you expand it into vivid, engaging prose. ${length} Match the author's tone and style. Use sensory details. Show, don't tell.`;
         }
 
         let contextText = '';
         if (sceneContext && sceneContext.length > 0) {
             // Include the full scene context - modern models have large context windows
             contextText = `\n\nCURRENT SCENE SO FAR:\n${sceneContext}`;
+        }
+
+        // The chapter written so far, so a scene drafted after others keeps the
+        // thread (the chapter draft passes what the earlier scenes hold).
+        let chapterText = '';
+        if (options.chapterSoFar && typeof options.chapterSoFar === 'string' && options.chapterSoFar.trim()) {
+            chapterText = `\n\nTHE CHAPTER SO FAR:\n${options.chapterSoFar.trim()}`;
         }
 
         // The project's story details (synopsis, genre, style), when it has any.
@@ -78,7 +89,7 @@
             }
         }
 
-        let userContent = `${contextText}${proseTemplateText}${storyText}`;
+        let userContent = `${contextText}${chapterText}${proseTemplateText}${storyText}`;
         if (compendiumText) {
             userContent += compendiumText;
         }
@@ -95,7 +106,12 @@
         // Clean up extra whitespace
         cleanedBeat = cleanedBeat.replace(/\s+/g, ' ').trim();
 
-        userContent += `\n\nBEAT TO EXPAND:\n${cleanedBeat}\n\nWrite the next 2-3 paragraphs:`;
+        // A chapter draft asks for a scene's worth of prose; a single beat asks
+        // for the next couple of paragraphs.
+        const closing = options.wordTarget > 0
+            ? `Write about ${options.wordTarget} words:`
+            : 'Write the next 2-3 paragraphs:';
+        userContent += `\n\nBEAT TO EXPAND:\n${cleanedBeat}\n\n${closing}`;
 
         // Return object with both messages array (for APIs) and string format (for local)
         const result = {
@@ -135,7 +151,16 @@
         return `No API key is set for ${name}${used}. Add one in AI Settings.`;
     }
 
-    async function streamGeneration(prompt, onToken, app, { signal, task } = {}) {
+    /**
+     * Stream an answer.
+     * @param {Object|Array} prompt - A buildPrompt() result, or a messages array
+     * @param {Function} onToken - Called with each piece of the answer
+     * @param {Object} app - Alpine app instance
+     * @param {Object} [options] - signal to cancel, the feature (task) whose
+     *  provider and model to use, and maxTokens for a call that needs more room
+     *  than the app's setting (a whole scene rather than the next paragraph)
+     */
+    async function streamGeneration(prompt, onToken, app, { signal, task, maxTokens: roomFor } = {}) {
         // Each feature can use its own provider and model; see AI Settings
         const resolved = resolveAISettings(app, task);
         const aiMode = resolved.mode;
@@ -145,7 +170,9 @@
         const aiEndpoint = resolved.endpoint;
         const useProviderDefaults = app?.useProviderDefaults || false;
         const temperature = app?.temperature || 0.8;
-        const maxTokens = app?.maxTokens || 300;
+        // A caller that asks for a whole scene needs more room than the app's
+        // setting allows for the next couple of paragraphs.
+        const maxTokens = roomFor || app?.maxTokens || 300;
 
         // Convert prompt to appropriate format
         let promptStr = prompt;
@@ -572,7 +599,19 @@
 
     const active = new WeakMap();
 
-    async function buildBeatPrompt(app, beat, content, preview = false) {
+    /**
+     * The prompt for one beat, with everything the app knows that belongs in it:
+     * the prose prompt, the story details, the compendium entries and the scenes
+     * the beat points at.
+     * @param {Object} app - Alpine app instance
+     * @param {string} beat - What happens next
+     * @param {string} content - The prose already written for this scene
+     * @param {boolean} [preview] - Build the prompt as the preview panel shows it
+     * @param {Object} [extra] - chapterSoFar (the chapter's prose before this
+     *  scene) and wordTarget (the words a whole scene should run to), for the
+     *  chapter draft
+     */
+    async function buildBeatPrompt(app, beat, content, preview = false, extra = {}) {
         const [prose, panel, entries, summaries] = await Promise.all([
             app.resolveProsePromptInfo(), app.buildContextFromPanel(),
             app.resolveCompendiumEntriesFromBeat(beat), app.resolveSceneSummariesFromBeat(beat)
@@ -587,6 +626,8 @@
             storyText: window.StoryDetails
                 ? window.StoryDetails.contextText(window.StoryDetails.values(app))
                 : '',
+            chapterSoFar: extra.chapterSoFar || '',
+            wordTarget: extra.wordTarget || 0,
             compendiumEntries: [...compendium.values()], sceneSummaries: [...scenes.values()]
         });
     }

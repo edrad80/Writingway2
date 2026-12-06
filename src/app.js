@@ -955,6 +955,58 @@ document.addEventListener('alpine:init', () => {
                 }
             },
 
+            // ---- Chapter draft: the chapter's prose, from its scenes ----
+
+            // What a draft of the chapter in the panel would write
+            chapterDraftPlan() {
+                const empty = {
+                    scenes: [], write: [], skip: [], total: 0,
+                    targetWords: 0, perSceneWords: 0, estimate: 0
+                };
+                const chapter = this.summaryChapter();
+                if (!chapter || !window.ChapterDraft) return empty;
+                return window.ChapterDraft.plan(chapter, this.chapterOutlineFields);
+            },
+
+            chapterDraftReady() {
+                if (this.chapterDraftBusy || !this.currentProject || this.aiStatus !== 'ready') return false;
+                return this.chapterDraftPlan().write.length > 0;
+            },
+
+            // The button says what it is about to write
+            chapterDraftLabel() {
+                if (this.chapterDraftBusy) return 'Drafting…';
+                const plan = this.chapterDraftPlan();
+                const scenes = n => `${n} scene${n === 1 ? '' : 's'}`;
+                if (!plan.write.length) return 'Draft chapter';
+                return `Draft ${scenes(plan.write.length)} · ${plan.estimate.toLocaleString('en-US')} words`;
+            },
+
+            // What the button does, or what it is waiting for
+            chapterDraftHint() {
+                const plan = this.chapterDraftPlan();
+                if (!this.currentProject) return 'Open a project first';
+                if (!plan.total) return 'This chapter has no scenes yet: use Create scenes first';
+                if (!plan.write.length) return `Every one of the ${plan.total} scenes already has prose`;
+                if (this.aiStatus !== 'ready') return 'AI is not configured yet';
+                const held = plan.skip.length
+                    ? `, leaving the ${plan.skip.length === 1 ? 'scene' : `${plan.skip.length} scenes`} that ` +
+                      `already ${plan.skip.length === 1 ? 'has' : 'have'} prose`
+                    : '';
+                return `Writes ${plan.write.length} of the ${plan.total} scenes in order${held}, about ` +
+                    `${plan.estimate.toLocaleString('en-US')} words in all`;
+            },
+
+            async runChapterDraft() {
+                const chapter = this.summaryChapter();
+                if (!chapter || !window.ChapterDraft) return;
+                await window.ChapterDraft.run(this, chapter, { fields: this.chapterOutlineFields });
+            },
+
+            cancelChapterDraft() {
+                if (window.ChapterDraft) window.ChapterDraft.cancel(this);
+            },
+
             // Placeholder: generate a quick summary from the scene content (client-side heuristic)
             async summarizeScene() {
                 try {

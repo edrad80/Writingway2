@@ -1,0 +1,226 @@
+// Chapter draft: the Draft button in the chapter's outline panel writes the
+// chapter's prose from its scenes, one scene at a time. The AI is stubbed, so
+// the test covers what the app sends, where the prose lands, what it leaves
+// alone, and how a draft is stopped.
+const assert = require('node:assert/strict');
+const { run, openProject } = require('./browser-fixture');
+
+const DRAFT = '.summary-panel .chapter-draft-button';
+const CANCEL = '.summary-panel .chapter-draft-cancel';
+const HINT = '.summary-panel .sheet-field-draft .sheet-field-hint';
+const STATUS = '.summary-panel .sheet-field-status';
+const CREATE = '.summary-panel .sheet-field-actions .btn';
+
+const BEATS = ['Open on the bell ringing', 'She counts the accounts twice', 'The tide turns at midnight'];
+
+// Answer the next confirmation ourselves, so the test can let Create scenes run.
+const answerConfirm = (page, choice = true) => page.evaluate(choice => {
+    window.__confirmMessage = '';
+    window.confirm = message => { window.__confirmMessage = message; return choice; };
+}, choice);
+
+const statusText = async page => (await page.locator(STATUS).textContent()).trim();
+
+// Replace the AI with prose named after the beat it was given, and keep every
+// prompt and call the draft makes. A call made while window.__hang is set waits
+// for the abort instead of answering, so a draft can be cancelled mid-scene.
+const stubDraft = page => page.evaluate(() => {
+    window.__prompts = [];
+    window.__calls = [];
+    window.__hang = false;
+    window.Generation.streamGeneration = async (prompt, emit, app, options = {}) => {
+        const user = prompt.messages.find(message => message.role === 'user').content;
+        window.__prompts.push(user);
+        window.__calls.push({ task: options.task, maxTokens: options.maxTokens });
+        if (window.__hang) {
+            await new Promise(resolve => options.signal.addEventListener('abort', resolve, { once: true }));
+            options.signal.throwIfAborted();
+        }
+        const beat = (user.match(/BEAT TO EXPAND:\n([\s\S]*?)\n\n/) || [])[1] || 'the beat';
+        const answer = `Prose for ${beat}.`;
+        for (const piece of answer.match(/[\s\S]{1,16}/g) || []) {
+            options.signal?.throwIfAborted();
+            emit(piece);
+        }
+        return { text: answer };
+    };
+});
+
+const prompts = page => page.evaluate(() => window.__prompts.map(user => user));
+const calls = page => page.evaluate(() => window.__calls.map(call => call));
+
+// The chapter's scenes, with the prose each one holds.
+const scenesOf = (page, projectId, chapterId) => page.evaluate(async ({ projectId, chapterId }) => {
+    const scenes = await db.scenes.where('projectId').equals(projectId).toArray();
+    const mine = scenes.filter(scene => scene.chapterId === chapterId)
+        .sort((one, other) => (one.order || 0) - (other.order || 0));
+    const rows = [];
+    for (const scene of mine) {
+        const content = await db.content.get(scene.id);
+        rows.push({
+            title: scene.title, beat: scene.summary || '',
+            words: (content && content.wordCount) || 0, text: (content && content.text) || ''
+        });
+    }
+    return rows;
+}, { projectId, chapterId });
+
+const beatsField = page => page.locator('.summary-panel .sheet-field-row', { hasText: 'Beats' }).locator('textarea');
+
+// Wait for the scenes a run just made: a read can arrive before the write.
+async function settled(page) {
+    await page.waitForFunction(() => window.__test.getApp().chapterScenesBusy === false);
+    await page.waitForTimeout(400);
+}
+
+async function openChapter(page, chapterId) {
+    await page.evaluate(async id => window.__test.getApp().openChapterSummary(id), chapterId);
+    await page.waitForSelector('.summary-panel.open .sheet-fields');
+}
+
+run(async page => {
+    const { project, chapter, first } = await openProject(page);
+    await stubDraft(page);
+    // Save the scene the fixture filled in through the app, so the chapter knows
+    // how long it is: a scene's length is recorded when it is saved.
+    await page.evaluate(async id => {
+        const app = window.__test.getApp();
+        await app.loadScene(id);
+        await app.saveScene();
+    }, first.id);
+    await page.waitForFunction(id => window.__test.getApp().currentScene?.id === id, first.id);
+
+    // Make the chapter's scenes from its beats: the two it had, one already
+    // written, plus one scene per beat.
+    await openChapter(page, chapter.id);
+    await answerConfirm(page);
+    await beatsField(page).fill(BEATS.join('\n'));
+    await page.locator(CREATE).click();
+    await settled(page);
+    assert.equal((await scenesOf(page, project.id, chapter.id)).length, 5);
+
+    // The button says what it is about to write before anything happens.
+    assert.equal(await page.locator(DRAFT).textContent(), 'Draft 4 scenes · 2,000 words');
+    assert.equal(await page.locator(DRAFT).isDisabled(), false);
+    assert.equal(await page.locator(HINT).textContent(),
+        'Writes 4 of the 5 scenes in order, leaving the scene that already has prose, ' +
+        'about 2,000 words in all');
+
+    await page.locator(DRAFT).click();
+    await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === false &&
+        window.__test.getApp().chapterDraftStatus.startsWith('Wrote'));
+    assert.equal(await statusText(page), 'Wrote 4 scenes in "First chapter"');
+
+    // The prose landed in the scenes themselves, in order, and the scene that
+    // already had prose was left exactly as it was.
+    assert.deepEqual((await scenesOf(page, project.id, chapter.id)).map(scene => [scene.title, scene.text]), [
+        ['First scene', 'Manuscript.'],
+        ['Second scene', 'Prose for Second scene.'],
+        ['Open on the bell ringing', 'Prose for Open on the bell ringing.'],
+        ['She counts the accounts twice', 'Prose for She counts the accounts twice.'],
+        ['The tide turns at midnight', 'Prose for The tide turns at midnight.']
+    ], 'every unwritten scene holds its own prose, and the written scene is untouched');
+    assert.deepEqual((await scenesOf(page, project.id, chapter.id)).map(scene => scene.words),
+        [1, 4, 7, 7, 7], 'and each scene knows how long it is');
+    assert.equal(await page.locator('.editor-textarea').inputValue(), 'Manuscript.',
+        'the scene on screen was not one of the drafted ones');
+
+    // What the app asked for: one prompt per scene written, in order, each a
+    // scene's worth, each carrying the chapter written so far.
+    const asked = await prompts(page);
+    assert.equal(asked.length, 4, 'one prompt per scene written');
+    for (const user of asked) {
+        assert.ok(user.includes('\n\nWrite about 500 words:'), 'a scene\'s worth of prose was asked for');
+        assert.ok(user.includes('THE CHAPTER SO FAR:'), 'with the chapter written so far');
+    }
+    assert.ok(asked[0].includes('\n\nBEAT TO EXPAND:\nSecond scene\n\n'),
+        'the first scene written is the first one without prose');
+    assert.ok(!asked[0].includes('CURRENT SCENE SO FAR:'),
+        'the empty scene is not sent as the scene so far');
+    assert.ok(asked[0].includes('THE CHAPTER SO FAR:\nManuscript.'),
+        'and it is written after the prose the chapter already had');
+    assert.ok(asked[1].includes('Prose for Second scene.'), 'the next scene sees the one just written');
+    assert.ok(asked[3].includes('Prose for She counts the accounts twice.'));
+    assert.deepEqual((await calls(page)).map(call => call.task), ['drafting', 'drafting', 'drafting', 'drafting'],
+        'a chapter draft is its own feature in AI settings');
+    assert.deepEqual([...new Set((await calls(page)).map(call => call.maxTokens))], [1000],
+        'and asks for room for a scene rather than the next paragraph');
+
+    // With every scene written, there is nothing left to draft.
+    assert.equal(await page.locator(DRAFT).textContent(), 'Draft chapter');
+    assert.equal(await page.locator(DRAFT).isDisabled(), true);
+    assert.equal(await page.locator(HINT).textContent(), 'Every one of the 5 scenes already has prose');
+    const again = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        return window.ChapterDraft.run(app, app.summaryChapter(), { fields: app.chapterOutlineFields });
+    });
+    assert.equal(again, '', 'a second draft does nothing');
+    assert.equal(await statusText(page), 'Every one of the 5 scenes already has prose.');
+    assert.equal((await prompts(page)).length, 4, 'and asks the model nothing');
+
+    // A chapter whose outline names a length shares it out between its scenes,
+    // and a scene the writer has open shows the drafted prose at once.
+    await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const made = await window.__test.seedChapter(app.currentProject.id, 'Sized chapter');
+        await db.chapters.update(made.id, {
+            fields: { 'Length and POV': '~1,200 words, close third, past tense' }, modified: new Date()
+        });
+        const one = await window.__test.seedScene(app.currentProject.id, made.id, 'Sized one');
+        await window.__test.seedScene(app.currentProject.id, made.id, 'Sized two');
+        await app.loadChapters();
+        await app.loadScene(one.id);
+        await app.openChapterSummary(made.id);
+    });
+    await page.waitForSelector('.summary-panel.open .sheet-fields');
+    assert.equal(await page.locator(DRAFT).textContent(), 'Draft 2 scenes · 1,200 words',
+        '1,200 words across two scenes');
+    await page.locator(DRAFT).click();
+    await page.waitForFunction(() => window.__test.getApp().chapterDraftStatus.startsWith('Wrote'));
+    assert.equal(await statusText(page), 'Wrote 2 scenes in "Sized chapter"');
+    assert.equal(await page.locator('.editor-textarea').inputValue(), 'Prose for Sized one.',
+        'a scene the draft writes and the writer has open shows the new prose at once');
+    const sizedAsked = (await prompts(page)).slice(4);
+    assert.equal(sizedAsked.length, 2);
+    for (const user of sizedAsked) {
+        assert.ok(user.includes('\n\nWrite about 600 words:'), 'each scene gets half the chapter\'s length');
+    }
+    assert.ok(!sizedAsked[0].includes('THE CHAPTER SO FAR:'),
+        'the chapter\'s first scene has nothing before it to keep the thread of');
+    assert.ok(sizedAsked[1].includes('THE CHAPTER SO FAR:\nProse for Sized one.'),
+        'and the second has the first');
+    assert.deepEqual((await calls(page)).slice(4).map(call => call.maxTokens), [1200, 1200],
+        'the room asked for follows the scene length');
+
+    // A draft that is stopped keeps what it already wrote and nothing more.
+    const stopped = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const made = await window.__test.seedChapter(app.currentProject.id, 'Stopped chapter');
+        const one = await window.__test.seedScene(app.currentProject.id, made.id, 'Stopped one');
+        await window.__test.seedScene(app.currentProject.id, made.id, 'Stopped two');
+        await app.loadChapters();
+        await app.loadScene(one.id);
+        await app.openChapterSummary(made.id);
+        window.__hang = true;
+        return made.id;
+    });
+    await page.waitForSelector('.summary-panel.open .sheet-fields');
+    await page.locator(DRAFT).click();
+    await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === true);
+    await page.waitForFunction(() => (document.querySelector('.sheet-field-status')?.textContent || '')
+        .startsWith('Writing'));
+    assert.equal(await page.locator(CANCEL).isVisible(), true, 'Cancel is offered while a draft runs');
+    assert.equal(await page.locator('.chapter-scene-strip-row.writing').count(), 1,
+        'and the strip marks the scene being written');
+    await page.locator(CANCEL).click();
+    await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === false);
+    assert.equal(await statusText(page), 'Draft cancelled');
+    assert.deepEqual((await scenesOf(page, project.id, stopped)).map(scene => scene.text), ['', ''],
+        'a cancelled scene keeps no half-written prose');
+    assert.equal(await page.locator('.chapter-scene-strip-row.writing').count(), 0,
+        'the scene is no longer being written');
+    assert.equal(await page.locator(CANCEL).isVisible(), false, 'and Cancel goes away again');
+    assert.equal(await page.locator(DRAFT).isDisabled(), false, 'the button is ready to try again');
+
+    console.log('Chapter draft: the plan, the prompts and the scene-by-scene write passed.');
+});

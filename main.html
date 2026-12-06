@@ -35,6 +35,7 @@
     <script defer src="src/modules/outline-manager.js"></script>
     <script defer src="src/modules/story-details.js"></script>
     <script defer src="src/modules/story-bible.js"></script>
+    <script defer src="src/modules/chapter-draft.js"></script>
     <script defer src="src/modules/ai-settings.js"></script>
     <script defer src="src/modules/github-backup.js"></script>
     <script defer src="src/modules/filesystem-save.js"></script>
@@ -684,7 +685,7 @@
                                             <div class="chapter-scene-strip-rows">
                                                 <template x-for="scene in openChapterScenes()" :key="scene.id">
                                                     <div class="chapter-scene-strip-row"
-                                                        :class="{ 'active': currentScene && currentScene.id === scene.id }">
+                                                        :class="{ 'active': currentScene && currentScene.id === scene.id, 'writing': chapterDraftSceneId === scene.id }">
                                                         <input type="text" class="chapter-scene-strip-name"
                                                             x-model="scene.title" @change="saveSceneRow(scene)"
                                                             @keydown.enter.prevent="$event.target.blur()"
@@ -1272,6 +1273,18 @@
                                         x-text="chapterScenesBusy ? 'Working…' : chapterScenesLabel()"></button>
                                     <span class="sheet-field-hint" x-text="chapterScenesHint()"></span>
                                 </div>
+                                <!-- Write the chapter from its scenes, one scene at a time -->
+                                <div class="sheet-field-draft">
+                                    <button type="button" class="btn btn-secondary chapter-draft-button"
+                                        @click="runChapterDraft()" :disabled="!chapterDraftReady()"
+                                        :title="chapterDraftHint()" x-text="chapterDraftLabel()"></button>
+                                    <button type="button" class="btn btn-secondary chapter-draft-cancel"
+                                        x-show="chapterDraftBusy" x-cloak @click="cancelChapterDraft()">Cancel</button>
+                                    <span class="sheet-field-hint" x-text="chapterDraftHint()"></span>
+                                </div>
+                                <p class="sheet-field-status" x-show="chapterDraftStatus" x-cloak
+                                    :class="chapterDraftTone ? 'story-status-' + chapterDraftTone : ''"
+                                    x-text="chapterDraftStatus"></p>
                             </details>
                         </div>
                     </div>

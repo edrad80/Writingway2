@@ -226,6 +226,19 @@
     }
 
     /**
+     * The words a chapter's outline asks for. The length reminder reads
+     * "~3,500 words, close third, past tense", so the count can be shared out
+     * between the scenes the chapter is drafted in.
+     * @param {Object} [fields] - Chapter fields
+     * @returns {number} - The words wanted, or 0 when the outline names none
+     */
+    function wordTargetIn(fields) {
+        const reminder = text((fields || {})['Length and POV']).replace(/,(\d)/g, '$1');
+        const match = reminder.match(/(\d+)\s*-?\s*words?\b/i);
+        return match ? Math.max(0, parseInt(match[1], 10)) : 0;
+    }
+
+    /**
      * One outline row for a chapter and its scenes. The beats and the scene
      * titles come from the scenes when the chapter has any, so the sheet always
      * describes what the project holds; a chapter with no scenes yet exports the
@@ -312,6 +325,7 @@
         povSettings,
         beatsIn,
         sceneTitlesIn,
+        wordTargetIn,
         chapterToRow,
         chaptersToCsv,
         csvToChapters

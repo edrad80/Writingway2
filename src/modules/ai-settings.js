@@ -5,6 +5,7 @@
     // listed here uses the default provider/model configured above them.
     const AI_TASKS = [
         { id: 'writing', name: 'Draft writing', hint: 'Scene generation, continuation, and rewrites' },
+        { id: 'drafting', name: 'Chapter draft', hint: 'Writing a whole chapter from its scenes' },
         { id: 'workshop', name: 'Workshop chat', hint: 'Replies in the workshop chat' }
     ];
 

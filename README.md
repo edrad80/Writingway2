@@ -45,7 +45,7 @@ It gives you:
   Compendium characters and worldbuilding (places, items and lore) can be exported to a CSV sheet and imported back, one column per field, so a spreadsheet and the app stay in step. Characters and worldbuilding are separate panels, one Main Menu entry each.
 
 - Chapter outline sheet
-  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Create scenes** turns those beats into scenes, and the chapter's scenes sit above the editor as rows that edit and save each scene's title and beat.
+  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Create scenes** turns those beats into scenes, and the chapter's scenes sit above the editor as rows that edit and save each scene's title and beat. From there, **Draft** writes the chapter's prose from its scenes in order, one scene at a time.
 
 - Story details
   A project's braindump, synopsis, genre and style sit under one heading in the Compendium panel and go out with every prose and workshop prompt, so the model knows what the story is and how it should read.
@@ -171,12 +171,13 @@ This is the best choice if you want the simplest setup.
 
 ### Choosing a model per feature
 
-Two features can each use their own provider and model instead of the default:
+Features can each use their own provider and model instead of the default:
 
 - **Draft writing** — scene generation, continuation, and rewrites
+- **Chapter draft** — writing a whole chapter from its scenes
 - **Workshop chat** — replies in the workshop chat
 
-Set both in **AI Configuration → Model per feature**, or pick them inline: the
+Set them in **AI Configuration → Model per feature**, or pick them inline: the
 writing picker sits in the scene options panel under Generation Settings, and the
 workshop picker sits in the workshop chat header. Leaving a feature on "Default"
 makes it follow the provider and model chosen above, which is what every other AI
@@ -337,8 +338,9 @@ Every field can be built from the ones above it, the way a Story Bible is worked
 - **Generate characters**, **Generate worldbuilding** and **Generate outline**, under the notes,
   read everything above them and add what comes back: the cast and the world as Compendium entries,
   the outline as chapters with their outline fields and one scene per beat. Every scene carries the
-  beat it plays, so such a chapter opens with the outline it was built from, and **Create scenes**
-  turns it into scenes again after the beats are edited.
+  beat it plays, so such a chapter opens with the outline it was built from, **Create scenes**
+  turns it into scenes again after the beats are edited, and **Draft** writes the chapter from those
+  scenes.
 
 A step only runs once the notes it reads are written. Until then its button is disabled and says
 what is missing (`Write a braindump or a synopsis first`). A step that has already run can be run
@@ -511,10 +513,33 @@ and the beat it plays, and both are saved onto the scene, with the strip showing
 *Save failed*. Editing a beat there updates the matching line of the chapter's outline, and the prose
 already written in a scene is never touched.
 
+### Drafting the chapter from its scenes
+
+**Draft**, beside **Create scenes** in the Chapter outline panel, writes the prose of a chapter from
+its scenes, one scene at a time. Each scene supplies the beat it plays — its own summary, or its title
+when it has none — so the scenes stay the source of the prose and the outline stays what it was.
+
+The button says what it will do before it does it: how many of the chapter's scenes it will write, and
+how many words that is. A scene is drafted to a scene's worth of prose, and a `Length and POV` reminder
+of "~3,500 words" is shared out between the chapter's scenes, so a chapter of seven scenes asks for 500
+words each. Scenes that already hold prose are left exactly as they are: the draft fills in the empty
+ones around them, and a second press with nothing left to write says so rather than rewriting anything.
+
+Each scene is written with the chapter so far ahead of it, so scene two knows what scene one did.
+Prompts change as the chapter grows, and it is the tail of the chapter that rides along, so a long
+chapter does not send itself whole. The prose lands in the scene itself, the way a scene written by
+hand does, and the strip above the editor marks the scene being written and shows each scene's new
+length as it is written. A draft can be
+stopped with **Cancel** at any point: the scenes already written stay, and the one in flight is left
+empty rather than half-written. The chapter draft has its own provider and model, under **Chapter draft**
+in **AI Configuration → Model per feature**.
+
 `tests/unit-outline-csv.js` covers the block in both directions, the scene titles and the POV reading,
 `tests/unit-outline-manager.js` covers the scene plan, and `tests/ui-outline-csv.js` covers the two Main
 Menu entries, the beat-to-scene import, the update in place and the chapter outline fields.
-`tests/ui-chapter-scenes.js` covers Create scenes and the editable strip.
+`tests/ui-chapter-scenes.js` covers Create scenes and the editable strip, and
+`tests/unit-chapter-draft.js` and `tests/ui-chapter-draft.js` cover the plan of a chapter draft, the
+prompts it sends and the scene-by-scene write.
 
 ## Updates
 
@@ -566,6 +591,7 @@ What is working now:
 - Character and worldbuilding CSV import and export
 - Chapter outline CSV import and export
 - A chapter's own outline: its beats and scene titles, **Create scenes**, and the editable scene rows above the editor
+- A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder
 - Braindump, story synopsis, genre and style, and their place in the prompt context
 - Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them
 - AI provider configuration

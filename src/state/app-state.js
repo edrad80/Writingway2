@@ -171,6 +171,12 @@ function createAppState() {
         chapterOutlineFieldNames: [],
         chapterScenesBusy: false, // Create scenes is making the chapter's scenes
         sceneStripStatus: '', // Result of the last save of a scene row above the editor
+        // Chapter draft: writing the chapter's prose from its scenes, one scene
+        // at a time
+        chapterDraftBusy: false,
+        chapterDraftSceneId: '', // The scene being streamed right now
+        chapterDraftStatus: '', // How the last draft went
+        chapterDraftTone: '',
 
         // ========== Scene Tags ==========
         sceneTags: '', // Comma-separated tags for current scene
@@ -264,6 +270,7 @@ function createAppState() {
         // "use the default settings above".
         aiTaskSettings: {
             writing: { provider: '', model: '' },
+            drafting: { provider: '', model: '' },
             workshop: { provider: '', model: '' }
         },
         availableLocalModels: [],

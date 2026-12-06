@@ -58,6 +58,32 @@ async function run() {
         storyText: 'STORY DETAILS:\nGenre: crime\nStyle: spare'
     });
 
+    // A chapter draft asks for a scene's worth of prose, and sends the chapter
+    // written so far so the scene keeps the thread.
+    const sized = buildPrompt('She counts the accounts twice.', 'Clara is already at the desk.', {
+        povCharacter: 'Clara', pov: 'close third', tense: 'past',
+        wordTarget: 500, chapterSoFar: 'The bell rang at midnight.',
+        storyText: 'STORY DETAILS:\nGenre: crime\nStyle: spare'
+    });
+    const sizedUser = sized.messages[1].content;
+    assert.ok(sizedUser.endsWith('\n\nBEAT TO EXPAND:\nShe counts the accounts twice.\n\nWrite about 500 words:'),
+        'a word target replaces the 2-3 paragraph close');
+    assert.ok(!sizedUser.includes('Write the next 2-3 paragraphs:'), 'and the old close is gone');
+    assert.ok(sized.messages[0].content.includes(
+        "Write about 500 words, a scene's worth, in as many paragraphs as it takes."),
+        'the system prompt asks for a whole scene rather than the next couple of paragraphs');
+    assert.ok(sizedUser.includes('\n\nTHE CHAPTER SO FAR:\nThe bell rang at midnight.'),
+        'the chapter written so far rides along');
+    assert.ok(sizedUser.indexOf('CURRENT SCENE SO FAR') < sizedUser.indexOf('THE CHAPTER SO FAR'),
+        'the chapter so far comes after the scene the writer is in');
+    assert.ok(sizedUser.indexOf('THE CHAPTER SO FAR') < sizedUser.indexOf('STORY DETAILS:'),
+        'and before the story details');
+    assert.ok(buildPrompt('One beat.', '', {}).messages[0].content
+        .includes('Write 2-3 paragraphs that bring the beat to life.'),
+        'a single beat with no word target still asks for 2-3 paragraphs');
+    assert.ok(buildPrompt('One beat.', '', {}).messages[1].content.endsWith('Write the next 2-3 paragraphs:'),
+        'and still closes the old way');
+
     const foo = { id: 'foo', title: 'Foo', body: 'Foo is a knight.' };
     const bar = { id: 'bar', title: 'Bar', body: 'Bar is a mage.' };
     const scene = { id: 'battle', title: 'The First Battle', summary: 'They fought before.' };
