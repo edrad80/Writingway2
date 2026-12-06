@@ -1282,6 +1282,9 @@ body {
 .feedback-aspect {
     display: flex;
     align-items: center;
+    /* A check and its name stay on one line; the row wraps between checks */
+    flex: 0 0 auto;
+    white-space: nowrap;
     gap: 6px;
     font-size: 12px;
     color: var(--text-secondary);
