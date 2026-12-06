@@ -48,7 +48,10 @@ It gives you:
   A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again.
 
 - Story details
-  A project's synopsis, genre and style sit under one heading in the Compendium panel and go out with every prose and workshop prompt, so the model knows what the story is and how it should read.
+  A project's braindump, synopsis, genre and style sit under one heading in the Compendium panel and go out with every prose and workshop prompt, so the model knows what the story is and how it should read.
+
+- Story bible generation
+  Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted.
 
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
@@ -296,12 +299,13 @@ unsaved edits asks first, the same as leaving an entry.
 
 ### Story details
 
-The Compendium half opens with a **Story details** heading holding the three things the AI should
-know about the story as a whole:
+The Compendium half opens with a **Story details** heading holding what the AI should know about the
+story as a whole:
 
 | Field | What it holds | Example |
 | --- | --- | --- |
-| `Synopsis` | what the story is about | *A betting scandal in a city that never sleeps.* |
+| `Braindump` | the raw notes the story starts from | *A betting scandal in a city that never sleeps.* |
+| `Synopsis` | what the story is about | *A sports reporter and a disgraced accountant chase the money behind a fixed match.* |
 | `Genre` | what kind of story it is | *near-future thriller* |
 | `Style` | how it should read | *close third, dry and spare* |
 
@@ -309,18 +313,40 @@ Each field saves itself when it loses focus, onto the project's own record, so t
 with a backup or an export and come back when the project is opened again. A field left empty is
 dropped from the record and left out of every prompt, and another project keeps its own.
 
-All three are sent with every prompt. Prose generation adds
+The synopsis, genre and style are sent with every prompt. Prose generation adds
 
 ```text
 STORY DETAILS:
-Synopsis: A betting scandal in a city that never sleeps.
+Synopsis: A sports reporter and a disgraced accountant chase the money behind a fixed match.
 Genre: near-future thriller
 Style: close third, dry and spare
 ```
 
 to the message before the beat, and the workshop chat puts the same block at the top of the project
-context it sends. A project with no story details adds nothing, so the prompts of an older project
-are unchanged.
+context it sends. The braindump is notes rather than prose, so it is sent only while the synopsis is
+still empty, at the head of the same block, and drops out as soon as there is a synopsis to read
+instead. A project with no story details adds nothing, so the prompts of an older project are
+unchanged.
+
+### Building the story from the notes
+
+Every field can be built from the ones above it, the way a Story Bible is worked through:
+
+- **Generate**, beside `Synopsis`, reads the braindump, genre and style and writes the synopsis back
+  into its own field. It asks first when it would replace a synopsis that is already there.
+- **Generate characters**, **Generate worldbuilding** and **Generate outline**, under the notes,
+  read everything above them and add what comes back: the cast and the world as Compendium entries,
+  the outline as chapters with their outline fields and one scene per beat.
+
+A step only runs once the notes it reads are written. Until then its button is disabled and says
+what is missing (`Write a braindump or a synopsis first`). A step that has already run can be run
+again: the cast and the world are sent with the prompt, and an answer that names an entry already on
+file in the same category updates that entry instead of adding a second one. Worldbuilding is filed
+by the `Role` it is given, so a place, an item and a piece of lore land in the right half.
+
+Nothing is deleted, and every step asks before it adds anything. **Cancel** stops a generation that
+is still running, and the line under the buttons says what is happening: what was added, that
+nothing was added, or why the answer could not be read.
 
 ### Compendium CSV
 
@@ -514,7 +540,8 @@ What is working now:
 - Compendium/worldbuilding
 - Character and worldbuilding CSV import and export
 - Chapter outline CSV import and export
-- Story synopsis, genre and style in the prompt context
+- Braindump, story synopsis, genre and style, and their place in the prompt context
+- Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

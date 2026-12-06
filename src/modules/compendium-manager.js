@@ -776,57 +776,85 @@
                 // An import can replace the open entry, so land pending edits first.
                 if (app.compendiumDirty) await this.saveCompendiumEntry(app);
 
-                const existing = await db.compendium.where('projectId').equals(app.currentProject.id).toArray();
-                // Match inside the category the row maps to, so importing a
-                // character sheet never rewrites a same-named entry of another
-                // category (a place, an item, a lore note).
-                const key = (category, title) => category + '\u0000' + String(title || '').trim().toLowerCase();
-                const byName = new Map();
-                const nextOrder = new Map();
-                for (const entry of existing || []) {
-                    const category = entry.category || '';
-                    if (entry.title) byName.set(key(category, entry.title), entry);
-                    nextOrder.set(category, Math.max(nextOrder.get(category) || 0, (entry.order || 0) + 1));
-                }
-                const replaced = entries.filter(row => byName.has(key(row.category, row.title))).length;
-                const created = entries.length - replaced;
                 const label = entries.length === 1 ? 'entry' : 'entries';
+                const result = await this.applyEntries(app, entries, {
+                    confirmLabel: `Import ${entries.length} ${label} from ${file.name}`,
+                    conflict: disagreements
+                });
+                if (result.cancelled) {
+                    this.setCsvNotice(app, 'Import cancelled', 'info', 3000);
+                    return;
+                }
                 // A row can carry both a Role and a Category that disagree. The
                 // app's own Category wins, and the count is reported.
                 const conflict = disagreements
                     ? `, ${disagreements} filed by Category over Role`
                     : '';
-                const counts = `${created} new, ${replaced} replacing an existing name${conflict}`;
-                if (!window.confirm(`Import ${entries.length} ${label} from ${file.name}? (${counts})`)) {
-                    this.setCsvNotice(app, 'Import cancelled', 'info', 3000);
-                    return;
-                }
-
-                for (const row of entries) {
-                    const match = byName.get(key(row.category, row.title));
-                    if (match) {
-                        await window.Compendium.updateEntry(match.id, {
-                            title: row.title,
-                            category: row.category,
-                            tags: row.tags,
-                            summary: row.summary,
-                            body: row.body,
-                            fields: row.fields
-                        });
-                    } else {
-                        const order = nextOrder.get(row.category) || 0;
-                        nextOrder.set(row.category, order + 1);
-                        const entry = await window.Compendium.createEntry(app.currentProject.id, { ...row, order });
-                        byName.set(key(row.category, row.title), entry);
-                    }
-                }
-
-                await this.refreshAfterCsvImport(app);
-                this.setCsvNotice(app, `Imported ${entries.length} ${label} (${created} new, ${replaced} updated${conflict})`, 'success');
+                this.setCsvNotice(app, `Imported ${entries.length} ${label} ` +
+                    `(${result.created} new, ${result.replaced} updated${conflict})`, 'success');
             } catch (e) {
                 console.error('Failed to import CSV:', e);
                 this.setCsvNotice(app, `Import failed: ${e && e.message ? e.message : 'unknown error'}`, 'error');
             }
+        },
+
+        /**
+         * Write entries into the Compendium: a row whose name already exists in
+         * its category replaces that entry, every other row is added, and a row
+         * that carries both a Role and a Category keeps the Category. The CSV
+         * import and the story bible generators both come through here, so both
+         * leave the Compendium in the same shape.
+         * @param {Object} app - Alpine app instance
+         * @param {Object[]} entries - Entries the way the CSV reader returns them
+         * @param {{ confirmLabel?: string, conflict?: number }} [options]
+         * @returns {Promise<{ ok: boolean, cancelled?: boolean, created: number, replaced: number, total: number }>}
+         */
+        async applyEntries(app, entries, options = {}) {
+            if (!app.currentProject || !entries.length) return { ok: false, cancelled: true, created: 0, replaced: 0, total: 0 };
+            const existing = await db.compendium.where('projectId').equals(app.currentProject.id).toArray();
+            // Match inside the category the row maps to, so adding a character
+            // never rewrites a same-named entry of another category.
+            const key = (category, title) => category + '\u0000' + String(title || '').trim().toLowerCase();
+            const byName = new Map();
+            const nextOrder = new Map();
+            for (const entry of existing || []) {
+                const category = entry.category || '';
+                if (entry.title) byName.set(key(category, entry.title), entry);
+                nextOrder.set(category, Math.max(nextOrder.get(category) || 0, (entry.order || 0) + 1));
+            }
+            const replaced = entries.filter(row => byName.has(key(row.category, row.title))).length;
+            const created = entries.length - replaced;
+            const label = entries.length === 1 ? 'entry' : 'entries';
+            const conflict = options.conflict
+                ? `, ${options.conflict} filed by Category over Role`
+                : '';
+            const counts = `${created} new, ${replaced} replacing an existing name${conflict}`;
+            const confirmLabel = options.confirmLabel || `Add ${entries.length} ${label}`;
+            if (!window.confirm(`${confirmLabel}? (${counts})`)) {
+                return { ok: false, cancelled: true, created: 0, replaced: 0, total: entries.length };
+            }
+
+            for (const row of entries) {
+                const match = byName.get(key(row.category, row.title));
+                if (match) {
+                    await window.Compendium.updateEntry(match.id, {
+                        title: row.title,
+                        category: row.category,
+                        tags: row.tags,
+                        summary: row.summary,
+                        body: row.body,
+                        fields: row.fields
+                    });
+                } else {
+                    const order = nextOrder.get(row.category) || 0;
+                    nextOrder.set(row.category, order + 1);
+                    const entry = await window.Compendium.createEntry(app.currentProject.id, { ...row, order });
+                    byName.set(key(row.category, row.title), entry);
+                }
+            }
+
+            await this.refreshAfterCsvImport(app);
+            return { ok: true, cancelled: false, created, replaced, total: entries.length };
         },
 
         /**

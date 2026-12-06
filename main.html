@@ -34,6 +34,7 @@
     <script defer src="src/modules/compendium-manager.js"></script>
     <script defer src="src/modules/outline-manager.js"></script>
     <script defer src="src/modules/story-details.js"></script>
+    <script defer src="src/modules/story-bible.js"></script>
     <script defer src="src/modules/ai-settings.js"></script>
     <script defer src="src/modules/github-backup.js"></script>
     <script defer src="src/modules/filesystem-save.js"></script>
@@ -2081,10 +2082,23 @@
                             <span class="story-count" x-text="storyDetailsCount()"></span>
                         </summary>
                         <p style="margin:6px 0 0;font-size:12px;color:var(--text-secondary);line-height:1.4;">
-                            Sent with every prose and workshop prompt, and saved with the project.
+                            The synopsis, genre and style are sent with every prose and workshop prompt.
+                            Everything here is saved with the project.
                         </p>
                         <div class="story-row">
-                            <label for="storySynopsis">Synopsis</label>
+                            <label for="storyBraindump">Braindump</label>
+                            <textarea id="storyBraindump" rows="3"
+                                placeholder="Dump everything you know about the story"
+                                x-model="storyDetails.braindump" @change="saveStoryDetails()"></textarea>
+                        </div>
+                        <div class="story-row">
+                            <div class="story-label-row">
+                                <label for="storySynopsis">Synopsis</label>
+                                <button type="button" class="btn btn-secondary story-generate-button"
+                                    @click="generateStoryBible('synopsis')"
+                                    :disabled="!storyBibleReady('synopsis')" :title="storyBibleHint('synopsis')"
+                                    x-text="storyBibleBusy && storyBibleStep === 'synopsis' ? 'Generating…' : 'Generate'"></button>
+                            </div>
                             <textarea id="storySynopsis" rows="3" placeholder="What the story is about"
                                 x-model="storyDetails.synopsis" @change="saveStoryDetails()"></textarea>
                         </div>
@@ -2100,9 +2114,34 @@
                                     x-model="storyDetails.style" @change="saveStoryDetails()">
                             </div>
                         </div>
-                        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
-                            <span class="story-save-status" x-text="storySaveStatus"></span>
+                        <!-- Story bible: each button builds the next part of the story notes -->
+                        <div class="story-generate">
+                            <div class="story-generate-title">Build the story from the notes above</div>
+                            <div class="story-generate-buttons">
+                                <button type="button" class="btn btn-secondary" @click="generateStoryBible('characters')"
+                                    :disabled="!storyBibleReady('characters')" :title="storyBibleHint('characters')"
+                                    x-text="storyBibleBusy && storyBibleStep === 'characters' ? 'Generating…' : 'Generate characters'"></button>
+                                <button type="button" class="btn btn-secondary" @click="generateStoryBible('worldbuilding')"
+                                    :disabled="!storyBibleReady('worldbuilding')" :title="storyBibleHint('worldbuilding')"
+                                    x-text="storyBibleBusy && storyBibleStep === 'worldbuilding' ? 'Generating…' : 'Generate worldbuilding'"></button>
+                                <button type="button" class="btn btn-secondary" @click="generateStoryBible('outline')"
+                                    :disabled="!storyBibleReady('outline')" :title="storyBibleHint('outline')"
+                                    x-text="storyBibleBusy && storyBibleStep === 'outline' ? 'Generating…' : 'Generate outline'"></button>
+                            </div>
+                            <p class="story-generate-hint" x-show="!storyBibleBusy" x-cloak>
+                                Characters and worldbuilding are added as Compendium entries, the outline as
+                                chapters with one scene per beat. Nothing is deleted: a name that already
+                                exists is updated.
+                            </p>
                         </div>
+                        <div class="story-status-row">
+                            <span class="story-save-status" x-text="storySaveStatus"></span>
+                            <button type="button" class="btn btn-secondary" x-show="storyBibleBusy" x-cloak
+                                @click="cancelStoryBible()">Cancel</button>
+                        </div>
+                        <p class="story-bible-status" x-show="storyBibleStatus" x-cloak
+                            :class="storyBibleTone ? 'story-status-' + storyBibleTone : ''"
+                            x-text="storyBibleStatus"></p>
                     </details>
                 </div>
                 <div class="compendium-panel-body" style="display:flex;gap:12px;">

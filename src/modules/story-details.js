@@ -1,12 +1,20 @@
-// Story details: the synopsis, genre and style of a project.
+// Story details: the braindump, synopsis, genre and style of a project.
 //
 // They live on the project record (project.story) so they travel with a backup
 // or an export, they are edited in the Compendium panel, and they ride along
 // with every prose and workshop prompt, so the model knows what the story is
 // and how it should read.
+//
+// The braindump is the raw seed the rest of the story is built from, so it is
+// not sent as prose context while a synopsis exists; it takes the synopsis's
+// place only when there is no synopsis yet, the way Sudowrite's Story Bible
+// defers to the braindump.
 (function () {
-    const FIELDS = ['synopsis', 'genre', 'style'];
-    const LABELS = { synopsis: 'Synopsis', genre: 'Genre', style: 'Style' };
+    // Everything stored on the project record.
+    const FIELDS = ['braindump', 'synopsis', 'genre', 'style'];
+    // What the prompts carry.
+    const PROMPT_FIELDS = ['synopsis', 'genre', 'style'];
+    const LABELS = { braindump: 'Braindump', synopsis: 'Synopsis', genre: 'Genre', style: 'Style' };
 
     const text = value => String(value === undefined || value === null ? '' : value).trim();
 
@@ -27,17 +35,21 @@
 
     /**
      * The story details as a prompt block, or '' when the project has none yet.
+     * The braindump stands in for the synopsis while there is no synopsis, since
+     * it is the only description of the story the project has.
      * @param {Object} [values]
      * @returns {string}
      */
     function contextText(values) {
         const details = filled(values);
-        const lines = FIELDS.filter(name => details[name]).map(name => `${LABELS[name]}: ${details[name]}`);
+        const names = details.synopsis ? PROMPT_FIELDS : ['braindump', ...PROMPT_FIELDS];
+        const lines = names.filter(name => details[name]).map(name => `${LABELS[name]}: ${details[name]}`);
         return lines.length ? `STORY DETAILS:\n${lines.join('\n')}` : '';
     }
 
     const StoryDetails = {
         FIELDS,
+        PROMPT_FIELDS,
         LABELS,
         filled,
         contextText,
@@ -64,11 +76,9 @@
             const project = app.currentProject;
             const saved = (project && project.story) || {};
             app.storyDetailsProjectId = project ? project.id : '';
-            app.storyDetails = {
-                synopsis: text(saved.synopsis),
-                genre: text(saved.genre),
-                style: text(saved.style)
-            };
+            const draft = {};
+            for (const name of FIELDS) draft[name] = text(saved[name]);
+            app.storyDetails = draft;
             app.storySaveStatus = '';
         },
 

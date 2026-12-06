@@ -1,0 +1,339 @@
+// Story bible: the Generate buttons in the Story details section, from the
+// braindump to the synopsis, the cast, the world and the outline. The AI is
+// stubbed, so the test covers what the app sends, what it does with the answer,
+// and what it leaves alone when the answer is unusable.
+const assert = require('node:assert/strict');
+const { run, openProject } = require('./browser-fixture');
+
+const PANEL = '#compendium-panel';
+const STATUS = '.story-bible-status';
+const BUTTONS = '.story-generate-buttons .btn';
+const CANCEL = '.story-status-row .btn';
+const BRAINDUMP = '#storyBraindump';
+
+const BRAINDUMP_TEXT = 'A harbour town, a bell that rings for the drowned, and a woman who was there.';
+const SYNOPSIS_TEXT = 'Mira Vance must ring the bell for a man the town believes drowned, ' +
+    'and put the account books straight before the tide turns.';
+
+const CAST = `Name: Mira Vance
+Role: Protagonist
+Summary: A harbour pilot who cannot swim.
+Pronouns: she/her
+Groups: The Harbour Watch
+Personality: Dry, watchful.
+Motivations: She wants the record put straight.
+Internal Conflict: She would have to admit what she did the night of the wreck.
+Character Arc: From the edge of town to the middle of it.
+Physical Description: Tall, weather-beaten.
+Dialogue Style: Short sentences.
+
+Name: Thorne
+Role: Antagonist
+Summary: The man the town believes drowned.
+Motivations: To keep the account books shut.
+Description: He is living above the chandlery.`;
+
+const WORLD = `Name: The Bell Docks
+Category: places
+Role: setting
+Summary: Where the town keeps its boats.
+Sensory Description: Tar, rope and cold iron.
+Location: The north end of the harbour.
+
+Name: The Tide Almanac
+Category: items
+Role: technology
+Summary: A printed table of tides and debts.
+Effect on Society: Every pilot in the town sails by it.
+
+Name: The Wreck of the Marigold
+Category: lore
+Role: key_event
+Summary: Twelve men drowned.
+When it happened: Eleven years before the story opens.
+Implications: Nobody agrees on what the bell was ringing for.`;
+
+const OUTLINE = `Name: 1 - Twelve Accounts
+Goal and obstacle: Clara wants to know who is betting on the dead. (Constraint: Open on the bet, already live.)
+Beats: Open on the bet, already live; Clara counts the accounts twice; she checks the news and there is nothing.
+Information released: The ledger is in Thorne's handwriting.
+What Mira believes at the end: Someone arranged for Thorne to be declared dead.
+Closing image or hook: The bell rings twice, at midnight.
+Length and POV reminder: ~3,500 words, close third, past tense, only scenes Mira is in.
+
+Name: 2 - The Number on the Whiteboard
+Goal and obstacle: Leo wants the board wiped.
+Beats: Leo maps St. Jude in his head; he checks the almanac.
+What Leo believes at the end: The numbers do not add up.
+Length and POV reminder: ~2,500 words, first person, present tense.`;
+
+const ANSWERS = [
+    { match: 'Write the synopsis of this story', text: SYNOPSIS_TEXT },
+    { match: 'Write the main cast', text: CAST },
+    { match: 'Write the places, items and lore', text: WORLD },
+    { match: 'Outline this story as chapters', text: OUTLINE }
+];
+
+// Replace the AI with answers keyed by the instruction each step sends, and keep
+// every prompt so the test can read what the app asked for.
+const stubAnswers = (page, answers) => page.evaluate(answers => {
+    window.__prompts = [];
+    window.Generation.streamGeneration = async (prompt, emit) => {
+        const user = prompt.find(message => message.role === 'user').content;
+        window.__prompts.push(user);
+        const answer = answers.find(item => user.includes(item.match));
+        if (!answer) throw new Error(`no stubbed answer for: ${user.slice(0, 80)}`);
+        // Answer in pieces, the way a stream arrives.
+        for (const piece of answer.text.match(/[\s\S]{1,60}/g) || []) emit(piece);
+        return { text: answer.text };
+    };
+}, answers);
+
+const prompts = page => page.evaluate(() => window.__prompts);
+
+const status = async page => (await page.locator(STATUS).textContent()).trim();
+
+async function waitForStatus(page, wanted) {
+    try {
+        await page.waitForFunction(({ sel, text }) =>
+            (document.querySelector(sel)?.textContent || '').includes(text), { sel: STATUS, text: wanted });
+    } catch (e) {
+        throw new Error(`the status line never said ${JSON.stringify(wanted)}; it says ` +
+            `${JSON.stringify(await status(page).catch(() => '<none>'))}`);
+    }
+    return status(page);
+}
+
+// Alpine writes its x-show through a scheduler tick, so wait for the DOM to
+// catch up with the state rather than reading it the instant it changes.
+const waitForShown = (page, selector, shown) => page.waitForFunction(({ selector, shown }) => {
+    const element = document.querySelector(selector);
+    return !!element && (getComputedStyle(element).display !== 'none') === shown;
+}, { selector, shown });
+
+// Answer the next confirmation ourselves, so the test can read it.
+const answerConfirm = (page, choice = true) => page.evaluate(choice => {
+    window.__confirmMessage = '';
+    window.confirm = message => { window.__confirmMessage = message; return choice; };
+}, choice);
+
+const confirmMessage = page => page.evaluate(() => window.__confirmMessage);
+
+const savedStory = (page, projectId) =>
+    page.evaluate(async id => (await db.projects.get(id)).story || null, projectId);
+
+const entriesOf = (page, projectId) => page.evaluate(async id => {
+    const rows = await db.compendium.where('projectId').equals(id).toArray();
+    return rows
+        .sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.title).localeCompare(String(b.title)))
+        .map(entry => ({
+            category: entry.category, title: entry.title, summary: entry.summary, fields: entry.fields
+        }));
+}, projectId);
+
+const chaptersAndScenes = (page, projectId) => page.evaluate(async id => {
+    const chapters = await db.chapters.where('projectId').equals(id).toArray();
+    const scenes = await db.scenes.where('projectId').equals(id).toArray();
+    return chapters
+        .sort((a, b) => (a.order || 0) - (b.order || 0))
+        .map(chapter => ({
+            title: chapter.title,
+            fields: chapter.fields || {},
+            scenes: scenes.filter(scene => scene.chapterId === chapter.id)
+                .sort((a, b) => (a.order || 0) - (b.order || 0))
+                .map(scene => ({ title: scene.title, summary: scene.summary, pov: scene.pov,
+                    tense: scene.tense, povCharacter: scene.povCharacter }))
+        }));
+}, projectId);
+
+async function openCompendium(page, mode = 'characters') {
+    await page.evaluate(async wanted => {
+        const app = window.__test.getApp();
+        app.showCodexPanel = false;
+        await app.openCompendium(wanted);
+    }, mode);
+    await page.waitForFunction(wanted => window.__test.getApp().showCodexPanel &&
+        window.__test.getApp().codexPanelMode === wanted, mode);
+}
+
+run(async page => {
+    const { project } = await openProject(page);
+    await openCompendium(page);
+    await page.waitForSelector(`${PANEL} .story-details`, { state: 'visible' });
+
+    // The four steps sit in the Story details section, one row of buttons.
+    assert.deepEqual(await page.locator(BUTTONS).allTextContents(),
+        ['Generate characters', 'Generate worldbuilding', 'Generate outline'],
+        'the three later steps are one row of buttons');
+    assert.equal((await page.locator('.story-generate-button').textContent()).trim(), 'Generate',
+        'the synopsis has its own Generate button');
+    assert.equal(await page.locator(BUTTONS).first().isDisabled(), true,
+        'nothing can be built before the notes are written');
+    assert.match(await page.locator(BUTTONS).first().getAttribute('title'), /braindump or a synopsis/,
+        'and the button says what it is waiting for');
+
+    // The braindump, then the genre, wake the steps up.
+    await page.fill(BRAINDUMP, BRAINDUMP_TEXT);
+    await page.locator(BRAINDUMP).blur();
+    await page.fill('#storyGenre', 'literary mystery');
+    await page.locator('#storyGenre').blur();
+    await page.waitForFunction(() => window.__test.getApp().storySaveStatus === 'Saved');
+    assert.equal(await page.locator('.story-details .story-count').textContent(), '2 of 4 filled');
+    assert.equal(await page.locator(BUTTONS).first().isDisabled(), false);
+    assert.match(await page.locator(BUTTONS).first().getAttribute('title'), /Compendium/,
+        'a live button says what it does');
+    assert.equal(await page.locator(BUTTONS).nth(2).isDisabled(), false,
+        'an outline can be built from a braindump alone');
+
+    await stubAnswers(page, ANSWERS);
+
+    // Synopsis: the answer lands in the field and on the project.
+    await page.locator('.story-generate-button').click();
+    assert.equal(await waitForStatus(page, 'Synopsis written'), 'Synopsis written');
+    assert.equal(await page.locator('#storySynopsis').inputValue(), SYNOPSIS_TEXT);
+    assert.equal((await savedStory(page, project.id)).synopsis, SYNOPSIS_TEXT,
+        'the generated synopsis is saved with the project');
+    assert.equal(await page.locator('.story-details .story-count').textContent(), '3 of 4 filled');
+
+    // Characters: confirmed first, then added as character entries.
+    await answerConfirm(page);
+    await page.locator(BUTTONS).nth(0).click();
+    assert.equal(await waitForStatus(page, 'Added 2 entries'),
+        'Added 2 entries (2 new) to the Compendium');
+    assert.equal(await confirmMessage(page),
+        'Add 2 entries to the Compendium? (2 new, 0 replacing an existing name)');
+    const cast = (await entriesOf(page, project.id)).filter(entry => entry.category === 'characters');
+    assert.deepEqual(cast.map(entry => entry.title), ['Mira Vance', 'Thorne']);
+    assert.equal(cast[0].summary, 'A harbour pilot who cannot swim.');
+    assert.equal(cast[0].fields.Pronouns, 'she/her');
+    assert.equal(cast[0].fields['Internal Conflict'],
+        'She would have to admit what she did the night of the wreck.');
+    assert.equal(cast[1].fields.Description, 'He is living above the chandlery.');
+    assert.ok((await page.locator(`${PANEL} .comp-entry-title`).allTextContents()).includes('Mira Vance'),
+        'the new entries are listed in the half that is open');
+
+    // Worldbuilding: filed by Category, listed in the other half.
+    await page.locator(BUTTONS).nth(1).click();
+    assert.equal(await waitForStatus(page, 'Added 3 entries'), 'Added 3 entries (3 new) to Worldbuilding');
+    const world = (await entriesOf(page, project.id)).filter(entry => entry.category !== 'characters');
+    assert.deepEqual(world.map(entry => [entry.category, entry.title]), [
+        ['places', 'The Bell Docks'], ['items', 'The Tide Almanac'], ['lore', 'The Wreck of the Marigold']
+    ], 'each element lands in the category its Role names');
+    assert.equal(world[0].fields.Location, 'The north end of the harbour.');
+    assert.equal(world[2].fields['When it happened'], 'Eleven years before the story opens.');
+    await openCompendium(page, 'worldbuilding');
+    await page.waitForFunction(() => window.__test.getApp().openCompCategories.includes('places'));
+    assert.deepEqual(await page.locator(`${PANEL} .comp-entry-title`).allTextContents(),
+        ['The Bell Docks', 'The Tide Almanac', 'The Wreck of the Marigold'],
+        'the generated entries are listed in the Worldbuilding half');
+
+    // Outline: chapters with their fields, one scene per beat.
+    await openCompendium(page, 'characters');
+    await page.locator(BUTTONS).nth(2).click();
+    assert.equal(await waitForStatus(page, 'Added 2 chapters'),
+        'Added 2 chapters (2 new, 0 updated) and 5 new scenes');
+    assert.equal(await page.locator('.outline-notice span').textContent(),
+        'Added 2 chapters (2 new, 0 updated) and 5 new scenes',
+        'the result also shows above the editor');
+    const outline = await chaptersAndScenes(page, project.id);
+    assert.deepEqual(outline.map(chapter => chapter.title),
+        ['First chapter', '1 - Twelve Accounts', '2 - The Number on the Whiteboard'],
+        'the generated chapters join the ones the project already had');
+    const [first, second] = outline.slice(1);
+    assert.equal(first.fields['Goal and obstacle'], 'Clara wants to know who is betting on the dead.');
+    assert.equal(first.fields.Constraint, 'Open on the bet, already live.');
+    assert.equal(first.fields['POV Character'], 'Mira');
+    assert.equal(first.fields['Closing image or hook'], 'The bell rings twice, at midnight.');
+    assert.equal(second.fields.Belief, 'The numbers do not add up.');
+    assert.deepEqual(first.scenes.map(scene => scene.title),
+        ['Open on the bet, already live', 'Clara counts the accounts twice',
+            'she checks the news and there is nothing.'],
+        'every beat is a scene');
+    assert.deepEqual(first.scenes.map(scene => scene.summary), [
+        'Open on the bet, already live', 'Clara counts the accounts twice',
+        'she checks the news and there is nothing.'
+    ]);
+    assert.deepEqual([first.scenes[0].pov, first.scenes[0].tense, first.scenes[0].povCharacter],
+        ['3rd person limited', 'past', 'Mira'], 'the reminder line sets the POV');
+    assert.deepEqual([second.scenes[0].pov, second.scenes[0].tense],
+        ['1st person', 'present']);
+    assert.deepEqual(await page.evaluate(() => window.__test.getApp().chapters.map(c => c.title)),
+        ['First chapter', '1 - Twelve Accounts', '2 - The Number on the Whiteboard'],
+        'the open project picks the new chapters up');
+
+    // What the app asked for: the notes above each step, and what is already on
+    // file, so a second run does not write the same cast twice.
+    const sent = await prompts(page);
+    assert.equal(sent.length, 4);
+    assert.ok(sent[0].includes('BRAINDUMP (the writer\'s raw notes):\n' + BRAINDUMP_TEXT),
+        'the synopsis is written from the braindump');
+    assert.ok(sent[0].includes('GENRE: literary mystery'));
+    assert.ok(sent[0].includes('Write the synopsis of this story'));
+    assert.ok(sent[1].includes('SYNOPSIS:\n' + SYNOPSIS_TEXT), 'the cast is written from the synopsis');
+    assert.ok(sent[2].includes('CHARACTERS ALREADY ON FILE:\n- Mira Vance — A harbour pilot who cannot swim.'),
+        'the world is written around the cast');
+    assert.ok(sent[3].includes('WORLD ELEMENTS ALREADY ON FILE'), 'the outline is written around the world');
+    assert.ok(sent[3].includes('CHAPTERS ALREADY IN THE PROJECT'));
+    assert.ok(sent[3].includes('- First chapter'));
+
+    // Running characters again updates the same two entries.
+    await answerConfirm(page);
+    await page.locator(BUTTONS).nth(0).click();
+    assert.equal(await waitForStatus(page, 'Added 2 entries (0 new, 2 updated)'),
+        'Added 2 entries (0 new, 2 updated) to the Compendium');
+    assert.equal(await confirmMessage(page),
+        'Add 2 entries to the Compendium? (0 new, 2 replacing an existing name)');
+    assert.deepEqual((await entriesOf(page, project.id)).filter(entry => entry.category === 'characters')
+        .map(entry => entry.title), ['Mira Vance', 'Thorne'], 'no character is duplicated');
+
+    // Declining the confirmation leaves the project alone.
+    await answerConfirm(page, false);
+    await page.locator(BUTTONS).nth(0).click();
+    assert.equal(await waitForStatus(page, 'Nothing was added'), 'Nothing was added');
+    assert.deepEqual((await entriesOf(page, project.id)).filter(entry => entry.category === 'characters')
+        .map(entry => entry.title), ['Mira Vance', 'Thorne']);
+
+    // An answer that cannot be read says so, and adds nothing.
+    await answerConfirm(page);
+    await stubAnswers(page, [{ match: 'Write the main cast', text: 'I am afraid I cannot help with that.' }]);
+    await page.locator(BUTTONS).nth(0).click();
+    const failure = await waitForStatus(page, 'The answer held no characters');
+    assert.match(failure, /Try again, or ask a bigger model/);
+    assert.deepEqual((await entriesOf(page, project.id)).filter(entry => entry.category === 'characters')
+        .map(entry => entry.title), ['Mira Vance', 'Thorne'], 'a broken answer changes nothing');
+
+    // Cancel stops a generation that is still running.
+    await page.evaluate(() => {
+        window.Generation.streamGeneration = (prompt, emit, app, { signal }) => new Promise((resolve, reject) => {
+            const stop = () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+            if (signal.aborted) return stop();
+            signal.addEventListener('abort', stop);
+        });
+    });
+    await page.locator(BUTTONS).nth(1).click();
+    await waitForStatus(page, 'Generating the worldbuilding');
+    // The line reports progress, and Cancel is offered, while it runs.
+    await waitForShown(page, STATUS, true);
+    await waitForShown(page, CANCEL, true);
+    await page.locator(CANCEL).click();
+    assert.equal(await waitForStatus(page, 'Generation cancelled'), 'Generation cancelled');
+    assert.equal(await page.evaluate(() => window.__test.getApp().storyBibleBusy), false,
+        'the buttons come back');
+    await waitForShown(page, CANCEL, false); // and the Cancel button goes
+    assert.equal((await entriesOf(page, project.id)).length, 5, 'nothing was written');
+
+    // A project with no notes cannot generate, and says why.
+    await page.evaluate(() => { delete window.confirm; }); // the fixture accepts dialogs again
+    const other = await page.evaluate(async () => {
+        const created = await window.__test.seedProject('Second story');
+        await window.__test.getApp().openProject(created.id);
+        return created.id;
+    });
+    await page.waitForFunction(id => window.__test.getApp().currentProject?.id === id, other);
+    await openCompendium(page);
+    assert.equal(await page.locator(BUTTONS).first().isDisabled(), true);
+    assert.match(await page.locator(BUTTONS).first().getAttribute('title'), /braindump or a synopsis/);
+    assert.equal((await entriesOf(page, other)).length, 0, 'and it was left alone');
+
+    console.log('Story bible generation: the synopsis, the cast, the world and the outline passed.');
+});

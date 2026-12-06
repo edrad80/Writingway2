@@ -1490,6 +1490,34 @@ document.addEventListener('alpine:init', () => {
                 const filled = Object.keys(window.StoryDetails.values(this)).length;
                 return `${filled} of ${window.StoryDetails.FIELDS.length} filled`;
             },
+            // The story bible step behind a Generate button
+            storyBibleStepInfo(stepId) {
+                return window.StoryBible ? window.StoryBible.step(stepId) : null;
+            },
+            // A button is live when there is a project, the AI is ready and the
+            // notes it reads are written
+            storyBibleReady(stepId) {
+                const step = this.storyBibleStepInfo(stepId);
+                if (!step || !this.currentProject || this.storyBibleBusy || this.aiStatus !== 'ready') return false;
+                return window.StoryBible.ready(step, window.StoryDetails.values(this)).ok;
+            },
+            // What the button does, or what it is waiting for
+            storyBibleHint(stepId) {
+                const step = this.storyBibleStepInfo(stepId);
+                if (!step) return '';
+                if (!this.currentProject) return 'Open a project first';
+                if (this.aiStatus !== 'ready') return 'AI is not configured yet';
+                if (this.storyBibleBusy) return 'Generating…';
+                const check = window.StoryBible.ready(step, window.StoryDetails.values(this));
+                return check.ok ? step.hint : check.missing;
+            },
+            async generateStoryBible(stepId) {
+                if (!window.StoryBible) return;
+                await window.StoryBible.run(this, stepId);
+            },
+            cancelStoryBible() {
+                if (window.StoryBible) window.StoryBible.cancel(this);
+            },
             // How many of the entry's sheet columns hold text
             compendiumFilledCount() {
                 const fields = (this.currentCompEntry && this.currentCompEntry.fields) || {};

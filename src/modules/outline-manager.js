@@ -17,7 +17,56 @@
 
     const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+    /**
+     * How an outline of rows would land in a project: which chapters are new,
+     * which are updated, and how many scenes each brings.
+     * @param {Object[]} chapters - Rows from OutlineCsv.csvToChapters
+     * @param {Map<string, Object>} byTitle - Existing chapters, keyed by title
+     * @param {Map<string, Map<string, Object>>} scenesByChapter - Existing scenes
+     * @returns {Object} - The rows with their chapter match and scene counts
+     */
+    function planImport(chapters, byTitle, scenesByChapter) {
+        return chapters.map(row => {
+            const match = byTitle.get(titleKey(row.title));
+            const scenes = window.OutlineCsv.scenesFromBeats(row.beats, row.sceneTitles);
+            const known = match ? scenesByChapter.get(match.id) || new Map() : new Map();
+            return {
+                row,
+                chapter: match,
+                scenes,
+                added: scenes.filter(scene => !known.has(titleKey(scene.title))).length,
+                changed: scenes.filter(scene => known.has(titleKey(scene.title))).length
+            };
+        });
+    }
+
+    // What an outline did to a project, as the numbers the two callers report.
+    function totalOf(plan) {
+        const newChapters = plan.filter(item => !item.chapter).length;
+        return {
+            total: plan.length,
+            addedChapters: newChapters,
+            updatedChapters: plan.length - newChapters,
+            addedScenes: plan.reduce((total, item) => total + item.added, 0),
+            changedScenes: plan.reduce((total, item) => total + item.changed, 0)
+        };
+    }
+
+    /**
+     * The result of an outline, as the notice line reports it: "(2 new, 0
+     * updated) and 9 new scenes".
+     * @param {Object} numbers - From totalOf
+     * @returns {string}
+     */
+    function summary(numbers) {
+        const scenes = count(numbers.addedScenes, 'new scene', 'new scenes');
+        return `(${numbers.addedChapters} new, ${numbers.updatedChapters} updated) and ${scenes}` +
+            (numbers.changedScenes ? `, ${numbers.changedScenes} scenes updated` : '');
+    }
+
     const OutlineManager = {
+        summary,
+
         /**
          * Show the result of an import or export, above the editor
          * @param {Object} app - Alpine app instance
@@ -83,145 +132,157 @@
                     this.setNotice(app, 'No rows with a Name found in that file', 'error');
                     return;
                 }
-
-                const projectId = app.currentProject.id;
-                const existingChapters = await db.chapters.where('projectId').equals(projectId).toArray();
-                const byTitle = new Map((existingChapters || []).map(chapter => [titleKey(chapter.title), chapter]));
-                const scenesByChapter = new Map();
-                const nextSceneOrder = new Map();
-                for (const scene of await db.scenes.where('projectId').equals(projectId).toArray()) {
-                    const chapterId = scene.chapterId || '';
-                    if (!scenesByChapter.has(chapterId)) scenesByChapter.set(chapterId, new Map());
-                    scenesByChapter.get(chapterId).set(titleKey(scene.title), scene);
-                    nextSceneOrder.set(chapterId, Math.max(nextSceneOrder.get(chapterId) || 0, (scene.order || 0) + 1));
-                }
-
-                // The import reloads the chapter list, so land pending prose first.
-                if (window.Save && typeof window.Save.flush === 'function') await window.Save.flush(app);
-
-                // Say what will happen before doing any of it.
-                const plan = chapters.map(row => {
-                    const match = byTitle.get(titleKey(row.title));
-                    const scenes = window.OutlineCsv.scenesFromBeats(row.beats, row.sceneTitles);
-                    const known = match ? scenesByChapter.get(match.id) || new Map() : new Map();
-                    return {
-                        row,
-                        chapter: match,
-                        scenes,
-                        added: scenes.filter(scene => !known.has(titleKey(scene.title))).length,
-                        changed: scenes.filter(scene => known.has(titleKey(scene.title))).length
-                    };
+                const label = count(chapters.length, 'chapter', 'chapters');
+                const result = await this.applyOutline(app, chapters, {
+                    confirmLabel: `Import ${label} from ${file.name}`
                 });
-                const newChapters = plan.filter(item => !item.chapter).length;
-                const updatedChapters = plan.length - newChapters;
-                const newScenes = plan.reduce((total, item) => total + item.added, 0);
-                const updatedScenes = plan.reduce((total, item) => total + item.changed, 0);
-                const counts = [
-                    `${count(newChapters, 'new chapter', 'new chapters')}`,
-                    updatedChapters ? `${updatedChapters} updating an existing chapter` : '',
-                    `${count(newScenes, 'new scene', 'new scenes')}`,
-                    updatedScenes ? `${updatedScenes} scenes updated` : ''
-                ].filter(Boolean).join(', ');
-                if (!window.confirm(`Import ${count(chapters.length, 'chapter', 'chapters')} from ${file.name}? (${counts})`)) {
+                if (result.cancelled) {
                     this.setNotice(app, 'Import cancelled', 'info', 3000);
                     return;
                 }
-
-                let chapterOrder = (existingChapters || [])
-                    .reduce((max, chapter) => Math.max(max, (chapter.order || 0) + 1), 0);
-                const stamp = Date.now();
-                let addedChapters = 0;
-                let updated = 0;
-                let addedScenes = 0;
-                let changedScenes = 0;
-
-                for (let index = 0; index < plan.length; index++) {
-                    const { row, scenes } = plan[index];
-                    let chapter = byTitle.get(titleKey(row.title));
-                    if (chapter) {
-                        await db.chapters.update(chapter.id, {
-                            fields: row.fields,
-                            modified: new Date(),
-                            updatedAt: Date.now()
-                        });
-                        updated++;
-                    } else {
-                        chapter = {
-                            id: `${stamp}-o${index}`,
-                            projectId,
-                            title: row.title,
-                            order: chapterOrder++,
-                            created: new Date(),
-                            modified: new Date(),
-                            updatedAt: stamp,
-                            fields: row.fields
-                        };
-                        await db.chapters.add(chapter);
-                        byTitle.set(titleKey(row.title), chapter);
-                        addedChapters++;
-                    }
-
-                    if (!scenesByChapter.has(chapter.id)) scenesByChapter.set(chapter.id, new Map());
-                    const known = scenesByChapter.get(chapter.id);
-                    // The outline's own wording sets the POV and tense of new scenes.
-                    const settings = window.OutlineCsv.povSettings(row.fields);
-                    for (const scene of scenes) {
-                        const seen = known.get(titleKey(scene.title));
-                        if (seen) {
-                            await db.scenes.update(seen.id, {
-                                summary: scene.summary,
-                                modified: new Date(),
-                                updatedAt: Date.now()
-                            });
-                            changedScenes++;
-                            continue;
-                        }
-                        const order = nextSceneOrder.get(chapter.id) || 0;
-                        const record = {
-                            id: `${stamp}-s${index}-${order}`,
-                            projectId,
-                            chapterId: chapter.id,
-                            title: scene.title,
-                            order,
-                            summary: scene.summary,
-                            povCharacter: settings.povCharacter || app.povCharacter || '',
-                            pov: settings.pov || app.pov || '3rd person limited',
-                            tense: settings.tense || app.tense || 'past',
-                            created: new Date(),
-                            modified: new Date(),
-                            updatedAt: Date.now()
-                        };
-                        await db.scenes.add(record);
-                        await db.content.add({
-                            sceneId: record.id,
-                            text: '',
-                            wordCount: 0,
-                            updatedAt: record.updatedAt
-                        });
-                        known.set(titleKey(scene.title), record);
-                        nextSceneOrder.set(chapter.id, order + 1);
-                        addedScenes++;
-                    }
-                }
-
-                await app.normalizeAllOrders();
-                await app.loadChapters();
-                // One broadcast is enough: a chapter message makes the other tabs
-                // reload the whole chapter and scene list.
-                if (window.TabSync) {
-                    window.TabSync.broadcast(window.TabSync.MSG_TYPES.CHAPTER_SAVED, {
-                        id: '',
-                        projectId,
-                        updatedAt: stamp
-                    });
-                }
-                this.setNotice(app, `Imported ${count(plan.length, 'chapter', 'chapters')} ` +
-                    `(${addedChapters} new, ${updated} updated) and ${count(addedScenes, 'new scene', 'new scenes')}` +
-                    (changedScenes ? `, ${changedScenes} scenes updated` : ''), 'success');
+                this.setNotice(app, `Imported ${label} ${summary(result)}`, 'success');
             } catch (e) {
                 console.error('Failed to import outline CSV:', e);
                 this.setNotice(app, `Import failed: ${e && e.message ? e.message : 'unknown error'}`, 'error');
             }
+        },
+
+        /**
+         * Add outline rows to the project. A row whose Name matches a chapter
+         * updates that chapter, every beat becomes a scene, and nothing is ever
+         * deleted. The outline sheet import and a generated outline both come
+         * through here, so both leave the project in the same shape.
+         * @param {Object} app - Alpine app instance
+         * @param {Object[]} chapters - Rows from OutlineCsv.csvToChapters
+         * @param {{ confirmLabel?: string }} [options] - What the confirmation asks
+         * @returns {Promise<Object>} - The numbers summary() reports, plus cancelled
+         */
+        async applyOutline(app, chapters, options = {}) {
+            if (!app.currentProject || !window.OutlineCsv) return { cancelled: true, total: 0 };
+            const projectId = app.currentProject.id;
+            const existingChapters = await db.chapters.where('projectId').equals(projectId).toArray();
+            const byTitle = new Map((existingChapters || []).map(chapter => [titleKey(chapter.title), chapter]));
+            const scenesByChapter = new Map();
+            const nextSceneOrder = new Map();
+            for (const scene of await db.scenes.where('projectId').equals(projectId).toArray()) {
+                const chapterId = scene.chapterId || '';
+                if (!scenesByChapter.has(chapterId)) scenesByChapter.set(chapterId, new Map());
+                scenesByChapter.get(chapterId).set(titleKey(scene.title), scene);
+                nextSceneOrder.set(chapterId, Math.max(nextSceneOrder.get(chapterId) || 0, (scene.order || 0) + 1));
+            }
+
+            // The write reloads the chapter list, so land pending prose first.
+            if (window.Save && typeof window.Save.flush === 'function') await window.Save.flush(app);
+
+            // Say what will happen before doing any of it.
+            const plan = planImport(chapters, byTitle, scenesByChapter);
+            const numbers = totalOf(plan);
+            const detail = [
+                `${count(numbers.addedChapters, 'new chapter', 'new chapters')}`,
+                numbers.updatedChapters ? `${numbers.updatedChapters} updating an existing chapter` : '',
+                `${count(numbers.addedScenes, 'new scene', 'new scenes')}`,
+                numbers.changedScenes ? `${numbers.changedScenes} scenes updated` : ''
+            ].filter(Boolean).join(', ');
+            const label = options.confirmLabel || `Add ${count(chapters.length, 'chapter', 'chapters')}`;
+            if (!window.confirm(`${label}? (${detail})`)) return { cancelled: true, ...numbers };
+
+            let chapterOrder = (existingChapters || [])
+                .reduce((max, chapter) => Math.max(max, (chapter.order || 0) + 1), 0);
+            const stamp = Date.now();
+            let addedChapters = 0;
+            let updated = 0;
+            let addedScenes = 0;
+            let changedScenes = 0;
+
+            for (let index = 0; index < plan.length; index++) {
+                const { row, scenes } = plan[index];
+                let chapter = byTitle.get(titleKey(row.title));
+                if (chapter) {
+                    await db.chapters.update(chapter.id, {
+                        fields: row.fields,
+                        modified: new Date(),
+                        updatedAt: Date.now()
+                    });
+                    updated++;
+                } else {
+                    chapter = {
+                        id: `${stamp}-o${index}`,
+                        projectId,
+                        title: row.title,
+                        order: chapterOrder++,
+                        created: new Date(),
+                        modified: new Date(),
+                        updatedAt: stamp,
+                        fields: row.fields
+                    };
+                    await db.chapters.add(chapter);
+                    byTitle.set(titleKey(row.title), chapter);
+                    addedChapters++;
+                }
+
+                if (!scenesByChapter.has(chapter.id)) scenesByChapter.set(chapter.id, new Map());
+                const known = scenesByChapter.get(chapter.id);
+                // The outline's own wording sets the POV and tense of new scenes.
+                const settings = window.OutlineCsv.povSettings(row.fields);
+                for (const scene of scenes) {
+                    const seen = known.get(titleKey(scene.title));
+                    if (seen) {
+                        await db.scenes.update(seen.id, {
+                            summary: scene.summary,
+                            modified: new Date(),
+                            updatedAt: Date.now()
+                        });
+                        changedScenes++;
+                        continue;
+                    }
+                    const order = nextSceneOrder.get(chapter.id) || 0;
+                    const record = {
+                        id: `${stamp}-s${index}-${order}`,
+                        projectId,
+                        chapterId: chapter.id,
+                        title: scene.title,
+                        order,
+                        summary: scene.summary,
+                        povCharacter: settings.povCharacter || app.povCharacter || '',
+                        pov: settings.pov || app.pov || '3rd person limited',
+                        tense: settings.tense || app.tense || 'past',
+                        created: new Date(),
+                        modified: new Date(),
+                        updatedAt: Date.now()
+                    };
+                    await db.scenes.add(record);
+                    await db.content.add({
+                        sceneId: record.id,
+                        text: '',
+                        wordCount: 0,
+                        updatedAt: record.updatedAt
+                    });
+                    known.set(titleKey(scene.title), record);
+                    nextSceneOrder.set(chapter.id, order + 1);
+                    addedScenes++;
+                }
+            }
+
+            await app.normalizeAllOrders();
+            await app.loadChapters();
+            // One broadcast is enough: a chapter message makes the other tabs
+            // reload the whole chapter and scene list.
+            if (window.TabSync) {
+                window.TabSync.broadcast(window.TabSync.MSG_TYPES.CHAPTER_SAVED, {
+                    id: '',
+                    projectId,
+                    updatedAt: stamp
+                });
+            }
+            // The numbers reported are the ones that landed, not the plan.
+            return {
+                ...numbers,
+                cancelled: false,
+                addedChapters,
+                updatedChapters: updated,
+                addedScenes,
+                changedScenes
+            };
         }
     };
 

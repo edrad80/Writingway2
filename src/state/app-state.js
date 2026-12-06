@@ -200,12 +200,17 @@ function createAppState() {
         selectedProsePromptId: '', // Selected prose prompt for generation (empty string = fallback)
         promptsPanelWidth: 700, // Default width in pixels, resizable
 
-        // ========== Story Details (synopsis, genre, style) ==========
+        // ========== Story Details (braindump, synopsis, genre, style) ==========
         // Edited in the Compendium panel and sent with every prose and workshop
         // prompt. The saved copy lives on the project record as project.story.
-        storyDetails: { synopsis: '', genre: '', style: '' },
+        storyDetails: { braindump: '', synopsis: '', genre: '', style: '' },
         storyDetailsProjectId: '', // The project storyDetails was loaded from
         storySaveStatus: '', // Result of the last story details save
+        // Story bible generation: which step is running, and how it went
+        storyBibleBusy: false,
+        storyBibleStep: '',
+        storyBibleStatus: '',
+        storyBibleTone: '',
 
         // ========== Compendium State ==========
         compendiumCategories: ['characters', 'places', 'items', 'lore', 'synopsis'],

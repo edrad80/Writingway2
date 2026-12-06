@@ -1,0 +1,246 @@
+// The story bible: the prompts each Generate button sends, and the answers it
+// reads back into characters, worldbuilding entries and outline rows.
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+
+// The modules are browser IIFEs that hang themselves off `window`, so give them
+// one, in the order main.html loads them.
+function load() {
+    global.window = {};
+    for (const file of ['csv-format', 'compendium-csv', 'outline-csv', 'story-details', 'story-bible']) {
+        require(`../src/modules/${file}.js`);
+    }
+    const modules = {
+        bible: global.window.StoryBible,
+        details: global.window.StoryDetails,
+        csv: global.window.CompendiumCsv
+    };
+    // `window` stays: the modules read it while they work.
+    return modules;
+}
+
+const { bible, details, csv } = load();
+
+const CHARACTER_ANSWER = `Name: Mira Vance
+Role: Protagonist
+Summary: A harbour pilot who cannot swim.
+Pronouns: she/her
+Groups: The Harbour Watch; the Vance family
+Other Names: Vee
+Personality: Dry, watchful, kind when it costs her nothing.
+Motivations: She wants the bell rung at midnight, and the record put straight.
+Internal Conflict: She would have to admit what she did the night of the wreck.
+Character Arc: From holding the town at arm's length to standing in the middle of it.
+Physical Description: Tall, weather-beaten, salt in her hair.
+Dialogue Style: Short sentences, questions instead of answers.
+Description: She keeps her father's tide tables in the wheelhouse.
+
+Name: Thorne
+Role: Antagonist
+Summary: The man the town believes drowned.
+Motivations: To keep the account books shut.
+Strengths: He is patient, and he was always well liked.
+Description: He has been
+living above the chandlery
+for six weeks.`;
+
+test('a generated cast reads back as one entry per character', () => {
+    const [mira, thorne] = bible.parseCharacters(CHARACTER_ANSWER);
+    assert.equal(mira.title, 'Mira Vance');
+    assert.equal(mira.category, 'characters');
+    assert.equal(mira.summary, 'A harbour pilot who cannot swim.');
+    assert.deepEqual(mira.tags, []);
+    assert.equal(mira.fields.Pronouns, 'she/her');
+    assert.equal(mira.fields.Groups, 'The Harbour Watch; the Vance family');
+    assert.equal(mira.fields['Internal Conflict'],
+        'She would have to admit what she did the night of the wreck.');
+    assert.equal(mira.fields['Other Names'], 'Vee');
+    assert.equal(thorne.title, 'Thorne', 'the second block is its own character');
+    assert.equal(thorne.fields.Motivations, 'To keep the account books shut.');
+    assert.equal(thorne.fields['Character Arc'], undefined, 'a field left out stays out');
+    assert.equal(thorne.fields.Description,
+        'He has been living above the chandlery for six weeks.',
+        'a value that runs over a line keeps going');
+});
+
+test('a cast with no Name line, or no answer at all, yields nothing', () => {
+    assert.deepEqual(bible.parseCharacters('Mira Vance is a harbour pilot.'), []);
+    assert.deepEqual(bible.parseCharacters(''), []);
+    assert.deepEqual(bible.parseCharacters('   \n  '), []);
+});
+
+test('worldbuilding is filed by its Category, or else by its Role', () => {
+    const answer = `Name: The Bell Docks
+Category: places
+Role: setting
+Summary: Where the town keeps its boats.
+Sensory Description: Tar, rope and cold iron.
+Location: The north end of the harbour, under the bell tower.
+
+Name: The Tide Almanac
+Role: technology
+Description: A printed table of tides and debts.
+Effect on Society: Every pilot in the town sails by it.
+
+Name: The Wreck of the Marigold
+Role: key_event
+When it happened: Eleven years before the story opens.
+What happened: Twelve men drowned and one body was never found.
+Implications: Nobody in the town agrees on what the bell was ringing for.`;
+
+    const [docks, almanac, wreck] = bible.parseWorldbuilding(answer);
+    assert.equal(docks.category, 'places', 'the Category column decides');
+    assert.equal(almanac.category, 'items', 'a technology is an item');
+    assert.equal(wreck.category, 'lore', 'a key event is lore');
+    assert.equal(docks.fields.Role, 'setting', 'the Role is kept as a field');
+    assert.equal(docks.fields.Category, undefined, 'the Category is the entry, not a field');
+    assert.equal(almanac.fields['Effect on Society'], 'Every pilot in the town sails by it.');
+    assert.equal(wreck.fields['What happened'], 'Twelve men drowned and one body was never found.');
+    assert.equal(wreck.summary, '', 'no Summary line, no summary');
+});
+
+test('an unknown Category falls back to the one its Role names', () => {
+    const [place] = bible.parseWorldbuilding('Name: The Salt House\nCategory: building\nRole: setting');
+    assert.equal(place.category, 'places');
+    const [thing] = bible.parseWorldbuilding('Name: The Almanac\nCategory: technology\nRole: technology');
+    assert.equal(thing.category, 'items', 'a known role word is a category too');
+    const [lore] = bible.parseWorldbuilding('Name: The Marigold\nCategory: characters\nRole: key_event');
+    assert.equal(lore.category, 'lore', 'a category outside the worldbuilding half is ignored');
+});
+
+test('a generated outline reads back as chapters with their beats', () => {
+    const answer = `Name: 1 - Twelve Accounts
+Goal and obstacle: Clara wants to know who is betting on the dead. (Constraint: Open on the bet, already live.)
+Beats: Open on the bet, already live; Clara counts the accounts twice; she checks the news and there is nothing.
+Information released: The ledger is in Thorne's handwriting.
+What Clara believes at the end: Someone arranged for Thorne to be declared dead before anyone knew he was.
+Closing image or hook: The bell rings twice, at midnight.
+Length and POV reminder: ~3,500 words, close third, past tense, only scenes Clara is in.
+
+Name: 2 - The Number on the Whiteboard
+Goal and obstacle: Leo wants the board wiped.
+Beats: Leo maps St. Jude in his head.
+Length and POV reminder: ~2,500 words, first person, present tense.`;
+
+    const chapters = bible.parseOutline(answer);
+    assert.equal(chapters.length, 2);
+    const [one, two] = chapters;
+    assert.equal(one.title, '1 - Twelve Accounts');
+    assert.equal(one.fields['Goal and obstacle'], 'Clara wants to know who is betting on the dead.');
+    assert.equal(one.fields.Constraint, 'Open on the bet, already live.');
+    assert.equal(one.fields['POV Character'], 'Clara', 'the belief label names the point of view');
+    assert.equal(one.fields.Belief,
+        'Someone arranged for Thorne to be declared dead before anyone knew he was.');
+    assert.equal(one.fields['Closing image or hook'], 'The bell rings twice, at midnight.');
+    assert.equal(one.fields['Length and POV'], '~3,500 words, close third, past tense, only scenes Clara is in.');
+    assert.deepEqual(one.beats, [
+        'Open on the bet, already live',
+        'Clara counts the accounts twice',
+        'she checks the news and there is nothing.'
+    ]);
+    assert.deepEqual(one.sceneTitles, [], 'the scene titles come from the beats');
+    assert.equal(two.fields['POV Character'], undefined);
+    assert.deepEqual(two.beats, ['Leo maps St. Jude in his head.']);
+});
+
+test('chapters are numbered when the answer leaves the names out', () => {
+    const answer = 'Goal and obstacle: Get in.\nBeats: One beat.\n\n' +
+        'Goal and obstacle: Get out.\nBeats: Another beat.';
+    const chapters = bible.parseOutline(answer);
+    assert.deepEqual(chapters.map(chapter => chapter.title), ['Chapter 1', 'Chapter 2']);
+    assert.deepEqual(chapters.map(chapter => chapter.beats), [['One beat.'], ['Another beat.']]);
+    assert.deepEqual(bible.parseOutline('No outline here.'), []);
+});
+
+test('the prompt carries the notes a step reads, and nothing it does not', () => {
+    const values = {
+        braindump: 'A harbour town, a bell, a drowned man.',
+        synopsis: 'Mira must ring the bell.',
+        genre: 'literary mystery',
+        style: 'close third, dry'
+    };
+    const inputs = {
+        values,
+        characters: [{ title: 'Mira Vance', summary: 'A harbour pilot.' }],
+        worldbuilding: [{ title: 'The Bell Docks', summary: 'Where the boats are.' }],
+        chapters: [{ title: '1 - Twelve Accounts' }]
+    };
+
+    const synopsis = bible.buildPrompt(bible.step('synopsis'), inputs);
+    assert.equal(synopsis.length, 2);
+    assert.equal(synopsis[0].role, 'system');
+    assert.ok(synopsis[0].content.includes('fiction writing app'), 'the system message sets the job');
+    assert.ok(synopsis[1].content.includes('BRAINDUMP (the writer\'s raw notes):\n' + values.braindump));
+    assert.ok(synopsis[1].content.includes('CURRENT SYNOPSIS (write a better one):\n' + values.synopsis));
+    assert.ok(synopsis[1].content.includes('GENRE: literary mystery'));
+    assert.ok(!synopsis[1].content.includes('CHARACTERS ALREADY ON FILE'),
+        'the synopsis does not read the compendium');
+    assert.ok(synopsis[1].content.includes('Write the synopsis of this story'));
+
+    const characters = bible.buildPrompt(bible.step('characters'), inputs);
+    assert.ok(characters[1].content.includes('CHARACTERS ALREADY ON FILE:\n- Mira Vance — A harbour pilot.'),
+        'a step that adds entries is told what is already there');
+    assert.ok(characters[1].content.includes('Between three and six characters'));
+    assert.ok(characters[1].content.includes('Name: <full name>'), 'the format is spelled out');
+
+    const world = bible.buildPrompt(bible.step('worldbuilding'), inputs);
+    assert.ok(world[1].content.includes('WORLD ELEMENTS ALREADY ON FILE'));
+    assert.ok(world[1].content.includes('Category: <places, items or lore>'));
+    assert.ok(!world[1].content.includes('STYLE:'), 'the world does not read the style');
+
+    const outline = bible.buildPrompt(bible.step('outline'), inputs);
+    assert.ok(outline[1].content.includes('CHAPTERS ALREADY IN THE PROJECT'));
+    assert.ok(outline[1].content.includes('- 1 - Twelve Accounts'));
+    assert.ok(outline[1].content.includes('Length and POV reminder:'));
+    assert.ok(outline[1].content.includes('only scenes <point of view character> is in'));
+
+    const empty = bible.buildPrompt(bible.step('outline'), { values: {} });
+    assert.ok(!empty[1].content.includes('BRAINDUMP'), 'a bare project sends the instruction alone');
+    assert.ok(empty[1].content.startsWith('Outline this story as chapters.'));
+});
+
+test('a step runs when the notes above it are written', () => {
+    const values = name => details.filled({ [name]: 'something' });
+    assert.deepEqual(bible.ready(bible.step('synopsis'), {}),
+        { ok: false, missing: 'Write a braindump, or a synopsis, first' });
+    assert.equal(bible.ready(bible.step('synopsis'), values('braindump')).ok, true,
+        'a braindump is enough for a synopsis');
+    assert.equal(bible.ready(bible.step('characters'), values('synopsis')).ok, true);
+    assert.equal(bible.ready(bible.step('outline'), values('synopsis')).ok, true);
+    assert.equal(bible.ready(bible.step('worldbuilding'), values('genre')).ok, false,
+        'a genre alone is not a story to build from');
+    assert.equal(bible.ready(bible.step('worldbuilding'), values('braindump')).ok, true);
+    assert.deepEqual(bible.ready(bible.step('outline'), { synopsis: '   ' }).ok, false,
+        'a blank field is not an input');
+    assert.equal(bible.step('nonsense'), null);
+});
+
+test('the steps run in the order the story is built', () => {
+    assert.deepEqual(bible.STEPS.map(step => step.id),
+        ['synopsis', 'characters', 'worldbuilding', 'outline']);
+    assert.deepEqual(bible.STEPS.map(step => step.button), [
+        'Generate synopsis', 'Generate characters', 'Generate worldbuilding', 'Generate outline'
+    ]);
+    bible.STEPS.forEach(step => {
+        assert.ok(step.hint && step.missing, `${step.id} says what it does and what it waits for`);
+        assert.ok(bible.INSTRUCTIONS[step.id], `${step.id} has an instruction`);
+    });
+    // Every field a format asks for is explained.
+    for (const name of bible.CHARACTER_FORMAT.concat(bible.WORLD_FORMAT)) {
+        assert.ok(bible.FIELD_HINT[name], `${name} is explained to the model`);
+    }
+    assert.ok(bible.INSTRUCTIONS.characters.includes('Strengths'), 'the character sheet fields are asked for');
+    assert.ok(bible.INSTRUCTIONS.worldbuilding.includes('Who owns this item'));
+    assert.ok(!bible.INSTRUCTIONS.characters.includes('Relationship to Protagonist'),
+        'the format stays short enough for the model to follow');
+
+    // Everything asked for is a column the app already edits and exports, so a
+    // generated entry looks like an imported one.
+    const core = new Set(['Summary', 'Category', 'Tags', 'Notes']);
+    for (const name of bible.CHARACTER_FORMAT.filter(field => !core.has(field))) {
+        assert.ok(csv.CHARACTER_COLUMNS.includes(name), `${name} is a character sheet column`);
+    }
+    for (const name of bible.WORLD_FORMAT.filter(field => !core.has(field))) {
+        assert.ok(csv.WORLD_COLUMNS.includes(name), `${name} is a worldbuilding sheet column`);
+    }
+});

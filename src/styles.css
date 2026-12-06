@@ -650,10 +650,14 @@ body {
     flex: 1;
 }
 
-/* Story details (synopsis, genre, style), above the entry list. Same look as the
-   per-column sheet fields, kept in its own classes so the two never mix up. */
+/* Story details (braindump, synopsis, genre, style) and the story bible's
+   Generate buttons, above the entry list. Same look as the per-column sheet
+   fields, kept in its own classes so the two never mix up. The section scrolls
+   on its own, so its height never squeezes the entry list under it. */
 .story-details {
     flex: 0 0 auto;
+    max-height: 58%;
+    overflow-y: auto;
     padding: 10px 12px 12px;
     border-bottom: 1px solid var(--border);
 }
@@ -751,6 +755,80 @@ body {
 .story-save-status {
     font-size: 11px;
     color: var(--text-secondary);
+}
+
+/* The story bible's Generate buttons */
+.story-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.story-generate-button {
+    padding: 2px 8px;
+    font-size: 11px;
+}
+
+.story-generate {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+}
+
+.story-generate-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.story-generate-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.story-generate-buttons .btn {
+    padding: 4px 10px;
+    font-size: 12px;
+}
+
+.story-generate-hint {
+    margin: 8px 0 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+}
+
+.story-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-height: 24px;
+    margin-top: 8px;
+}
+
+.story-status-row .btn {
+    padding: 2px 8px;
+    font-size: 11px;
+}
+
+.story-bible-status {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.story-bible-status.story-status-success {
+    color: var(--success, #4caf50);
+}
+
+.story-bible-status.story-status-error {
+    color: var(--danger, #ef4444);
 }
 
 /* Result line for the chapter outline import and export, under the editor header */
@@ -2750,7 +2828,11 @@ html.light-mode .backup-warning-banner,
         overflow: auto;
     }
 
+    /* The panel scrolls as one column on a phone, so the section keeps its
+       natural height instead of scrolling inside itself */
     .story-details {
+        max-height: none;
+        overflow: visible;
         padding: 8px 12px;
     }
 
