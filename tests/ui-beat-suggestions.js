@@ -111,6 +111,7 @@ run(async page => {
         return !app.beatSuggestionsBusy && app.beatSuggestions.length === 0;
     });
     assert.equal(await page.locator(ROW).count(), 0);
+    await page.waitForSelector(EMPTY, { state: 'visible' });
     assert.equal(await page.locator(EMPTY).isVisible(), true, 'and the shortlist says it is empty');
     assert.equal(await page.locator(INCLUDE_ALL).isVisible(), false);
     assert.deepEqual(await page.evaluate(({ sable, secondId }) => {
@@ -133,11 +134,11 @@ run(async page => {
         app.saveContextPanel();
     }, { firstId: first.id });
     await page.locator('.beat-input').fill('The bell rings.');
-    // Past the debounce, so the list is whatever that beat deserves.
-    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 900)));
+    // Reading the beat is a moment's work: wait for it to start and then stop,
+    // rather than for a stopwatch.
+    await page.waitForFunction(() => window.__test.getApp().beatSuggestionsBusy === true);
+    await page.waitForFunction(() => window.__test.getApp().beatSuggestionsBusy === false);
     assert.deepEqual(await suggestions(page), [], 'an unrelated beat gets nothing');
-    assert.equal(await page.evaluate(() => window.__test.getApp().beatSuggestionsBusy), false,
-        'and the panel is no longer reading it');
     assert.equal(await page.locator(EMPTY).isVisible(), true);
     assert.equal(await rowFor(page, 'Sable').count(), 0);
 
