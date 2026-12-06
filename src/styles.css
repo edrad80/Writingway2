@@ -1107,6 +1107,146 @@ body {
     white-space: nowrap;
 }
 
+/* Alternative next moves for the beat: one card each, to click into the beat box
+   (see src/modules/beat-brainstorm.js) */
+.brainstorm {
+    margin-top: 8px;
+    padding: 10px 12px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+}
+
+.brainstorm-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.brainstorm-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.brainstorm-busy {
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+
+.brainstorm-count {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.brainstorm-count select {
+    padding: 2px 4px;
+    font-size: 11px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-primary);
+}
+
+.brainstorm-head .btn {
+    padding: 4px 10px;
+    font-size: 11px;
+}
+
+.brainstorm-head .brainstorm-again {
+    margin-left: auto;
+}
+
+.brainstorm-status {
+    margin: 0 0 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.brainstorm-status.brainstorm-success {
+    color: var(--success);
+}
+
+.brainstorm-status.brainstorm-error {
+    color: var(--warning);
+}
+
+.brainstorm-empty {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-tertiary);
+}
+
+/* The cards scroll among themselves: the beat panel around them keeps its height */
+.brainstorm-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+    gap: 8px;
+    max-height: 34vh;
+    overflow-y: auto;
+}
+
+.brainstorm-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.brainstorm-card-used {
+    border-color: var(--accent);
+}
+
+.brainstorm-card-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.brainstorm-card-move {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--text-primary);
+}
+
+.brainstorm-card-use {
+    margin-top: auto;
+    align-self: flex-start;
+    padding: 4px 10px;
+    font-size: 11px;
+}
+
+.brainstorm-restore {
+    margin: 8px 0 0;
+}
+
+.brainstorm-restore-btn {
+    padding: 2px 0;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 11px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.brainstorm-restore-btn:hover {
+    color: var(--accent);
+}
+
 /* The prompt preview: what each part of the prompt costs, and the text itself */
 .prompt-preview-modal {
     width: 90%;

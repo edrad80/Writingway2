@@ -481,6 +481,9 @@
                     // (src/modules/draft-feedback.js).
                     feedbackAspects: Array.isArray(app.feedbackAspects) ? app.feedbackAspects : [],
                     feedbackScope: app.feedbackScope === 'chapter' ? 'chapter' : 'scene',
+                    // How many alternatives a brainstorm run asks for
+                    // (src/modules/beat-brainstorm.js).
+                    brainstormCount: app.brainstormCount === 5 ? 5 : 3,
                     tasks: app.aiTaskSettings,
                     providerEndpoints: providerEndpoints,
                     // Keys are only kept on this browser when the user asked for that
@@ -685,6 +688,7 @@
                         ? settings.feedbackAspects.slice()
                         : null;
                     app.feedbackScope = settings.feedbackScope === 'chapter' ? 'chapter' : 'scene';
+                    app.brainstormCount = Number(settings.brainstormCount) === 5 ? 5 : 3;
 
                     // Restore per-feature choices, keeping defaults for anything absent
                     const tasks = {};

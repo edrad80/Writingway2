@@ -2003,6 +2003,12 @@ document.addEventListener('alpine:init', () => {
                 // longer on screen.
                 this.feedbackNotes = [];
                 if (this.showDraftFeedback) await this.refreshFeedbackPreview();
+                // Cards were for the other scene's beat, and the beat the writer
+                // had before clicking one belongs to it too.
+                if (this.brainstormBusy && window.BeatBrainstorm) window.BeatBrainstorm.cancel(this);
+                this.brainstormCards = [];
+                this.brainstormPrevious = '';
+                this.brainstormStatus = '';
             },
 
             async moveSceneToChapter(sceneId, targetChapterId) {
@@ -2634,6 +2640,61 @@ document.addEventListener('alpine:init', () => {
                 this.feedbackCopied = copied;
                 clearTimeout(this.feedbackCopiedTimer);
                 this.feedbackCopiedTimer = setTimeout(() => { this.feedbackCopied = false; }, 1400);
+            },
+
+            // ---------------------------------------------------- brainstorm cards
+            // A few different things that could happen next, to pick from instead
+            // of the beat already in the box. See src/modules/beat-brainstorm.js.
+
+            async openBrainstorm() {
+                if (!window.BeatBrainstorm) return '';
+                this.showBrainstorm = true;
+                // Cards already on screen are about the beat in the box. Nothing
+                // on screen means the writer is asking for the first time.
+                if (!this.brainstormCards.length && !this.brainstormBusy) {
+                    return window.BeatBrainstorm.run(this);
+                }
+                return '';
+            },
+
+            // Hiding the strip keeps the cards: the button brings them back.
+            closeBrainstorm() {
+                if (this.brainstormBusy && window.BeatBrainstorm) window.BeatBrainstorm.cancel(this);
+                this.showBrainstorm = false;
+            },
+
+            // Cancelling keeps the strip: the cards that already arrived are still
+            // worth reading.
+            cancelBrainstorm() {
+                if (window.BeatBrainstorm) window.BeatBrainstorm.cancel(this);
+            },
+
+            async runBrainstorm() {
+                if (!window.BeatBrainstorm) return '';
+                return window.BeatBrainstorm.run(this);
+            },
+
+            async setBrainstormCount(value) {
+                this.brainstormCount = window.BeatBrainstorm
+                    ? window.BeatBrainstorm.chosenCount(this, value)
+                    : 3;
+                this.saveGenerationParams();
+            },
+
+            // Clicking a card puts it in the beat box, and the beat that was there
+            // is kept so it can be put back.
+            useBrainstormCard(card) {
+                if (window.BeatBrainstorm) window.BeatBrainstorm.use(this, card);
+            },
+
+            // Whether a card is the one in the beat box now, so the strip can say so
+            // without keeping a second copy of the answer.
+            brainstormCardInBeat(card) {
+                return !!window.BeatBrainstorm && window.BeatBrainstorm.isUsed(this, card);
+            },
+
+            restoreBrainstormBeat() {
+                if (window.BeatBrainstorm) window.BeatBrainstorm.restore(this);
             },
 
             // Resolve the prose prompt content by id: check in-memory prompts then fall back to DB read.

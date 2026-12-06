@@ -355,6 +355,17 @@ function createAppState() {
         feedbackTruncated: false,
         feedbackCharacters: 0,
 
+        // Alternative next moves for the beat: the cards on screen, the run in
+        // flight, and the beat the writer had before a card was used. See
+        // src/modules/beat-brainstorm.js.
+        showBrainstorm: false,
+        brainstormCards: [],
+        brainstormBusy: false,
+        brainstormStatus: '',
+        brainstormTone: '',
+        brainstormCount: 3,
+        brainstormPrevious: '',
+
         // ========== Available Models Per Provider ==========
         // Only models the provider still serves. A retired or deprecated model
         // belongs in RETIRED_MODELS in src/modules/ai-settings.js, which moves a

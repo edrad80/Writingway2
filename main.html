@@ -27,6 +27,8 @@
     <script defer src="src/modules/beat-suggestions.js"></script>
     <!-- Notes on a draft, against a checklist -->
     <script defer src="src/modules/draft-feedback.js"></script>
+    <!-- A few alternative next moves for a beat, as cards -->
+    <script defer src="src/modules/beat-brainstorm.js"></script>
     <script defer src="src/generation.js"></script>
     <script defer src="src/prompts.js"></script>
     <script defer src="src/ai.js"></script>
@@ -895,6 +897,52 @@
                             </span>
                         </div>
 
+                        <!-- A few different things that could happen next, each one a card
+                             to click into the beat box (src/modules/beat-brainstorm.js) -->
+                        <div class="brainstorm" x-show="showBrainstorm" x-cloak>
+                            <div class="brainstorm-head">
+                                <span class="brainstorm-title">What could happen next</span>
+                                <span class="brainstorm-busy" x-show="brainstormBusy">Thinking…</span>
+                                <label class="brainstorm-count" x-show="!brainstormBusy">
+                                    <span>Moves</span>
+                                    <select :value="brainstormCount" @change="setBrainstormCount($event.target.value)">
+                                        <option value="3">3</option>
+                                        <option value="5">5</option>
+                                    </select>
+                                </label>
+                                <button class="btn btn-secondary brainstorm-again" @click="runBrainstorm()"
+                                    :disabled="brainstormBusy || !beatInput"
+                                    x-text="brainstormCards.length ? 'Regenerate' : 'Brainstorm'"></button>
+                                <button class="btn btn-secondary" x-show="brainstormBusy"
+                                    @click="cancelBrainstorm()">Cancel</button>
+                                <button class="btn btn-secondary" x-show="!brainstormBusy"
+                                    @click="closeBrainstorm()">Hide</button>
+                            </div>
+                            <p class="brainstorm-status" :class="'brainstorm-' + brainstormTone"
+                                x-show="brainstormStatus" x-text="brainstormStatus"></p>
+                            <p class="brainstorm-empty"
+                                x-show="!brainstormBusy && !brainstormCards.length && !brainstormStatus">
+                                Write what you think happens next, then ask for alternatives. Clicking a card
+                                puts it in the beat box.
+                            </p>
+                            <div class="brainstorm-cards">
+                                <template x-for="(card, index) in brainstormCards" :key="index + ':' + card.text">
+                                    <div class="brainstorm-card"
+                                        :class="{ 'brainstorm-card-used': brainstormCardInBeat(card) }">
+                                        <div class="brainstorm-card-name" x-text="card.label"></div>
+                                        <p class="brainstorm-card-move" x-text="card.text"></p>
+                                        <button class="btn btn-secondary brainstorm-card-use"
+                                            @click="useBrainstormCard(card)"
+                                            x-text="brainstormCardInBeat(card) ? 'In the beat' : 'Use this'"></button>
+                                    </div>
+                                </template>
+                            </div>
+                            <p class="brainstorm-restore" x-show="brainstormPrevious">
+                                <button type="button" class="brainstorm-restore-btn"
+                                    @click="restoreBrainstormBeat()">Put my beat back</button>
+                            </p>
+                        </div>
+
                         <div class="beat-controls"
                             style="display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-bottom:0;">
                             <div class="beat-actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -956,6 +1004,12 @@
                                 <button class="btn btn-secondary" @click="showContextPanel = !showContextPanel"
                                     title="Context Panel" aria-label="Toggle context panel">
                                     Context Panel
+                                </button>
+
+                                <button class="btn btn-secondary brainstorm-open" @click="openBrainstorm()"
+                                    :disabled="!currentScene || aiStatus !== 'ready'"
+                                    title="Ask for a few different things that could happen next">
+                                    Brainstorm
                                 </button>
 
                                 <button class="btn btn-secondary" @click="previewPrompt"

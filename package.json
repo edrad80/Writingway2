@@ -10,7 +10,7 @@
         "dev": "node dev-server.js",
         "db:migrate": "node scripts/migrate.js",
         "smoke": "node tests/run-browser.js smoke",
-        "unit": "node tests/gen-buildPrompt.js && node tests/unit-labels.js && node --test tests/unit-stream.js tests/unit-ai-tasks.js tests/unit-compendium-csv.js tests/unit-outline-csv.js tests/unit-outline-manager.js tests/unit-chapter-draft.js tests/unit-context-budget.js tests/unit-model-budgets.js tests/unit-beat-suggestions.js tests/unit-draft-feedback.js tests/unit-story-details.js tests/unit-story-bible.js",
+        "unit": "node tests/gen-buildPrompt.js && node tests/unit-labels.js && node --test tests/unit-stream.js tests/unit-ai-tasks.js tests/unit-compendium-csv.js tests/unit-outline-csv.js tests/unit-outline-manager.js tests/unit-chapter-draft.js tests/unit-context-budget.js tests/unit-model-budgets.js tests/unit-beat-suggestions.js tests/unit-draft-feedback.js tests/unit-beat-brainstorm.js tests/unit-story-details.js tests/unit-story-bible.js",
         "test:api": "node --test tests/unit-api.js tests/unit-middleware.mjs",
         "ui": "node tests/run-browser.js ui",
         "test:server": "python3 -m unittest discover -s tests -p 'test_*.py'",

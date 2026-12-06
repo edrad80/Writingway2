@@ -59,6 +59,9 @@ It gives you:
 - Feedback on a draft
   A panel that reads the scene on screen, or its whole chapter, against a checklist of pacing, point of view, continuity, voice, dialogue and clarity, and streams back notes that quote the prose they are about. Nothing is rewritten.
 
+- Brainstorm cards for a beat
+  **Brainstorm** beside the beat asks for a handful of different things that could happen next and shows each one as a card: a short name and the move. Clicking a card puts it in the beat box, **Regenerate** asks for different ones, and the beat the writer already had can be put back.
+
 - Story bible generation
   Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted.
 
@@ -182,7 +185,7 @@ This is the best choice if you want the simplest setup.
 
 Features can each use their own provider and model instead of the default:
 
-- **Draft writing** — scene generation, continuation, and rewrites
+- **Draft writing** — scene generation, continuation and rewrites, and the brainstorm cards offered for a beat
 - **Chapter draft** — writing a whole chapter from its scenes
 - **Workshop chat** — replies in the workshop chat
 - **Draft feedback** — notes on a scene or chapter against a checklist
@@ -669,6 +672,34 @@ the **Draft feedback** provider and model, which can be pointed somewhere of its
 prose each scope reads and stopping a read, and `tests/ui-draft-feedback.js` covers the panel, the
 streamed notes, Copy, the checklist and the two ways a read is stopped.
 
+## Brainstorm cards for a beat
+
+**Brainstorm**, beside the beat box, asks for a few different things that could happen next and puts
+each one in the strip under the beat as a card: a short name and the move itself. The cards arrive as
+the answer is written, so the first one is readable before the last one exists.
+
+- **Use this** puts a card in the beat box. The move can then be edited, and **Generate Text** writes
+  from it like any other beat.
+- **The beat the writer had** is kept: **Put my beat back** returns it, and stays on offer until it is
+  used. Clicking a card that is already in the beat box changes nothing.
+- **Regenerate** asks again, telling the model which moves have already been offered, so the second
+  answer is not the first one repeated.
+- **Moves** asks for three cards or five, and the choice is kept with the rest of the AI settings.
+- **Cancel** stops a run and keeps the cards that already arrived; **Hide** closes the strip and keeps
+  them for the button to bring back.
+
+A run reads what a generation from the beat reads: the scene's title, point of view and summary, the
+story synopsis and genre, and the end of the scene's prose, which is where the next move has to start
+from. The cards are asked for in blocks of `NAME:` and `MOVE:` lines separated by a blank line, so one
+can be shown as soon as it is complete; an answer written as a numbered list instead is read as cards
+too. A card is capped in length rather than cut off mid-sentence, and an answer with no moves in it says
+so rather than leaving a blank strip. Nothing is written into the scene: a card is a suggestion until
+the writer generates from it. The cards use the **Draft writing** provider and model.
+
+`tests/unit-beat-brainstorm.js` covers the prompt, the cards read out of a half-written answer, what a
+run reads, and stopping one, and `tests/ui-brainstorm.js` covers the strip, the streamed cards, using
+one, regenerating, the count, and Cancel and Hide.
+
 ## Updates
 
 Writingway checks the latest commit on GitHub's `main` branch. If an update is available, download it from the app and restart with `start.bat` or `start.sh`. The launcher validates the staged archive and can restore the previous app files if installation fails or is interrupted. Project files, backup folders, and models are outside the update's install paths.
@@ -725,6 +756,7 @@ What is working now:
 - Model lists that keep up with the providers: each picker offers only models its provider still serves, and a saved model that has been retired moves on to the model that replaced it
 - Suggested context for a beat: the entries and scene summaries a beat probably needs, offered in the Context Panel with a reason and one click to include
 - Feedback on a draft: notes on the scene or its chapter against a checklist, each one quoting the prose, with Copy and Cancel
+- Brainstorm cards for a beat: a few different moves offered as click-to-use cards under the beat, with Regenerate, a three-or-five choice, and the writer's own beat kept
 - Braindump, story synopsis, genre and style, and their place in the prompt context
 - Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them
 - AI provider configuration
