@@ -31,6 +31,19 @@
         };
     }
 
+    // The panel is split in two halves, each with its own Main Menu entry:
+    // characters (with notes) on one side, worldbuilding (places, items, lore)
+    // on the other.
+    const PANEL_MODES = {
+        characters: { label: 'Compendium', categories: ['characters', 'notes'] },
+        worldbuilding: { label: 'Worldbuilding', categories: ['places', 'items', 'lore'] }
+    };
+
+    // An unknown mode falls back to the character half.
+    function panelMode(mode) {
+        return Object.prototype.hasOwnProperty.call(PANEL_MODES, mode) ? mode : 'characters';
+    }
+
     const CompendiumManager = {
         /**
          * Check if the current compendium entry has unsaved changes
@@ -130,6 +143,9 @@
                 case 'moveToCategory':
                     await this._doMoveCompendiumEntryToCategory(app, action.id, action.newCategory);
                     break;
+                case 'panel':
+                    await this._doOpenCompendium(app, action.mode);
+                    break;
             }
         },
 
@@ -184,21 +200,51 @@
         },
 
         /**
-         * Open the compendium panel and load initial data
+         * Open the compendium panel on one of its halves, or switch halves
          * @param {Object} app - Alpine app instance
+         * @param {string} [mode] - 'characters' (default) or 'worldbuilding'
          */
-        async openCompendium(app) {
-            // Toggle behavior: close if already open (with guard), otherwise open and load data
-            if (app.showCodexPanel) {
+        async openCompendium(app, mode) {
+            const wanted = panelMode(mode || app.codexPanelMode);
+            // Toggle behavior: the same half asked for again closes the panel
+            if (app.showCodexPanel && wanted === app.codexPanelMode) {
                 this.closeCompendium(app);
                 return;
             }
+            if (app.showCodexPanel) {
+                // Switching halves leaves the entry the other half was editing,
+                // so it goes through the same guard as closing the panel.
+                this.guardCompendiumAction(app, { type: 'panel', mode: wanted },
+                    () => this._doOpenCompendium(app, wanted));
+                return;
+            }
+            await this._doOpenCompendium(app, wanted);
+        },
+
+        /**
+         * Internal: show the panel on one half and load that half
+         * @param {Object} app - Alpine app instance
+         * @param {string} mode - 'characters' or 'worldbuilding'
+         */
+        async _doOpenCompendium(app, mode) {
+            const key = panelMode(mode);
+            app.codexPanelMode = key;
+            app.codexPanelLabel = PANEL_MODES[key].label;
+            app.codexPanelCategories = PANEL_MODES[key].categories;
             app.showCodexPanel = true;
-            // load counts
+            // The open entry belongs to the half it was opened from, and a search
+            // from the other half must not filter this one.
+            app.currentCompEntry = null;
+            app.compendiumOriginalEntry = null;
+            app.compendiumDirty = false;
+            app.compendiumFieldNames = [];
+            app.compendiumSaveStatus = '';
+            app.compendiumSearchQuery = '';
+            // Counts cover both halves; each list shows its own.
             await this.loadCompendiumCounts(app);
-            // Load entries for any already-open categories
+            // Load the entries of any category of this half that is expanded.
             for (const cat of app.openCompCategories) {
-                await this.refreshCategoryList(app, cat);
+                if (PANEL_MODES[key].categories.includes(cat)) await this.refreshCategoryList(app, cat);
             }
         },
 
@@ -296,7 +342,10 @@
         async createCompendiumEntry(app, category) {
             if (!app.currentProject) return;
 
-            const cat = category || app.compendiumCategories[0];
+            // Falls back to the first category of the half that is on screen.
+            const cat = category
+                || (app.codexPanelCategories && app.codexPanelCategories[0])
+                || app.compendiumCategories[0];
 
             this.guardCompendiumAction(app, { type: 'create', category: cat }, async () => {
                 await this._doCreateCompendiumEntry(app, cat);

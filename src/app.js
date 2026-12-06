@@ -1373,8 +1373,8 @@ document.addEventListener('alpine:init', () => {
             },
 
             // Compendium methods - delegated to CompendiumManager
-            async openCompendium() {
-                await window.CompendiumManager.openCompendium(this);
+            async openCompendium(mode) {
+                await window.CompendiumManager.openCompendium(this, mode);
             },
             async loadCompendiumCounts() {
                 await window.CompendiumManager.loadCompendiumCounts(this);

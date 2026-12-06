@@ -57,6 +57,16 @@ async function exportCsv(page, button) {
     return { name: download.suggestedFilename(), text: readFileSync(await download.path(), 'utf8') };
 }
 
+// The two sheets live in the two halves of the panel (characters, worldbuilding),
+// and each half offers the export of its own sheet.
+async function openPanel(page, mode) {
+    await page.evaluate(async wanted => {
+        const app = window.__test.getApp();
+        if (!app.showCodexPanel || app.codexPanelMode !== wanted) await app.openCompendium(wanted);
+    }, mode);
+    await page.waitForFunction(wanted => window.__test.getApp().codexPanelMode === wanted, mode);
+}
+
 // The compendium field inputs are Alpine-bound, so poll the database rather than
 // waiting on a page-side promise (a returned promise is truthy and resolves at once).
 async function waitForEntry(page, id, check) {
@@ -78,8 +88,10 @@ run(async page => {
     // Exporting a sheet with nothing in it says so instead of writing an empty file.
     await page.locator(EXPORT_CHARACTERS).click();
     assert.equal(await waitForNotice(page, 'No character entries to export yet'), 'No character entries to export yet');
+    await openPanel(page, 'worldbuilding');
     await page.locator(EXPORT_WORLD).click();
     assert.equal(await waitForNotice(page, 'No worldbuilding entries to export yet'), 'No worldbuilding entries to export yet');
+    await openPanel(page, 'characters');
 
     // A character written straight to the database, as an earlier import would have.
     const [clara] = await page.evaluate(async projectId => window.__test.seedCompendium(projectId, [{
@@ -170,7 +182,7 @@ run(async page => {
 
     // The panel lists the imported character, and the editor shows its columns.
     await entryTitle(page, 'characters', 'Nadia Cross').click();
-    await page.waitForFunction(() => window.__test.getApp().currentCompEntry.title === 'Nadia Cross');
+    await page.waitForFunction(() => window.__test.getApp().currentCompEntry?.title === 'Nadia Cross');
     assert.equal(await fieldInput(page, 'Motivations').inputValue(), 'Own the harbour');
     assert.equal((await page.locator(`${PANEL} .sheet-field-count`).textContent()).trim(), '20 / 21 filled');
 
@@ -184,7 +196,8 @@ run(async page => {
     await search.fill('');
     await page.waitForFunction(() => document.querySelectorAll('#compendium-panel .comp-entry').length === 2);
 
-    // ---- The worldbuilding sheet: places, items and lore ----
+    // ---- The worldbuilding sheet: places, items and lore, in the other half ----
+    await openPanel(page, 'worldbuilding');
 
     // A place, an item and a lore entry, one of them with a column the sheet
     // does not have.
@@ -258,7 +271,7 @@ run(async page => {
     // A place opens with the columns a setting uses, and a new Role re-reads them.
     await page.locator(`${PANEL} .comp-category`, { hasText: 'places' }).click();
     await entryTitle(page, 'places', 'The Folkestone Tunnel').click();
-    await page.waitForFunction(() => window.__test.getApp().currentCompEntry.title === 'The Folkestone Tunnel');
+    await page.waitForFunction(() => window.__test.getApp().currentCompEntry?.title === 'The Folkestone Tunnel');
     assert.deepEqual(await page.locator(`${PANEL} .sheet-field-name`).allTextContents(),
         ['Role', 'Other Names', 'Sensory Description', 'Location']);
     assert.equal((await page.locator(`${PANEL} .sheet-field-count`).textContent()).trim(), '1 / 4 filled');
@@ -281,9 +294,10 @@ run(async page => {
     await page.evaluate(() => { window.confirm = window.__confirm; });
 
     // An entry of a category with no sheet has no sheet columns to edit.
+    await openPanel(page, 'characters');
     await page.locator(`${PANEL} .comp-category`, { hasText: 'notes' })
         .locator('button:has-text("New Entry")').click();
-    await page.waitForFunction(() => window.__test.getApp().currentCompEntry.category === 'notes');
+    await page.waitForFunction(() => window.__test.getApp().currentCompEntry?.category === 'notes');
     assert.equal(await page.locator(`${PANEL} .sheet-fields`).count(), 0);
     assert.equal(await page.locator(`${PANEL} .sheet-field-row`).count(), 0);
 

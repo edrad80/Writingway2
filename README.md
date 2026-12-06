@@ -42,7 +42,7 @@ It gives you:
   On a phone the sidebar becomes an off-canvas drawer opened from a **Scenes** button, and the editor, beat panel and workshop get the full screen width instead of a squeezed column.
 
 - Compendium CSV
-  Compendium characters and worldbuilding (places, items and lore) can be exported to a CSV sheet and imported back, one column per field, so a spreadsheet and the app stay in step.
+  Compendium characters and worldbuilding (places, items and lore) can be exported to a CSV sheet and imported back, one column per field, so a spreadsheet and the app stay in step. Characters and worldbuilding are separate panels, one Main Menu entry each.
 
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
@@ -271,14 +271,28 @@ These appear in the backup provider selector, but are not functional yet:
 - OneDrive
 - Google Drive
 
-## Compendium CSV
+## Compendium and worldbuilding
 
-The Compendium exchanges entries with spreadsheets. The panel header offers:
+The Compendium is a slide-over panel with two halves, one Main Menu entry each:
 
-- **Export Characters** downloads every entry of the `characters` category as `<project> characters.csv`.
-- **Export Worldbuilding** downloads every `places`, `items` and `lore` entry as
-  `<project> worldbuilding.csv`, in one table.
-- **Import CSV** reads either file back.
+- **📚 Compendium** holds `characters` and `notes`.
+- **🌍 Worldbuilding** holds `places`, `items` and `lore`.
+
+Each half lists, searches and creates only its own categories, so a place is never listed beside a
+character, and **Options → Move to** only offers the categories of the half that is open. The project
+name at the top of the sidebar toggles the half that was open last, and the two entries in the Main
+Menu switch between them. Asking for the other half, or closing the panel, while an entry has
+unsaved edits asks first, the same as leaving an entry.
+
+### Compendium CSV
+
+The Compendium exchanges entries with spreadsheets. The header of each half offers:
+
+- **Export Characters** in the Compendium half downloads every entry of the `characters` category as
+  `<project> characters.csv`.
+- **Export Worldbuilding** in the worldbuilding half downloads every `places`, `items` and `lore`
+  entry as `<project> worldbuilding.csv`, in one table.
+- **Import CSV** in either half reads either file back.
 
 Both sheets have the same shape: one row per entry, one column per field. Each column is its own text
 field on the entry, so a sheet round trips instead of being flattened into one block of prose.
@@ -322,8 +336,8 @@ hidden. Changing `Role` changes the columns on screen, not the panel the entry i
 A worldbuilding row is filed by its `Role`. A role the app does not know falls back to the columns
 the row fills (`Location` or `Sensory Description` means places, `Who owns this item` means items,
 `What happened` means lore, and lore is the catch-all). The app's own `Category` column wins where a
-file has one, so an entry moved between panels in the app is not moved back by re-importing a sheet
-that still carries the old role, and the import reports how many rows disagreed.
+file has one, so an entry moved to another category in the app is not moved back by re-importing a
+sheet that still carries the old role, and the import reports how many rows disagreed.
 
 On import, a row whose `Name` already exists in the same category updates that entry and every other
 row creates a new one. The app asks first and says how many entries it will create and replace, and
@@ -332,8 +346,10 @@ RFC 4180 CSV, so quoted commas, escaped quotes, embedded newlines and CRLF line 
 the app writes CRLF too. A column outside the sheet's own list is kept as a field, exported after the
 standard columns and offered in the editor, so extra columns survive a round trip.
 
-`tests/unit-compendium-csv.js` covers both formats and the mapping, and
-`tests/ui-compendium-csv.js` covers the buttons, the field editor and the import merge.
+`tests/unit-compendium-csv.js` covers both formats and the mapping,
+`tests/ui-compendium-csv.js` covers the buttons, the field editor and the import merge, and
+`tests/ui-compendium-panels.js` covers the two Main Menu entries, the categories each half shows and
+the guard when switching halves with unsaved edits.
 
 ## Updates
 

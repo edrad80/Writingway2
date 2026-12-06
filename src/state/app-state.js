@@ -199,6 +199,11 @@ function createAppState() {
 
         // ========== Compendium State ==========
         compendiumCategories: ['characters', 'places', 'items', 'lore', 'notes'],
+        // The panel is split in two halves, one Main Menu entry each: characters
+        // (with notes) on one side, worldbuilding (places, items, lore) on the other.
+        codexPanelMode: 'characters',
+        codexPanelLabel: 'Compendium',
+        codexPanelCategories: ['characters', 'notes'],
         compendiumCounts: {},
         openCompCategories: [], // Array of open category names (supports multiple)
         compendiumLists: {}, // Object mapping category -> entries array
