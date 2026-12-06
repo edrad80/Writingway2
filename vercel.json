@@ -1,0 +1,8 @@
+{
+    "rewrites": [
+        { "source": "/", "destination": "/main.html" }
+    ],
+    "functions": {
+        "api/ai.js": { "maxDuration": 60, "memory": 1024 }
+    }
+}

@@ -3,9 +3,10 @@ const { run } = require('./browser-fixture');
 
 run(async page => {
     assert.deepEqual(await page.evaluate(() => ({
-        database: typeof Dexie,
+        database: typeof db,
+        tables: db.tables.length,
         archive: typeof JSZip,
         appReady: window.__test.getApp().appReady
-    })), { database: 'function', archive: 'function', appReady: true });
+    })), { database: 'object', tables: 9, archive: 'function', appReady: true });
     console.log('Offline assets and application startup passed.');
 });

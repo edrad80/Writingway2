@@ -18,11 +18,14 @@ run(async page => {
         const app = window.__test.getApp();
         await db.scenes.update(second.id, { summary: 'Keep this summary' });
         app.currentScene.content = 'Failed manual save';
-        const rejectSceneWrite = () => { throw new Error('Injected metadata write failure'); };
-        db.scenes.hook('updating').subscribe(rejectSceneWrite);
+        // Simulate a failed atomic save by making the endpoint error once.
+        const realFetch = window.fetch;
+        window.fetch = (url, options) => String(url).endsWith('/api/scene-save')
+            ? Promise.resolve(Response.json({ ok: false, error: 'Injected metadata write failure' }, { status: 500 }))
+            : realFetch(url, options);
         let failed;
         try { failed = await app.saveScene(); }
-        finally { db.scenes.hook('updating').unsubscribe(rejectSceneWrite); }
+        finally { window.fetch = realFetch; }
         const status = app.saveStatus;
         const oldText = (await db.content.get(second.id)).text;
         const oldSummary = (await db.scenes.get(second.id)).summary;
@@ -37,30 +40,34 @@ run(async page => {
     });
 
     const disk = await page.evaluate(async () => {
-        const realFetch = window.fetch;
-        let request = null;
-        window.fetch = (url, options) => {
-            if (url !== '/api/save-project') return realFetch(url, options);
-            request = JSON.parse(options.body);
-            return Promise.resolve(Response.json({ ok: true, path: 'projects/test.json' }));
-        };
-        try {
-            const app = window.__test.getApp();
-            const rejectSnapshot = db.chapters.where;
-            db.chapters.where = () => { throw new Error('Injected project read failure'); };
-            let failure;
-            try { failure = await FileSystemSave.saveCurrentProject(app); }
-            finally { db.chapters.where = rejectSnapshot; }
-            const sentOnFailure = request !== null;
-            const saved = await FileSystemSave.saveCurrentProject(app);
-            return { sentOnFailure, failed: !failure.ok, saved: saved.ok, count: request.scenes.length,
-                text: Object.values(request.sceneContents) };
-        } finally {
-            window.fetch = realFetch;
+        const app = window.__test.getApp();
+        const realWhere = db.chapters.where;
+        db.chapters.where = () => { throw new Error('Injected project read failure'); };
+        let failure;
+        try { failure = await FileSystemSave.saveCurrentProject(app); }
+        finally { db.chapters.where = realWhere; }
+
+        const realCreate = URL.createObjectURL;
+        const realRevoke = URL.revokeObjectURL;
+        const realClick = HTMLAnchorElement.prototype.click;
+        let blob = null;
+        let filename = '';
+        URL.createObjectURL = value => { blob = value; return 'blob:test'; };
+        URL.revokeObjectURL = () => {};
+        HTMLAnchorElement.prototype.click = function () { filename = this.download; };
+        let saved;
+        try { saved = await FileSystemSave.saveCurrentProject(app); }
+        finally {
+            URL.createObjectURL = realCreate;
+            URL.revokeObjectURL = realRevoke;
+            HTMLAnchorElement.prototype.click = realClick;
         }
+        const data = blob ? JSON.parse(await blob.text()) : null;
+        return { failed: !failure.ok, saved: saved.ok, filename, count: data ? data.scenes.length : 0,
+            text: data ? Object.values(data.sceneContents) : [] };
     });
     assert.deepEqual(disk, {
-        sentOnFailure: false, failed: true, saved: true, count: 2,
+        failed: true, saved: true, filename: `Test-manuscript--${project.id}.json`, count: 2,
         text: ['Changed before switching.', 'Failed manual save']
     });
 

@@ -5,6 +5,13 @@
         return !!(app && app.runtimeInfo && app.runtimeInfo.localAIAvailable);
     }
 
+    // Providers whose keys live on the hosted server, or that need no key.
+    function keyless(app) {
+        if (app.aiProvider === 'lmstudio') return true;
+        return !!(app.runtimeInfo && app.runtimeInfo.hosted) &&
+            (app.aiProvider === 'anthropic' || app.aiProvider === 'deepseek');
+    }
+
     const AISettings = {
         /**
          * Fetch available models from the current provider
@@ -13,7 +20,7 @@
         async fetchProviderModels(app) {
             // Fetch available models from the current provider
             // LM Studio doesn't require an API key
-            if (app.aiMode !== 'api' || (!app.aiApiKey && app.aiProvider !== 'lmstudio')) return;
+            if (app.aiMode !== 'api' || (!app.aiApiKey && !keyless(app))) return;
             if (app.fetchingModels) return; // Prevent duplicate fetches
 
             try {
@@ -71,6 +78,9 @@
                 } else if (app.aiProvider === 'anthropic') {
                     // Anthropic doesn't have a public models API, keep hardcoded list
                     // (Their models are well-known and don't change often)
+                    app.modelsFetched = true;
+                } else if (app.aiProvider === 'deepseek') {
+                    // DeepSeek doesn't expose a models list, keep the known names
                     app.modelsFetched = true;
                 } else if (app.aiProvider === 'google') {
                     // Google AI doesn't have a public models list API for free tier
@@ -284,7 +294,7 @@
                     }
                 } else {
                     // Test API connection (basic validation)
-                    if (!app.aiApiKey && app.aiProvider !== 'lmstudio') {
+                    if (!app.aiApiKey && !keyless(app)) {
                         throw new Error('API key is required');
                     }
                     if (!app.aiModel && app.aiProvider !== 'lmstudio') {
@@ -337,8 +347,8 @@
                     app.useProviderDefaults = settings.useProviderDefaults || false;
                     app.forceNonStreaming = settings.forceNonStreaming || false;
 
-                    // Fetch fresh model list if we have API credentials (or LM Studio which doesn't need a key)
-                    if (app.aiMode === 'api' && (app.aiApiKey || app.aiProvider === 'lmstudio')) {
+                    // Fetch fresh model list if we have API credentials (or a keyless provider)
+                    if (app.aiMode === 'api' && (app.aiApiKey || keyless(app))) {
                         await this.fetchProviderModels(app);
                     }
 

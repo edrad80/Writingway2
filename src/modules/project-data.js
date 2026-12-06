@@ -1,30 +1,36 @@
-// Shared project-scoped IndexedDB operations for snapshots, restores and deletion.
+// Shared project-scoped operations for snapshots, restores and deletion.
+// Snapshots are assembled from the remote store; the mutating operations
+// (restore, delete) run atomically on the server.
 (function () {
     const collections = ['chapters', 'scenes', 'compendium', 'prompts', 'codex', 'promptHistory', 'workshopSessions'];
     const projectRows = (name, id) => db[name].where('projectId').equals(id);
-    const tables = () => [db.projects, db.content, ...collections.map(name => db[name])];
 
     async function snapshot(projectId) {
-        return db.transaction('r', tables(), async () => {
-            const project = await db.projects.get(projectId);
-            if (!project) throw new Error('Project not found');
-            const data = { version: '2.1-filesystem', exportedAt: new Date().toISOString(), project };
-            for (const name of collections) {
-                const rows = projectRows(name, projectId);
-                data[name] = ['chapters', 'scenes'].includes(name) ? await rows.sortBy('order') : await rows.toArray();
-            }
-            const content = await db.content.bulkGet(data.scenes.map(scene => scene.id));
-            data.sceneContents = Object.fromEntries(data.scenes.map((scene, index) => [scene.id, content[index]?.text ?? '']));
-            return data;
+        const project = await db.projects.get(projectId);
+        if (!project) throw new Error('Project not found');
+        const data = { version: '2.1-filesystem', exportedAt: new Date().toISOString(), project };
+        for (const name of collections) {
+            const rows = projectRows(name, projectId);
+            data[name] = ['chapters', 'scenes'].includes(name) ? await rows.sortBy('order') : await rows.toArray();
+        }
+        const content = await db.content.bulkGet(data.scenes.map(scene => scene.id));
+        data.sceneContents = Object.fromEntries(data.scenes.map((scene, index) => [scene.id, content[index]?.text ?? '']));
+        return data;
+    }
+
+    async function post(endpoint, payload) {
+        const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
         });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) throw new Error(result.error || `Request failed (HTTP ${response.status})`);
+        return result;
     }
 
     async function remove(projectId) {
-        return db.transaction('rw', tables(), async () => {
-            await db.content.bulkDelete(await projectRows('scenes', projectId).primaryKeys());
-            for (const name of collections) await projectRows(name, projectId).delete();
-            await db.projects.delete(projectId);
-        });
+        return post('/api/project-delete', { projectId });
     }
 
     async function restore(projectId, data) {
@@ -33,7 +39,6 @@
             !data.sceneContents || typeof data.sceneContents !== 'object' || Array.isArray(data.sceneContents)) {
             throw new Error('Backup data is incomplete or belongs to a different project');
         }
-        const rows = [];
         for (const name of collections) {
             if (!Object.hasOwn(data, name)) continue;
             const records = data[name];
@@ -43,7 +48,6 @@
                 new Set(records.map(row => row.id)).size !== records.length) {
                 throw new Error(`Invalid ${name} in backup`);
             }
-            rows.push([name, records]);
         }
 
         const ids = new Set(data.scenes.map(scene => String(scene.id)));
@@ -52,21 +56,7 @@
             throw new Error('Backup scene contents do not match its scenes');
         }
 
-        await db.transaction('rw', tables(), async () => {
-            const existingScenes = await projectRows('scenes', projectId).toArray();
-            const updatedAt = Math.max(Date.now(), ...existingScenes.map(scene => (scene.updatedAt || 0) + 1));
-            await db.content.bulkDelete(existingScenes.map(scene => scene.id));
-            for (const [name, records] of rows) {
-                await projectRows(name, projectId).delete();
-                // add, rather than put, so an ID collision with another project aborts the restore.
-                await db[name].bulkAdd(records.map(row => ({ ...row, updatedAt })));
-            }
-            await db.content.bulkAdd(data.scenes.map(({ id }) => {
-                const text = data.sceneContents[id];
-                return { sceneId: id, text, wordCount: text.trim() ? text.trim().split(/\s+/).length : 0, updatedAt };
-            }));
-            await db.projects.put({ ...data.project, updatedAt });
-        });
+        return post('/api/project-restore', { projectId, data });
     }
 
     window.ProjectData = { snapshot, remove, restore };

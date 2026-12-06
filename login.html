@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Writingway 2.0 - Sign in</title>
+    <style>
+        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, #1a1f2e 0%, #2d1b3d 100%); color: #f0f0f0;
+            font-family: system-ui, -apple-system, sans-serif; }
+        form { width: min(360px, 90vw); background: #232323; border: 1px solid rgba(74,158,255,0.25);
+            border-radius: 14px; padding: 32px; box-shadow: 0 30px 80px rgba(0,0,0,0.55); }
+        h1 { margin: 0 0 20px 0; font-size: 24px; color: #4a9eff; }
+        input { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px;
+            border: 1px solid #3a3a3a; background: #1a1a1a; color: #f0f0f0; font-size: 15px; }
+        button { width: 100%; margin-top: 16px; padding: 10px; border: none; border-radius: 8px;
+            background: #4a9eff; color: white; font-size: 15px; font-weight: 600; cursor: pointer; }
+        p { min-height: 18px; margin: 12px 0 0 0; font-size: 13px; color: #ff8a80; }
+    </style>
+</head>
+
+<body>
+    <form id="login">
+        <h1>Writingway</h1>
+        <input id="password" type="password" placeholder="Password" autocomplete="current-password" autofocus>
+        <button type="submit">Sign in</button>
+        <p id="error"></p>
+    </form>
+    <script>
+        document.getElementById('login').addEventListener('submit', async event => {
+            event.preventDefault();
+            const error = document.getElementById('error');
+            error.textContent = '';
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: document.getElementById('password').value })
+            });
+            if (response.ok) {
+                window.location.href = '/';
+            } else {
+                const result = await response.json().catch(() => ({}));
+                error.textContent = result.error || 'Sign in failed';
+            }
+        });
+    </script>
+</body>
+
+</html>

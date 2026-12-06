@@ -28,24 +28,23 @@
         const task = (pending.get(key) || Promise.resolve()).then(async () => {
             try {
                 async function commit(overwrite) {
-                    return db.transaction('rw', db.scenes, db.content, async () => {
-                        const previous = await db.scenes.get(scene.id);
-                        const content = await db.content.get(scene.id);
-                        if (!previous) throw new Error('Scene no longer exists');
-                        const conflict =
-                            (scene.loadedUpdatedAt != null && previous.updatedAt > scene.loadedUpdatedAt) ||
-                            (scene.contentLoadedUpdatedAt != null && content?.updatedAt > scene.contentLoadedUpdatedAt);
-                        if (conflict && !overwrite) return null;
-
-                        const updatedAt = Math.max(Date.now(), (previous.updatedAt || 0) + 1, (content?.updatedAt || 0) + 1);
-                        const modified = new Date();
-                        const patch = { ...settings, modified, updatedAt, wordCount };
-                        if (mentions.length) patch.mentionedEntries = mentions;
-                        if (previous.summary && (content?.text || '') !== text) patch.summaryStale = true;
-                        await db.content.put({ ...content, sceneId: scene.id, text, wordCount, modified, updatedAt });
-                        await db.scenes.update(scene.id, patch);
-                        return { ...previous, ...patch };
+                    const response = await fetch('/api/scene-save', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            sceneId: scene.id,
+                            text,
+                            settings,
+                            mentions,
+                            loadedUpdatedAt: scene.loadedUpdatedAt,
+                            contentLoadedUpdatedAt: scene.contentLoadedUpdatedAt,
+                            overwrite
+                        })
                     });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok || !result.ok) throw new Error(result.error || `Save failed (HTTP ${response.status})`);
+                    if (result.conflict) return null;
+                    return result.scene;
                 }
 
                 let saved = await commit(false);

@@ -21,7 +21,9 @@
     }
 
     function providerAvailable(provider) {
-        return provider === 'github' || provider === 'local';
+        // The hosted app has no writable local filesystem, so only GitHub Gist
+        // backups are offered.
+        return provider === 'github';
     }
 
     const BackupManager = {
@@ -439,7 +441,7 @@
                 if (!saved) return;
 
                 const settings = JSON.parse(saved);
-                app.backupProvider = settings.provider || 'github';
+                app.backupProvider = providerAvailable(settings.provider) ? settings.provider : 'github';
                 app.backupEnabled = settings.enabled || false;
                 app.githubToken = settings.token || '';
                 app.rememberGitHubToken = !!settings.token;

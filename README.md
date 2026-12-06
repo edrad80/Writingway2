@@ -41,6 +41,52 @@ It gives you:
 - In-app update staging
   Writingway can detect newer builds, download an update, stage it locally, and apply it the next time you restart from the launcher.
 
+## Hosted deployment (Vercel + Postgres)
+
+Writingway can also run as a hosted web app. In this mode the browser talks to
+serverless API routes instead of IndexedDB, projects live in Postgres, and a
+single password protects the whole app.
+
+### What changes when hosted
+
+- Data is stored in Postgres (schema in `api/_lib/store.js`), not IndexedDB.
+- Saving a scene, deleting a project, and restoring a project snapshot run as
+  atomic server transactions (`/api/scene-save`, `/api/project-delete`,
+  `/api/project-restore`).
+- Anthropic and DeepSeek calls go through `/api/ai`, so their API keys stay on
+  the server and never reach the browser.
+- Local GGUF/llama.cpp, the in-app updater, and local versioned backups are not
+  available. The disk button now downloads a project JSON backup you can
+  re-import.
+
+### Deploy steps
+
+1. Create a Postgres database (for example, Neon through the Vercel dashboard).
+2. Set these environment variables in Vercel:
+
+   ```text
+   DATABASE_URL      Postgres connection string
+   APP_PASSWORD      password for the app
+   SESSION_SECRET    optional signing secret (defaults to APP_PASSWORD)
+   ANTHROPIC_API_KEY optional, enables Anthropic
+   DEEPSEEK_API_KEY  optional, enables DeepSeek
+   ```
+
+3. Deploy the repository. Vercel serves the static app and the `api/` functions.
+4. Create the tables once by running `npm run db:migrate` with `DATABASE_URL`
+   set, or deploy first and hit the app; the schema is created on first request.
+
+### Run the hosted stack locally
+
+```bash
+npm install
+npm run db:migrate   # optional; only needed with a real DATABASE_URL
+npm run dev          # serves http://127.0.0.1:8000
+```
+
+Without `DATABASE_URL`, `npm run dev` uses an embedded PGlite database, which is
+also what the browser tests use. Set `APP_PASSWORD` to exercise the sign-in gate.
+
 ## Requirements
 
 ### All platforms
@@ -122,11 +168,20 @@ The launchers do a few important things for you:
 
 Use the launcher scripts instead of opening `main.html` directly.
 
+> Note: the current app stores data through the API (`/api/db`, `/api/scene-save`,
+> ...). For local development use `npm run dev`, which serves the same API with an
+> embedded PGlite database. The Python launcher (`start.sh` / `start.bat` and
+> `tools/writingway-server.py`) predates the hosted rewrite and is kept for
+> reference only; it does not implement the new API.
+
 ## Saving and backups
 
 ### Manual project save
 
-The disk save button writes the current project snapshot to the `projects/` folder through the local app server.
+The disk button downloads a project snapshot (`.json`) from the browser. Re-import
+it from the project library with the "Import project" action. On the hosted app
+there is no writable server filesystem, so this download replaces the old
+server-side write to the `projects/` folder.
 
 ### Local versioning backup
 
@@ -181,10 +236,13 @@ This repo includes a small test setup in `package.json`.
 Available scripts:
 
 ```bash
+npm run dev         # local server (Node + PGlite), also the hosted API
+npm run db:migrate  # create the Postgres schema (needs DATABASE_URL)
 npm run smoke
 npm run unit
+npm run test:api    # API/auth/atomic-endpoint tests
 npm run ui
-npm test
+npm run test
 ```
 
 ## Current status

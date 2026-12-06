@@ -2,7 +2,6 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const readline = require('node:readline');
 
-const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 const smoke = ['smoke.js'];
 const ui = ['ui-generation.js', 'ui-generation-retry.js', 'ui-move-scene.js', 'ui-sidebar.js',
     'ui-projects.js', 'unit-compendium.js', 'unit-normalizeOrders.js', 'unit-saveScene.js', 'ui-project-data.js'];
@@ -29,9 +28,9 @@ function waitForServer(server) {
 }
 
 async function run() {
-    const server = process.env.APP_URL ? null : spawn(python, [
-        '-c', "import runpy, sys; sys.path.insert(0, 'tools'); runpy.run_path('tools/writingway-server.py')['main'](0)"
-    ], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const server = process.env.APP_URL ? null : spawn(process.execPath, [
+        path.join(__dirname, '..', 'dev-server.js')
+    ], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PORT: '0' } });
     try {
         const url = process.env.APP_URL || await waitForServer(server);
         for (const script of scripts) {

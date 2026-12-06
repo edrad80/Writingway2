@@ -198,6 +198,7 @@
 
         const temp = temperature || 0.8;
         const maxTok = maxTokens || 300;
+        const hosted = !!(app?.runtimeInfo?.hosted);
 
         // Check if user has explicitly forced non-streaming mode
         const userForcedNonStreaming = app?.forceNonStreaming || false;
@@ -310,6 +311,23 @@
                 body.temperature = temp;
                 body.max_tokens = maxTok;
             }
+        } else if (provider === 'deepseek') {
+            // DeepSeek uses an OpenAI-compatible API
+            url = 'https://api.deepseek.com/chat/completions';
+            headers = {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`
+            };
+            body = {
+                model: model || 'deepseek-chat',
+                messages: messages,
+                stream: !shouldDisableStreaming
+            };
+            // Only include temperature/max_tokens if not using provider defaults
+            if (!useProviderDefaults) {
+                body.temperature = temp;
+                body.max_tokens = maxTok;
+            }
         } else if (provider === 'lmstudio') {
             // LM Studio uses OpenAI-compatible API
             // Normalize endpoint: strip trailing slashes and any /v1/* paths
@@ -345,6 +363,18 @@
                 body.temperature = temp;
                 body.max_tokens = maxTok;
             }
+        }
+
+        // Hosted deployments route keyed providers through the server so the
+        // API keys never reach the browser.
+        if (hosted && (provider === 'anthropic' || provider === 'deepseek')) {
+            const response = await fetch('/api/ai', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ provider, body }),
+                signal
+            });
+            return readResponse(response, provider === 'anthropic' ? 'anthropic' : 'openai', onToken, signal);
         }
 
         if (!url) throw new Error('Configure a generation endpoint in AI Settings');

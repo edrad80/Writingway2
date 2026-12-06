@@ -233,7 +233,6 @@ function createAppState() {
         backupProvider: 'github',
         backupProviderOptions: [
             { id: 'github', name: 'GitHub Gist', available: true },
-            { id: 'local', name: 'Local Versioning', available: true },
             { id: 'onedrive', name: 'OneDrive', available: false },
             { id: 'gdrive', name: 'Google Drive', available: false }
         ],
@@ -266,6 +265,10 @@ function createAppState() {
                 { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', recommended: true },
                 { id: 'claude-3-5-haiku-20241022', name: 'Claude 3.5 Haiku' },
                 { id: 'claude-3-opus-20240229', name: 'Claude 3 Opus' }
+            ],
+            deepseek: [
+                { id: 'deepseek-chat', name: 'DeepSeek Chat', recommended: true },
+                { id: 'deepseek-reasoner', name: 'DeepSeek Reasoner' }
             ],
             openai: [
                 { id: 'gpt-4o', name: 'GPT-4o', recommended: true },

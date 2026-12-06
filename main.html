@@ -6,7 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Writingway 2.0</title>
     <!-- Note: This file should be named main.html and opened via start.bat -->
-    <script src="src/vendor/dexie.min.js"></script>
     <script src="src/vendor/jszip.min.js"></script>
     <!-- Phase 1 Refactoring: Database and test helpers extracted -->
     <script defer src="src/db.js"></script>
@@ -280,9 +279,9 @@
                         <div style="position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:8px;">
                             <button class="btn btn-secondary" @click.stop="saveProjectToDisk()"
                                 :disabled="!currentProject || filesystemSaving"
-                                :title="filesystemSaving ? 'Saving project to disk...' : 'Save current project to disk'"
+                                :title="filesystemSaving ? 'Preparing download...' : 'Download project backup (.json)'"
                                 style="padding:6px 12px;font-size:18px;min-width:44px;"
-                                aria-label="Save current project to disk">
+                                aria-label="Download project backup">
                                 <span x-show="!filesystemSaving">💾</span>
                                 <span x-show="filesystemSaving">…</span>
                             </button>
@@ -1307,6 +1306,7 @@
                             style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
                             <option value="openrouter">OpenRouter (Multi-model, has free options)</option>
                             <option value="anthropic">Anthropic (Claude)</option>
+                            <option value="deepseek">DeepSeek</option>
                             <option value="openai">OpenAI (GPT)</option>
                             <option value="google">Google AI (Gemini)</option>
                             <option value="nanogpt">NanoGPT (nano-gpt.com)</option>
@@ -1315,7 +1315,14 @@
                         </select>
                     </div>
 
-                    <div x-show="aiProvider !== 'lmstudio'" style="margin-bottom:16px;">
+                    <div x-show="runtimeInfo.hosted" style="margin-bottom:16px;padding:10px;background:rgba(76,175,80,0.1);border:1px solid rgba(76,175,80,0.25);border-radius:6px;">
+                        <p style="font-size:12px;color:var(--text-secondary);margin:0;line-height:1.5;">
+                            This hosted instance provides the Anthropic and DeepSeek keys on the server.
+                            Pick a provider and model below; no API key is needed here.
+                        </p>
+                    </div>
+
+                    <div x-show="aiProvider !== 'lmstudio' && !(runtimeInfo.hosted && (aiProvider === 'anthropic' || aiProvider === 'deepseek'))" style="margin-bottom:16px;">
                         <label
                             style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text-primary);">API
                             Key</label>
@@ -1360,7 +1367,7 @@
                                 style="display:block;font-size:13px;font-weight:600;color:var(--text-primary);">Model</label>
                             <button class="btn btn-secondary" @click="fetchProviderModels()"
                                 x-show="aiProvider !== 'nanogpt' && aiProvider !== 'custom'"
-                                :disabled="(aiProvider !== 'lmstudio' && !aiApiKey) || fetchingModels" style="font-size:11px;padding:4px 8px;"
+                                :disabled="(aiProvider !== 'lmstudio' && !aiApiKey && !(runtimeInfo.hosted && (aiProvider === 'anthropic' || aiProvider === 'deepseek'))) || fetchingModels" style="font-size:11px;padding:4px 8px;"
                                 title="Refresh available models from provider">
                                 <span x-show="!fetchingModels">🔄 Refresh</span>
                                 <span x-show="fetchingModels">⏳ Loading...</span>

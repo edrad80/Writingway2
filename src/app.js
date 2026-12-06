@@ -239,8 +239,9 @@ document.addEventListener('alpine:init', () => {
 
                 this.updateLoadingScreen(70, 'Loading features...', 'Setting up text-to-speech and updates...');
 
-                // Check for updates on startup (silent mode)
-                if (window.UpdateChecker) {
+                // Check for updates on startup (silent mode). Hosted deployments
+                // update through git, so the in-app updater is skipped there.
+                if (window.UpdateChecker && !this.runtimeInfo.hosted) {
                     setTimeout(() => window.UpdateChecker.checkAndNotify(this, true), 2000);
                 }
 

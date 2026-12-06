@@ -119,13 +119,11 @@ window.__forceSave = async function () {
 
 window.__dumpWritingway = async function () {
     try {
-        const d = window.db || new Dexie('WritingwayDB');
-        await d.open();
+        const d = window.db;
         console.log('projects:', await d.projects.toArray());
         console.log('chapters:', await d.chapters.toArray());
         console.log('scenes:', await d.scenes.toArray());
         console.log('content:', await d.content.toArray());
-        d.close();
     } catch (e) {
         console.error('dump err', e);
     }
