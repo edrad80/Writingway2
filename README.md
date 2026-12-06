@@ -102,6 +102,11 @@ single password protects the whole app.
 - Local GGUF/llama.cpp, the in-app updater, and local versioned backups are not
   available. Get a project JSON backup from **Main Menu → Download Backup
   (.json)** and re-import it later.
+- The hosted page ships only what it uses. JSZip (ZIP/EPUB export and ZIP
+  import) is fetched the first time one of those runs instead of loading with
+  the page, and the browser-test helpers and the desktop updater are left out on
+  a non-loopback host, so the hosted app never carries `window.__test`'s seed
+  helpers.
 
 ### Deploy steps
 

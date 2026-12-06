@@ -1,4 +1,4 @@
-// Simple Compendium module backed by Dexie `db` defined in app.js
+// Simple Compendium module backed by the shared `db` client defined in src/db.js
 (function () {
     // The text an entry contributes to AI context and search: the per-column
     // fields a character sheet fills in, then the free-text body.

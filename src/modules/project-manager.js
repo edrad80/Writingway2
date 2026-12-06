@@ -1,6 +1,32 @@
 // Project Manager Module
 // Handles all project-level CRUD operations, selection, and export
 (function () {
+    // JSZip is only needed for ZIP/EPUB export and ZIP import. It used to be a
+    // blocking <script> in main.html, which cost every page load ~98 KB for a
+    // feature most loads never touch, so it is fetched the first time one of
+    // those runs. `loadJSZip` resolves with the constructor and caches the
+    // promise, so concurrent calls share one request.
+    let jszipPromise = null;
+    function loadJSZip() {
+        if (window.JSZip) return Promise.resolve(window.JSZip);
+        if (!jszipPromise) {
+            jszipPromise = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'src/vendor/jszip.min.js';
+                const fail = message => {
+                    jszipPromise = null; // let a later export try again
+                    reject(new Error(message));
+                };
+                script.onload = () => window.JSZip ?
+                    resolve(window.JSZip) :
+                    fail('ZIP library did not define JSZip.');
+                script.onerror = () => fail('ZIP library failed to load.');
+                document.head.appendChild(script);
+            });
+        }
+        return jszipPromise;
+    }
+
     const ProjectManager = {
         /**
          * Create a new project with a default chapter and scene
@@ -352,12 +378,8 @@
         async exportAsZip(app) {
             if (!app.currentProject) return;
             try {
-                if (typeof JSZip === 'undefined') {
-                    alert('ZIP export library is not loaded.');
-                    return;
-                }
-
-                const zip = new JSZip();
+                const JSZipCtor = await loadJSZip();
+                const zip = new JSZipCtor();
                 const pid = app.currentProject.id;
 
                 const meta = { project: app.currentProject, chapters: [], exportedAt: new Date().toISOString() };
@@ -605,12 +627,8 @@
         async exportAsEpub(app) {
             if (!app.currentProject) return;
             try {
-                if (typeof JSZip === 'undefined') {
-                    alert('ZIP library required for EPUB export is not loaded.');
-                    return;
-                }
-
-                const zip = new JSZip();
+                const JSZipCtor = await loadJSZip();
+                const zip = new JSZipCtor();
                 const pid = app.currentProject.id;
                 const projectName = app.currentProject.name || 'Untitled';
                 const nameSafe = projectName.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').slice(0, 80).trim();
@@ -840,11 +858,6 @@ p:first-of-type {
          */
         async importProject(app, e) {
             try {
-                if (typeof JSZip === 'undefined') {
-                    alert('ZIP import library is not loaded.');
-                    return;
-                }
-
                 // Get the file from the event or direct File object
                 let file = null;
                 if (e && e.target && e.target.files && e.target.files[0]) {
@@ -865,7 +878,8 @@ p:first-of-type {
 
                 // Read the ZIP file
                 const arrayBuffer = await file.arrayBuffer();
-                const zip = await JSZip.loadAsync(arrayBuffer);
+                const JSZipCtor = await loadJSZip();
+                const zip = await JSZipCtor.loadAsync(arrayBuffer);
 
                 // Read metadata
                 const metadataFile = zip.file('metadata.json');
@@ -984,6 +998,8 @@ p:first-of-type {
 
     // Export to window
     window.ProjectManager = ProjectManager;
+    // Exposed so the browser tests can load (and patch) JSZip before an export.
+    ProjectManager.loadJSZip = loadJSZip;
 
     // Expose test helpers
     window.__test = window.__test || {};

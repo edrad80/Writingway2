@@ -1,5 +1,5 @@
 // Atomic scene save: scene metadata and manuscript text commit together, with
-// the same cross-tab conflict check the client used to run through Dexie.
+// the same cross-tab conflict check the browser client already ran.
 const { requireAuth } = require('./_lib/auth');
 const { handler, readJson, sendJson, HttpError } = require('./_lib/http');
 const { database } = require('./_lib/store');

@@ -10,11 +10,28 @@
         "sourceType": "script"
     },
     "globals": {
-        "Dexie": "readonly",
         "Alpine": "readonly",
         "db": "readonly",
         "window": "readonly"
     },
+    "overrides": [
+        {
+            "files": [
+                "middleware.js",
+                "**/*.mjs"
+            ],
+            "parserOptions": {
+                "sourceType": "module",
+                "ecmaVersion": 2022
+            },
+            "globals": {
+                "crypto": "readonly",
+                "TextEncoder": "readonly",
+                "Request": "readonly",
+                "Response": "readonly"
+            }
+        }
+    ],
     "rules": {
         "no-console": "off",
         "no-unused-vars": [

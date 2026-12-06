@@ -6,12 +6,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Writingway 2.0</title>
     <!-- Note: This file should be named main.html and opened via start.bat -->
-    <script src="src/vendor/jszip.min.js"></script>
+    <!-- JSZip (ZIP/EPUB export, ZIP import) is fetched on first use instead of
+         blocking the page; see src/modules/project-manager.js. -->
     <!-- UI motion; vendored locally so the app keeps working offline (see src/vendor/gsap.LICENSE.md) -->
     <script defer src="src/vendor/gsap.min.js"></script>
     <!-- Phase 1 Refactoring: Database and test helpers extracted -->
     <script defer src="src/db.js"></script>
-    <script defer src="src/test-helpers.js"></script>
+    <!-- The browser-test helpers and the desktop updater are not part of the
+         hosted app: the launcher and the local test servers load them, the
+         hosted page does not, so it ships less and never exposes window.__test's
+         seed helpers to a signed-in user. document.write keeps both inside the
+         deferred queue, so their order relative to the other scripts (and
+         Alpine, which must stay last) is unchanged. -->
+    <script>
+        (function () {
+            if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
+            document.write('<script defer src="src/test-helpers.js"><\/script>');
+            document.write('<script defer src="src/update-checker.js"><\/script>');
+        })();
+    </script>
     <!-- Phase 2 Refactoring: State management extracted -->
     <script defer src="src/state/app-state.js"></script>
     <script defer src="src/state/watchers.js"></script>
@@ -53,7 +66,6 @@
     <script defer src="src/template-loader.js"></script>
     <script defer src="src/workshop.js"></script>
     <script defer src="src/modules/workshop.js"></script>
-    <script defer src="src/update-checker.js"></script>
     <script defer src="src/tts.js"></script>
     <script defer src="src/w1-importer.js"></script>
     <script defer src="src/app.js"></script>

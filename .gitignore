@@ -30,7 +30,9 @@ node_modules/
 .env.local
 .env*.local
 .claude/
+# Local saves the desktop launcher writes next to the app
 projects/
 project-backups/
+backups/
 REFACTORING.md
 *.log

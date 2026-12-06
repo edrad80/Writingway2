@@ -85,6 +85,8 @@ run(async page => {
     const exported = await page.evaluate(async () => {
         const app = window.__test.getApp();
         const files = [];
+        // JSZip is loaded on demand now, so load it before patching its prototype.
+        await window.__test.ProjectManager.loadJSZip();
         const realFile = window.JSZip.prototype.file;
         window.JSZip.prototype.file = function (name, content) {
             files.push({ name, content: typeof content === 'string' ? content : null });

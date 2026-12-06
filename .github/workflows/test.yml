@@ -17,7 +17,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # Same major the app is deployed on (Vercel project nodeVersion 26.x),
+          # so a test pass here says something about the runtime that serves it.
+          node-version: 26
           cache: npm
       - uses: actions/setup-python@v5
         with:
