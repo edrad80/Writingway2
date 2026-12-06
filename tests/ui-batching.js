@@ -119,7 +119,7 @@ run(async page => {
                 epubChapter: files.find(entry => entry.name === 'OEBPS/chapter1.xhtml')?.content || ''
             };
         } finally {
-            JSZip.prototype.file = realFile;
+            window.JSZip.prototype.file = realFile;
             URL.createObjectURL = realCreate;
             URL.revokeObjectURL = realRevoke;
             HTMLAnchorElement.prototype.click = realClick;

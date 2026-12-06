@@ -89,9 +89,11 @@ single password protects the whole app.
 - A project is read in a few requests whatever its size: its chapters, their
   scenes, and the prose of every scene arrive together (`ProjectData.tree` in
   `src/modules/project-data.js`) instead of one request per chapter and per
-  scene. Data imported from the old local database is repaired once on the
-  server, recorded in the `ww_meta` table, rather than scanned in the browser on
-  every start.
+  scene. Each of those reads filters on the indexed `project_id` column rather
+  than the copy of the project in the row's JSON. Data that predates those
+  columns, or that was imported from the old local database, is repaired once on
+  the server, recorded in the `ww_meta` table, rather than scanned in the
+  browser on every start.
 - Anthropic and DeepSeek calls go through `/api/ai`, so their API keys stay on
   the server and never reach the browser. To serve another provider from that
   proxy, add its entry in `api/ai.js`, set its key variable in Vercel, and add

@@ -24,36 +24,53 @@ CREATE TABLE IF NOT EXISTS ww_meta (
 );
 `;
 
-// Repairs for data imported from the old local database, remembered in ww_meta
-// so each runs once. The orphan scene repair used to run in the browser on every
-// start, where reading every scene to find the few without a projectId cost a
-// full-table pull before the app was usable.
-const ORPHAN_SCENE_REPAIR = 'orphan-scene-project-ids';
+// Repairs for data that predates the current shape, remembered in ww_meta so each
+// runs once. They used to be done in the browser on every start, where the work
+// cost a full-table read before the app was usable.
+const REPAIRS = [
+    {
+        // Every row carries its project in the project_id column, which is what a
+        // project read filters on (indexed as ww_records (store, project_id)). A row
+        // written before the column existed has only the copy in its JSON.
+        key: 'project-id-column-backfill',
+        statements: [`
+            UPDATE ww_records
+               SET project_id = data ->> 'projectId'
+             WHERE project_id IS NULL AND data ? 'projectId'`]
+    },
+    {
+        // A scene saved without a projectId is invisible to the project it belongs
+        // to. Take the project from the scene's chapter, and, for a scene whose
+        // chapter is gone or itself orphaned, fall back to the earliest project.
+        key: 'orphan-scene-project-ids',
+        statements: [`
+            UPDATE ww_records s
+               SET data = jsonb_set(s.data, '{projectId}', to_jsonb(c.project_id), true),
+                   project_id = c.project_id
+              FROM ww_records c
+             WHERE s.store = 'scenes' AND s.project_id IS NULL
+               AND c.store = 'chapters' AND c.id = (s.data ->> 'chapterId')
+               AND c.project_id IS NOT NULL`, `
+            UPDATE ww_records s
+               SET data = jsonb_set(s.data, '{projectId}', to_jsonb(p.id), true),
+                   project_id = p.id
+              FROM (SELECT id FROM ww_records WHERE store = 'projects' ORDER BY saved_at ASC, id ASC LIMIT 1) p
+             WHERE s.store = 'scenes' AND s.project_id IS NULL`]
+    }
+];
 
 let ready = null;
 
 async function runOneTimeRepairs(db) {
-    const applied = await db.query('SELECT 1 FROM ww_meta WHERE key = $1', [ORPHAN_SCENE_REPAIR]);
-    if (applied.length) return;
-    // A scene saved without a projectId is invisible to the project it belongs to
-    // (everything is read by projectId). Take it from the scene's chapter...
-    await db.query(`
-        UPDATE ww_records s
-           SET data = jsonb_set(s.data, '{projectId}', to_jsonb(c.project_id), true),
-               project_id = c.project_id
-          FROM ww_records c
-         WHERE s.store = 'scenes' AND s.project_id IS NULL
-           AND c.store = 'chapters' AND c.id = (s.data ->> 'chapterId')
-           AND c.project_id IS NOT NULL`, []);
-    // ...and, for a scene whose chapter is gone or itself orphaned, fall back to
-    // the earliest project, which is what the browser repair did.
-    await db.query(`
-        UPDATE ww_records s
-           SET data = jsonb_set(s.data, '{projectId}', to_jsonb(p.id), true),
-               project_id = p.id
-          FROM (SELECT id FROM ww_records WHERE store = 'projects' ORDER BY saved_at ASC, id ASC LIMIT 1) p
-         WHERE s.store = 'scenes' AND s.project_id IS NULL`, []);
-    await db.query('INSERT INTO ww_meta (key) VALUES ($1) ON CONFLICT (key) DO NOTHING', [ORPHAN_SCENE_REPAIR]);
+    const keys = REPAIRS.map(repair => repair.key);
+    const listed = keys.map((_, index) => `$${index + 1}`).join(', ');
+    const applied = new Set((await db.query(`SELECT key FROM ww_meta WHERE key IN (${listed})`, keys))
+        .map(row => row.key));
+    for (const repair of REPAIRS) {
+        if (applied.has(repair.key)) continue;
+        for (const statement of repair.statements) await db.query(statement, []);
+        await db.query('INSERT INTO ww_meta (key) VALUES ($1) ON CONFLICT (key) DO NOTHING', [repair.key]);
+    }
 }
 
 async function connectPostgres(url) {
@@ -106,4 +123,4 @@ function database() {
     return ready;
 }
 
-module.exports = { database, SCHEMA };
+module.exports = { database, SCHEMA, runOneTimeRepairs };

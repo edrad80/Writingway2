@@ -48,17 +48,29 @@ async function list(table, { where, ids, id } = {}, run) {
     if (where && typeof where === 'object') {
         for (const [field, value] of Object.entries(where)) {
             if (value === undefined) continue;
+            // The one field with a column of its own. Filtering a project there is a
+            // lookup in ww_records (store, project_id) rather than reading the JSON
+            // of every row in the store, which is what the rest of the fields need.
+            const column = field === 'projectId' ? 'project_id' : null;
             // A list of values is one request for many records, which is what a
             // caller wants when it is loading the rows behind a list of ids.
             if (Array.isArray(value)) {
                 if (!value.length) return [];
-                sql += ` AND data ->> $${params.length + 1} IN (${placeholders(value, params.length + 2)})`;
-                params.push(field, ...value.map(String));
+                if (column) {
+                    sql += ` AND ${column} IN (${placeholders(value, params.length + 1)})`;
+                    params.push(...value.map(String));
+                } else {
+                    sql += ` AND data ->> $${params.length + 1} IN (${placeholders(value, params.length + 2)})`;
+                    params.push(field, ...value.map(String));
+                }
                 continue;
             }
-            const fieldParam = `$${params.length + 1}`;
-            const valueParam = `$${params.length + 2}`;
-            sql += ` AND data ->> ${fieldParam} = ${valueParam}`;
+            if (column) {
+                sql += ` AND ${column} = $${params.length + 1}`;
+                params.push(String(value));
+                continue;
+            }
+            sql += ` AND data ->> $${params.length + 1} = $${params.length + 2}`;
             params.push(field, String(value));
         }
     }
