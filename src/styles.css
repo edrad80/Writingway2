@@ -938,20 +938,20 @@ html.motion-gsap #loadingScreen {
 /* Auto-Backup Warning Banner */
 .backup-warning-banner {
     width: 100%;
-    background: #dc2626;
+    background: #b45309;
     color: #fff;
-    font-weight: 700;
+    font-weight: 600;
     text-align: center;
     padding: 12px 20px;
     font-size: 14px;
-    letter-spacing: 0.5px;
-    box-shadow: 0 2px 8px rgba(220, 38, 38, 0.4);
+    letter-spacing: 0.2px;
+    box-shadow: 0 2px 8px rgba(180, 83, 9, 0.35);
     flex-shrink: 0;
 }
 
 html.light-mode .backup-warning-banner,
 .light-mode .backup-warning-banner {
-    background: #ef4444;
+    background: #d97706;
     color: #fff;
 }
 

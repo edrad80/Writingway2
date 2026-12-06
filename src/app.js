@@ -2162,7 +2162,7 @@ document.addEventListener('alpine:init', () => {
 
             backupWarningMessage() {
                 if (!this.backupEnabled) {
-                    return 'AUTO BACKUP NOT ENABLED! Data will be lost on deleting the browser cache or site data.';
+                    return 'Automatic backup is off. Your work is saved to the database; turn on automatic backup to keep a second copy.';
                 }
                 if (!this.backupProviderIsAvailable()) {
                     return `${this.backupProviderName()} backup is not available yet.`;

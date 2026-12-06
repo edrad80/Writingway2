@@ -35,6 +35,11 @@ run(async page => {
     const saveButton = page.locator(SAVE_BUTTON);
     const scene = await page.evaluate(() => window.__test.getApp().currentScene.id);
 
+    // The backup hint must not claim the only copy lives in the browser.
+    const banner = await page.locator('.backup-warning-banner').textContent();
+    assert.match(banner, /saved to the database/i);
+    assert.doesNotMatch(banner, /data will be lost|AUTO BACKUP NOT ENABLED/i);
+
     // Count blob URLs so we can prove saving no longer downloads a file.
     await page.evaluate(() => {
         window.__blobs = [];
