@@ -641,15 +641,15 @@ body {
     min-height: 0;
 }
 
-/* Per-column entry fields (the columns of a CSV character sheet) */
-.character-fields {
+/* Per-column entry fields (the columns of the exported CSV sheet) */
+.sheet-fields {
     border: 1px solid var(--border);
     border-radius: 6px;
     background: rgba(74, 158, 255, 0.04);
     padding: 10px 12px;
 }
 
-.character-fields summary {
+.sheet-fields summary {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -660,40 +660,40 @@ body {
     list-style: none;
 }
 
-.character-fields summary::-webkit-details-marker {
+.sheet-fields summary::-webkit-details-marker {
     display: none;
 }
 
-.character-fields summary::before {
+.sheet-fields summary::before {
     content: '▸';
     color: var(--accent);
 }
 
-.character-fields[open] summary::before {
+.sheet-fields[open] summary::before {
     content: '▾';
 }
 
-.character-field-count {
+.sheet-field-count {
     margin-left: auto;
     font-size: 11px;
     font-weight: 400;
     color: var(--text-secondary);
 }
 
-.character-field-row {
+.sheet-field-row {
     display: flex;
     flex-direction: column;
     gap: 4px;
     margin-top: 10px;
 }
 
-.character-field-name {
+.sheet-field-name {
     font-size: 12px;
     font-weight: 600;
     color: var(--text-secondary);
 }
 
-.character-field-input {
+.sheet-field-input {
     width: 100%;
     min-height: 56px;
     padding: 6px 8px;
@@ -707,7 +707,7 @@ body {
     resize: vertical;
 }
 
-.character-field-input:focus {
+.sheet-field-input:focus {
     outline: none;
     border-color: var(--accent);
 }
@@ -2615,7 +2615,7 @@ html.light-mode .backup-warning-banner,
         padding: 10px 12px;
     }
 
-    .character-field-input {
+    .sheet-field-input {
         font-size: 16px;
     }
 }

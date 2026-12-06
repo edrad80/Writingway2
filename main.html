@@ -28,8 +28,8 @@
     <script defer src="src/modules/chapter-manager.js"></script>
     <script defer src="src/modules/scene-manager.js"></script>
     <script defer src="src/modules/beat-mentions.js"></script>
+    <script defer src="src/modules/compendium-csv.js"></script>
     <script defer src="src/modules/compendium-manager.js"></script>
-    <script defer src="src/modules/character-csv.js"></script>
     <script defer src="src/modules/ai-settings.js"></script>
     <script defer src="src/modules/github-backup.js"></script>
     <script defer src="src/modules/filesystem-save.js"></script>
@@ -1999,11 +1999,13 @@
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                     <span x-show="compendiumDirty" x-cloak style="font-size:12px;color:var(--warning);">Unsaved changes</span>
                     <button class="btn btn-secondary" @click="exportCharactersCsv()"
-                        title="Download every character as a CSV character sheet">Export CSV</button>
-                    <button class="btn btn-secondary" @click="$refs.characterCsvInput.click()"
-                        title="Add characters from a CSV character sheet">Import CSV</button>
-                    <input x-ref="characterCsvInput" type="file" accept=".csv,text/csv"
-                        @change="importCharactersCsv($event)" style="display:none">
+                        title="Download every character as a CSV character sheet">Export Characters</button>
+                    <button class="btn btn-secondary" @click="exportWorldbuildingCsv()"
+                        title="Download every place, item and lore entry as a CSV worldbuilding sheet">Export Worldbuilding</button>
+                    <button class="btn btn-secondary" @click="$refs.compendiumCsvInput.click()"
+                        title="Add or update entries from a CSV character or worldbuilding sheet">Import CSV</button>
+                    <input x-ref="compendiumCsvInput" type="file" accept=".csv,text/csv"
+                        @change="importCsv($event)" style="display:none">
                     <button class="btn btn-secondary" @click="closeCompendium()">Close</button>
                 </div>
             </div>
@@ -2130,23 +2132,24 @@
                                             @change="setCompImageFromFile($event)" style="display:none">
                                     </label>
 
-                                    <!-- Structured per-column fields (CSV character sheet columns) -->
+                                    <!-- Structured per-column fields (CSV sheet columns) -->
                                     <template x-if="(compendiumFieldNames || []).length">
-                                        <details class="character-fields" open>
+                                        <details class="sheet-fields" open>
                                             <summary>
                                                 <span>Entry details</span>
-                                                <span class="character-field-count"
+                                                <span class="sheet-field-count"
                                                     x-text="`${compendiumFilledCount()} / ${(compendiumFieldNames || []).length} filled`"></span>
                                             </summary>
                                             <template x-for="(name, fi) in (compendiumFieldNames || [])"
                                                 :key="name">
-                                                <div class="character-field-row">
-                                                    <label class="character-field-name" :for="`comp-field-${fi}`"
+                                                <div class="sheet-field-row">
+                                                    <label class="sheet-field-name" :for="`comp-field-${fi}`"
                                                         x-text="name"></label>
-                                                    <textarea class="character-field-input" :id="`comp-field-${fi}`"
+                                                    <textarea class="sheet-field-input" :id="`comp-field-${fi}`"
                                                         :placeholder="`Add ${name.toLowerCase()}`"
                                                         x-model="currentCompEntry.fields[name]"
-                                                        @input="updateCompendiumDirtyFlag()"></textarea>
+                                                        @input="updateCompendiumDirtyFlag()"
+                                                        @change="onCompendiumFieldChange(name, $event)"></textarea>
                                                 </div>
                                             </template>
                                         </details>

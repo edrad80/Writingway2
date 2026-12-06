@@ -4,9 +4,31 @@
     // Result line shown in the compendium panel after a CSV import or export
     let csvNoticeTimer = null;
 
-    function csvFileName(projectName) {
+    function csvFileName(projectName, suffix) {
         const base = String(projectName || 'project').replace(/[\\/:*?"<>|]+/g, '-').trim() || 'project';
-        return `${base} characters.csv`;
+        return `${base} ${suffix}.csv`;
+    }
+
+    // The two sheets the panel can export. Resolved per call, because this module
+    // loads before the CSV module it reads the column sets from.
+    function sheetExports() {
+        const csv = window.CompendiumCsv || {};
+        return {
+            characters: {
+                categories: [csv.DEFAULT_CATEGORY || 'characters'],
+                suffix: 'characters',
+                singular: 'character',
+                plural: 'characters',
+                empty: 'No character entries to export yet'
+            },
+            world: {
+                categories: csv.WORLD_CATEGORIES || ['places', 'items', 'lore'],
+                suffix: 'worldbuilding',
+                singular: 'worldbuilding entry',
+                plural: 'worldbuilding entries',
+                empty: 'No worldbuilding entries to export yet'
+            }
+        };
     }
 
     const CompendiumManager = {
@@ -288,7 +310,10 @@
          */
         async _doCreateCompendiumEntry(app, category) {
             try {
-                const entry = await window.Compendium.createEntry(app.currentProject.id, { category, title: 'New Entry', body: '' });
+                // A place, item or lore entry starts with the role its sheet uses,
+                // so the editor opens with that role's columns rather than all of them.
+                const fields = window.CompendiumCsv ? window.CompendiumCsv.defaultFieldsFor(category) : {};
+                const entry = await window.Compendium.createEntry(app.currentProject.id, { category, title: 'New Entry', body: '', fields });
                 // Ensure category is open
                 if (!app.openCompCategories.includes(category)) {
                     app.openCompCategories.push(category);
@@ -326,8 +351,8 @@
                 const e = await window.Compendium.getEntry(id);
                 app.currentCompEntry = e || null;
                 if (app.currentCompEntry && !app.currentCompEntry.fields) app.currentCompEntry.fields = {};
-                app.compendiumFieldNames = (window.CharacterCsv && app.currentCompEntry)
-                    ? window.CharacterCsv.editableFieldNames(app.currentCompEntry)
+                app.compendiumFieldNames = (window.CompendiumCsv && app.currentCompEntry)
+                    ? window.CompendiumCsv.editableFieldNames(app.currentCompEntry)
                     : [];
                 // Store snapshot for dirty comparison
                 this.storeCompendiumOriginal(app);
@@ -574,16 +599,17 @@
         },
 
         /**
-         * Character entries of the current project, in list order
+         * Entries of the given categories for the current project, in list order
          * @param {Object} app - Alpine app instance
+         * @param {string[]} categories
          * @returns {Promise<Object[]>}
          */
-        async characterEntries(app) {
+        async sheetEntries(app, categories) {
             if (!app.currentProject) return [];
-            const category = window.CharacterCsv ? window.CharacterCsv.DEFAULT_CATEGORY : 'characters';
+            const wanted = new Set(categories);
             const all = await db.compendium.where('projectId').equals(app.currentProject.id).toArray();
             return (all || [])
-                .filter(entry => (entry.category || '') === category)
+                .filter(entry => wanted.has(entry.category || ''))
                 .sort((a, b) => (a.order || 0) - (b.order || 0)
                     || String(a.title || '').localeCompare(String(b.title || '')));
         },
@@ -606,48 +632,67 @@
         },
 
         /**
-         * Download every character entry of the project as a character sheet CSV
+         * Download the entries of one sheet as CSV
          * @param {Object} app - Alpine app instance
+         * @param {{ categories: string[], suffix: string, singular: string, plural: string, empty: string }} sheet
          */
-        async exportCharactersCsv(app) {
-            if (!app.currentProject || !window.CharacterCsv) return;
+        async exportSheet(app, sheet) {
+            if (!app.currentProject || !window.CompendiumCsv) return;
             try {
-                const entries = await this.characterEntries(app);
+                const entries = await this.sheetEntries(app, sheet.categories);
                 if (!entries.length) {
-                    this.setCsvNotice(app, 'No character entries to export yet', 'error');
+                    this.setCsvNotice(app, sheet.empty, 'error');
                     return;
                 }
-                const blob = new Blob([window.CharacterCsv.entriesToCsv(entries)], { type: 'text/csv;charset=utf-8' });
+                const blob = new Blob([window.CompendiumCsv.entriesToCsv(entries)], { type: 'text/csv;charset=utf-8' });
                 const url = URL.createObjectURL(blob);
                 const link = document.createElement('a');
                 link.href = url;
-                link.download = csvFileName(app.currentProject.name);
+                link.download = csvFileName(app.currentProject.name, sheet.suffix);
                 document.body.appendChild(link);
                 link.click();
                 link.remove();
                 URL.revokeObjectURL(url);
-                this.setCsvNotice(app, `Exported ${entries.length} ${entries.length === 1 ? 'character' : 'characters'}`, 'success');
+                const noun = entries.length === 1 ? sheet.singular : sheet.plural;
+                this.setCsvNotice(app, `Exported ${entries.length} ${noun}`, 'success');
             } catch (e) {
-                console.error('Failed to export character CSV:', e);
+                console.error('Failed to export CSV:', e);
                 this.setCsvNotice(app, `Export failed: ${e && e.message ? e.message : 'unknown error'}`, 'error');
             }
         },
 
         /**
-         * Import a character sheet CSV. Rows whose Name matches an existing entry
-         * replace that entry; the rest become new character entries.
+         * Download every character entry of the project as a character sheet CSV
+         * @param {Object} app - Alpine app instance
+         */
+        async exportCharactersCsv(app) {
+            await this.exportSheet(app, sheetExports().characters);
+        },
+
+        /**
+         * Download the places, items and lore entries as a worldbuilding CSV
+         * @param {Object} app - Alpine app instance
+         */
+        async exportWorldbuildingCsv(app) {
+            await this.exportSheet(app, sheetExports().world);
+        },
+
+        /**
+         * Import a compendium CSV, a character sheet or a worldbuilding sheet.
+         * Rows whose Name matches an existing entry of the same category replace
+         * that entry; the rest become new entries.
          * @param {Object} app - Alpine app instance
          * @param {File} file - The chosen CSV file
          */
-        async importCharactersCsv(app, file) {
-            if (!app.currentProject || !file || !window.CharacterCsv) return;
+        async importCsv(app, file) {
+            if (!app.currentProject || !file || !window.CompendiumCsv) return;
             try {
-                const rows = window.CharacterCsv.csvToEntries(await file.text(), {
+                const { entries, disagreements } = window.CompendiumCsv.csvToEntries(await file.text(), {
                     categories: app.compendiumCategories,
-                    defaultCategory: window.CharacterCsv.DEFAULT_CATEGORY
+                    defaultCategory: window.CompendiumCsv.DEFAULT_CATEGORY
                 });
-                if (!rows.length) {
-                    this.setCsvNotice(app, 'No character rows found in that file', 'error');
+                if (!entries.length) {
+                    this.setCsvNotice(app, 'No rows with a Name found in that file', 'error');
                     return;
                 }
                 // An import can replace the open entry, so land pending edits first.
@@ -665,16 +710,21 @@
                     if (entry.title) byName.set(key(category, entry.title), entry);
                     nextOrder.set(category, Math.max(nextOrder.get(category) || 0, (entry.order || 0) + 1));
                 }
-                const replaced = rows.filter(row => byName.has(key(row.category, row.title))).length;
-                const created = rows.length - replaced;
-                const counts = [`${created} new`, ...(replaced ? [`${replaced} replacing an existing name`] : [])].join(', ');
-                const label = rows.length === 1 ? 'character' : 'characters';
-                if (!window.confirm(`Import ${rows.length} ${label} from ${file.name}? (${counts})`)) {
+                const replaced = entries.filter(row => byName.has(key(row.category, row.title))).length;
+                const created = entries.length - replaced;
+                const label = entries.length === 1 ? 'entry' : 'entries';
+                // A row can carry both a Role and a Category that disagree. The
+                // app's own Category wins, and the count is reported.
+                const conflict = disagreements
+                    ? `, ${disagreements} filed by Category over Role`
+                    : '';
+                const counts = `${created} new, ${replaced} replacing an existing name${conflict}`;
+                if (!window.confirm(`Import ${entries.length} ${label} from ${file.name}? (${counts})`)) {
                     this.setCsvNotice(app, 'Import cancelled', 'info', 3000);
                     return;
                 }
 
-                for (const row of rows) {
+                for (const row of entries) {
                     const match = byName.get(key(row.category, row.title));
                     if (match) {
                         await window.Compendium.updateEntry(match.id, {
@@ -694,9 +744,9 @@
                 }
 
                 await this.refreshAfterCsvImport(app);
-                this.setCsvNotice(app, `Imported ${rows.length} ${label} (${created} new, ${replaced} updated)`, 'success');
+                this.setCsvNotice(app, `Imported ${entries.length} ${label} (${created} new, ${replaced} updated${conflict})`, 'success');
             } catch (e) {
-                console.error('Failed to import character CSV:', e);
+                console.error('Failed to import CSV:', e);
                 this.setCsvNotice(app, `Import failed: ${e && e.message ? e.message : 'unknown error'}`, 'error');
             }
         },

@@ -1426,15 +1426,18 @@ document.addEventListener('alpine:init', () => {
             async moveCompendiumEntryToCategory(id, newCategory) {
                 await window.CompendiumManager.moveCompendiumEntryToCategory(this, id, newCategory);
             },
-            // Character sheet CSV: download every character entry, or read one back in
+            // Compendium CSV: download a sheet, or read one back in
             async exportCharactersCsv() {
                 await window.CompendiumManager.exportCharactersCsv(this);
             },
-            async importCharactersCsv(event) {
+            async exportWorldbuildingCsv() {
+                await window.CompendiumManager.exportWorldbuildingCsv(this);
+            },
+            async importCsv(event) {
                 const input = event && event.target;
                 const file = input && input.files ? input.files[0] : null;
                 try {
-                    await window.CompendiumManager.importCharactersCsv(this, file);
+                    await window.CompendiumManager.importCsv(this, file);
                 } finally {
                     if (input) input.value = '';
                 }
@@ -1443,6 +1446,16 @@ document.addEventListener('alpine:init', () => {
             compendiumFilledCount() {
                 const fields = (this.currentCompEntry && this.currentCompEntry.fields) || {};
                 return this.compendiumFieldNames.filter(name => String(fields[name] || '').trim()).length;
+            },
+            // A worldbuilding entry shows the columns its Role fills in, so a new
+            // Role re-reads the list once the field is left.
+            onCompendiumFieldChange(name, event) {
+                if (name !== 'Role' || !window.CompendiumCsv || !this.currentCompEntry) return;
+                const role = String((event && event.target ? event.target.value : '') || '').trim();
+                this.compendiumFieldNames = window.CompendiumCsv.editableFieldNames({
+                    ...this.currentCompEntry,
+                    fields: { ...(this.currentCompEntry.fields || {}), Role: role }
+                });
             },
             // Does an entry match the compendium search box? An entry's text now
             // lives in its per-column fields as well as its body, so both count.

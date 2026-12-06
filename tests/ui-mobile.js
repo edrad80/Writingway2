@@ -97,10 +97,10 @@ run(async page => {
     await page.waitForSelector('#compendium-panel.open');
     await page.click('#compendium-panel .comp-category');
     await page.click('#compendium-panel .comp-entry-title');
-    await page.waitForSelector('#compendium-panel .character-fields');
+    await page.waitForSelector('#compendium-panel .sheet-fields');
     const panel = await box(page, '#compendium-panel');
     const list = await box(page, '#compendium-panel .compendium-list');
-    const field = await box(page, '#compendium-panel .character-field-input');
+    const field = await box(page, '#compendium-panel .sheet-field-input');
     assert.ok(panel.width <= PHONE.width, `the compendium should fit the screen, saw width=${panel.width}`);
     assert.ok(list.width > panel.width * 0.6,
         `the list should take the panel width instead of a 40% column, saw ${list.width} of ${panel.width}`);

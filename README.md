@@ -41,8 +41,8 @@ It gives you:
 - Phone layout
   On a phone the sidebar becomes an off-canvas drawer opened from a **Scenes** button, and the editor, beat panel and workshop get the full screen width instead of a squeezed column.
 
-- Character sheet CSV
-  Compendium characters can be exported to a CSV character sheet and imported back, one column per character field, so a spreadsheet and the app stay in step.
+- Compendium CSV
+  Compendium characters and worldbuilding (places, items and lore) can be exported to a CSV sheet and imported back, one column per field, so a spreadsheet and the app stay in step.
 
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
@@ -271,41 +271,69 @@ These appear in the backup provider selector, but are not functional yet:
 - OneDrive
 - Google Drive
 
-## Character sheet CSV
+## Compendium CSV
 
-The Compendium can exchange characters with a spreadsheet. **Export CSV** in the Compendium header
-downloads every entry of the `characters` category as `<project> characters.csv`, and **Import CSV**
-reads one back.
+The Compendium exchanges entries with spreadsheets. The panel header offers:
 
-Each column is its own text field on the entry, so a sheet round trips instead of being flattened
-into one block of prose:
+- **Export Characters** downloads every entry of the `characters` category as `<project> characters.csv`.
+- **Export Worldbuilding** downloads every `places`, `items` and `lore` entry as
+  `<project> worldbuilding.csv`, in one table.
+- **Import CSV** reads either file back.
+
+Both sheets have the same shape: one row per entry, one column per field. Each column is its own text
+field on the entry, so a sheet round trips instead of being flattened into one block of prose.
 
 | Column | Stored as |
 | --- | --- |
 | `Name` | the entry title |
-| `Category` | the category, matched against the app's list (blank or unknown means `characters`) |
+| `Category` | the category, matched against the app's list (`characters`, `places`, `items`, `lore`, `notes`) |
 | `Tags` | the tag list, separated by `;` or `|`, capped at 10 |
 | `Summary` | the short summary |
 | `Notes` | the entry body |
 | every other column | one text field per column, edited in the entry under **Entry details** |
 
-The exported header is `Name`, `Category`, `Tags`, `Summary`, then the sheet columns `Role`,
-`Pronouns`, `Groups`, `Other Names`, `Personality`, `Motivations`, `Internal Conflict`,
-`Strengths`, `Weaknesses`, `Character Arc`, `Physical Description`, `Dialogue Style`, `Methods`,
-`Power & Resources`, `Relationship to Protagonist`, `Skills or Resources`, `Role in Story`,
-`Description`, `Function in Story` and `Notable Detail`, with `Notes` last. A column outside that
-list is kept as a field, exported after the standard columns and offered in the editor, so extra
-columns survive a round trip.
+The character sheet's columns are `Role`, `Pronouns`, `Groups`, `Other Names`, `Personality`,
+`Motivations`, `Internal Conflict`, `Strengths`, `Weaknesses`, `Character Arc`,
+`Physical Description`, `Dialogue Style`, `Methods`, `Power & Resources`,
+`Relationship to Protagonist`, `Skills or Resources`, `Role in Story`, `Description`,
+`Function in Story` and `Notable Detail`. A character sheet with no `Category` column imports as
+characters, and its `Role` (a story role such as *Protagonist*) is just another field.
 
-On import, a row whose `Name` already exists in the same category updates that entry and every
-other row creates a new one. The app asks first and says how many entries it will create and
-replace; an entry of another category is never touched, even when the name matches. Files are
-standard RFC 4180 CSV, so quoted commas, escaped quotes, embedded newlines and CRLF line ends all
-parse, and the app writes CRLF too.
+The worldbuilding sheet keeps places, items and lore in one table, and its `Role` column says which
+is which. Its columns are `Role`, `Other Names`, `Goals`, `History`, `Headquarters`,
+`Physical Description`, `Who owns this item`, `When it happened`, `What happened`, `Implications`,
+`Sensory Description`, `Location`, `Description`, `History of Technology` and `Effect on Society`.
+Each role fills a few of them:
 
-Import and export cover the `characters` category. Other categories have no fixed column set yet,
-so their entries keep the free-text body alone. `tests/unit-character-csv.js` covers the format and
-the mapping, and `tests/ui-compendium-csv.js` covers the buttons and the field editor.
+| `Role` | Category | Columns the entry shows |
+| --- | --- | --- |
+| `setting` | places | Role, Other Names, Sensory Description, Location |
+| `item` | items | Role, Other Names, Physical Description, Who owns this item |
+| `technology` | items | Role, Description, History of Technology, Effect on Society |
+| `organization` | lore | Role, Other Names, Goals, History, Headquarters |
+| `key_event` | lore | Role, When it happened, What happened, Implications |
+| `lore` | lore | Role, Description |
+
+A new place, item or lore entry starts with the role its panel uses (`setting`, `item`, `lore`), and
+the editor shows that role's columns plus any other field the entry holds, so nothing stored is
+hidden. Changing `Role` changes the columns on screen, not the panel the entry is in; use
+**Options → Move to** for that. `notes` entries have no sheet and keep the free-text body alone.
+
+A worldbuilding row is filed by its `Role`. A role the app does not know falls back to the columns
+the row fills (`Location` or `Sensory Description` means places, `Who owns this item` means items,
+`What happened` means lore, and lore is the catch-all). The app's own `Category` column wins where a
+file has one, so an entry moved between panels in the app is not moved back by re-importing a sheet
+that still carries the old role, and the import reports how many rows disagreed.
+
+On import, a row whose `Name` already exists in the same category updates that entry and every other
+row creates a new one. The app asks first and says how many entries it will create and replace, and
+an entry of another category is never touched even when the name matches. Files are standard
+RFC 4180 CSV, so quoted commas, escaped quotes, embedded newlines and CRLF line ends all parse, and
+the app writes CRLF too. A column outside the sheet's own list is kept as a field, exported after the
+standard columns and offered in the editor, so extra columns survive a round trip.
+
+`tests/unit-compendium-csv.js` covers both formats and the mapping, and
+`tests/ui-compendium-csv.js` covers the buttons, the field editor and the import merge.
 
 ## Updates
 
@@ -354,7 +382,7 @@ What is working now:
 
 - Writing and scene management
 - Compendium/worldbuilding
-- Character sheet CSV import and export
+- Character and worldbuilding CSV import and export
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp
