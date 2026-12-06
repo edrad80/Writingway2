@@ -1326,6 +1326,8 @@ document.addEventListener('alpine:init', () => {
                 // The prompt for the current beat is built from what the panel
                 // holds, so its size is measured again whenever the panel changes.
                 this.schedulePromptSize();
+                // And what the panel now holds is what the suggestions leave out.
+                this.scheduleBeatSuggestions();
                 if (!this.currentProject) return;
                 try {
                     const key = `writingway:contextPanel:${this.currentProject.id}`;
@@ -1986,6 +1988,8 @@ document.addEventListener('alpine:init', () => {
                 // Another scene is another prompt, so whatever beat is in the box
                 // is measured against the scene now on screen.
                 this.schedulePromptSize();
+                // The scene is what the suggestions lean on: its POV and its tags.
+                this.scheduleBeatSuggestions();
             },
 
             async moveSceneToChapter(sceneId, targetChapterId) {
@@ -2260,6 +2264,8 @@ document.addEventListener('alpine:init', () => {
                 await window.BeatMentions.onBeatInput(this, e);
                 // The beat is part of the prompt, so the size line follows it.
                 this.schedulePromptSize();
+                // And it is what the suggestions are read from.
+                this.scheduleBeatSuggestions();
             },
 
             async handleSceneSearch(query) {
@@ -2440,6 +2446,52 @@ document.addEventListener('alpine:init', () => {
             onPromptBudgetChange() {
                 this.saveGenerationParams();
                 this.schedulePromptSize();
+            },
+
+            // What this beat probably needs but does not name, for the Context
+            // Panel to offer. See src/modules/beat-suggestions.js.
+            scheduleBeatSuggestions() {
+                clearTimeout(this.beatSuggestionsTimer);
+                this.beatSuggestionsTimer = null;
+                // The suggestions are only shown in the Context Panel, so they are
+                // only worked out while it is open.
+                if (!this.showContextPanel || !this.currentScene) {
+                    this.beatSuggestions = [];
+                    this.beatSuggestionsBusy = false;
+                    return;
+                }
+                this.beatSuggestionsBusy = true;
+                this.beatSuggestionsTimer = setTimeout(() => { this.refreshBeatSuggestions(); }, 600);
+            },
+
+            async refreshBeatSuggestions() {
+                this.beatSuggestionsTimer = null;
+                if (!window.BeatSuggestions || !this.currentScene) {
+                    this.beatSuggestions = [];
+                    this.beatSuggestionsBusy = false;
+                    return [];
+                }
+                try {
+                    this.beatSuggestions = await window.BeatSuggestions.suggest(this, this.beatInput);
+                } catch (e) {
+                    console.warn('Could not work out what this beat needs:', e);
+                    this.beatSuggestions = [];
+                } finally {
+                    this.beatSuggestionsBusy = false;
+                }
+                return this.beatSuggestions;
+            },
+
+            // One click, one piece of context in the prompt.
+            includeSuggestion(item) {
+                if (!item || !window.BeatSuggestions) return;
+                window.BeatSuggestions.include(this, item);
+                this.beatSuggestions = this.beatSuggestions
+                    .filter(other => !(other.id === item.id && other.kind === item.kind));
+            },
+
+            includeAllSuggestions() {
+                for (const item of this.beatSuggestions.slice()) this.includeSuggestion(item);
             },
 
             // Resolve the prose prompt content by id: check in-memory prompts then fall back to DB read.

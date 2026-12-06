@@ -21,6 +21,8 @@
     <script defer src="src/modules/context-panel.js"></script>
     <!-- Prompt size and what may be given up to fit the budget -->
     <script defer src="src/modules/context-budget.js"></script>
+    <!-- Context a beat probably needs but does not name -->
+    <script defer src="src/modules/beat-suggestions.js"></script>
     <script defer src="src/generation.js"></script>
     <script defer src="src/prompts.js"></script>
     <script defer src="src/ai.js"></script>
@@ -3027,7 +3029,7 @@
         <template x-if="showContextPanel">
             <div class="modal-overlay" @click.self="showContextPanel = false">
                 <div class="modal" x-data="{ allCompendiumEntries: [] }"
-                    x-init="allCompendiumEntries = await getAllCompendiumEntries();"
+                    x-init="allCompendiumEntries = await getAllCompendiumEntries(); refreshBeatSuggestions();"
                     style="max-width:1100px;max-height:85vh;overflow:hidden;display:flex;flex-direction:column;">
                     <div class="modal-header">
                         <h3 style="margin:0;">📚 Context Panel</h3>
@@ -3037,6 +3039,35 @@
                         <div style="margin-bottom:16px;">
                             <div style="font-size:13px;color:var(--text-secondary);">
                                 Select what context to include in every generation prompt
+                            </div>
+                        </div>
+
+                        <!-- What this beat probably needs but does not name -->
+                        <div class="beat-suggestions">
+                            <div class="beat-suggestions-head">
+                                <span class="beat-suggestions-title">Suggested for this beat</span>
+                                <span class="beat-suggestions-busy" x-show="beatSuggestionsBusy" x-cloak>Reading the
+                                    beat…</span>
+                                <button class="btn btn-secondary beat-suggestions-all"
+                                    x-show="beatSuggestions.length > 1" @click="includeAllSuggestions()">
+                                    Include all
+                                </button>
+                            </div>
+                            <p class="beat-suggestions-empty"
+                                x-show="!beatSuggestionsBusy && beatSuggestions.length === 0">
+                                Nothing to add for this beat beyond what is already included.
+                            </p>
+                            <div class="beat-suggestions-list">
+                                <template x-for="item in beatSuggestions" :key="item.kind + ':' + item.id">
+                                    <div class="beat-suggestion">
+                                        <span class="beat-suggestion-kind"
+                                            x-text="item.kind === 'compendium' ? 'Compendium' : 'Scene'"></span>
+                                        <span class="beat-suggestion-name" x-text="item.title"></span>
+                                        <span class="beat-suggestion-reason" x-text="item.reason"></span>
+                                        <button class="btn btn-secondary beat-suggestion-include"
+                                            @click="includeSuggestion(item)">Include</button>
+                                    </div>
+                                </template>
                             </div>
                         </div>
 

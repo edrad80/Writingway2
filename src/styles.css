@@ -1023,6 +1023,90 @@ body {
     color: var(--warning, #ffb74d);
 }
 
+/* What the beat probably needs but does not name, offered in the Context Panel */
+.beat-suggestions {
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+}
+
+.beat-suggestions-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.beat-suggestions-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.beat-suggestions-all {
+    margin-left: auto;
+    padding: 4px 10px;
+    font-size: 11px;
+}
+
+.beat-suggestions-busy,
+.beat-suggestions-empty {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-tertiary);
+}
+
+.beat-suggestions-empty {
+    margin: 6px 0 0;
+}
+
+.beat-suggestion {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.beat-suggestion:hover {
+    background: var(--bg-tertiary);
+}
+
+.beat-suggestion-kind {
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-secondary);
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.beat-suggestion-name {
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.beat-suggestion-reason {
+    flex: 1;
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+.beat-suggestion-include {
+    margin-left: auto;
+    padding: 4px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
 /* The prompt preview: what each part of the prompt costs, and the text itself */
 .prompt-preview-modal {
     width: 90%;

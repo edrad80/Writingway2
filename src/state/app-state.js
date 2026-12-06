@@ -202,6 +202,12 @@ function createAppState() {
             compendiumTags: [] // Array of compendium tag strings
         },
 
+        // What this beat probably needs but does not name, offered in the Context
+        // Panel. See src/modules/beat-suggestions.js.
+        beatSuggestions: [],
+        beatSuggestionsBusy: false,
+        beatSuggestionsTimer: null,
+
         // ========== Prompts / Codex State ==========
         prompts: [],
         promptCategories: ['prose', 'rewrite', 'summary', 'workshop'],

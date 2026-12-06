@@ -53,6 +53,9 @@ It gives you:
 - Prompt size and the context budget
   The size of the prompt for the current beat — words and an estimated token count — is shown beside the beat input and broken down part by part before it is sent, with a budget to set and an option to give up reference material rather than the request.
 
+- Suggested for this beat
+  The Context Panel reads the beat and the scene it belongs to, and offers the compendium entries and scene summaries the prompt probably wants but nobody named, one click each to include.
+
 - Story bible generation
   Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted.
 
@@ -572,6 +575,32 @@ budget after trimming is reported as over, and the writer decides what to do abo
 `tests/gen-buildPrompt.js` covers the parts of a built prompt and how trimming changes it, and
 `tests/ui-context-budget.js` covers the size line beside the beat and the preview panel.
 
+## Suggested context for a beat
+
+Context reaches a prompt in three ways the writer sets up by hand: ticking it in the **Context Panel**,
+writing `@name` or `#scene` in the beat, or marking a compendium entry as always sent. The panel's
+**Suggested for this beat** list adds a fourth way that only ever offers. It reads the beat and the
+scene the beat belongs to, and puts the entries and scene summaries that look like they belong in the
+prompt at the top of the panel, one click each to include.
+
+A suggestion is made from one of three signals, strongest first:
+
+- **The point of view character** — the scene's POV character matching a compendium entry's title.
+- **A name written in the beat** — an entry, or a scene that has a summary, whose title the writer
+  typed out in the beat. Whole words only, so "Sable" does not answer for "The Sables".
+- **A shared tag** — an entry or a scene carrying a tag the scene on screen is tagged with.
+
+Each row gives the kind of thing it is, its name, and the signal that found it: `the point of view
+character`, `named in the beat`, or `tagged "harbour"`. **Include all** takes every suggestion at
+once. Nothing is added without a click, and nothing already in the prompt is offered: an entry the
+panel holds, a scene already included on its own or through its chapter, a selected tag, a mention in
+the beat, and an entry marked always in context are all left out. The list stops at six suggestions and
+is worked out only while the panel is open.
+
+`tests/unit-beat-suggestions.js` covers the signals, the exclusions and including a suggestion, and
+`tests/ui-beat-suggestions.js` covers the panel section, one-click include, Include all, and a beat
+with nothing to suggest.
+
 ## Updates
 
 Writingway checks the latest commit on GitHub's `main` branch. If an update is available, download it from the app and restart with `start.bat` or `start.sh`. The launcher validates the staged archive and can restore the previous app files if installation fails or is interrupted. Project files, backup folders, and models are outside the update's install paths.
@@ -624,6 +653,7 @@ What is working now:
 - A chapter's own outline: its beats and scene titles, **Create scenes**, and the editable scene rows above the editor
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder
 - Prompt size and the context budget: the size line beside the beat, the part-by-part preview, and trimming the reference material to fit
+- Suggested context for a beat: the entries and scene summaries a beat probably needs, offered in the Context Panel with a reason and one click to include
 - Braindump, story synopsis, genre and style, and their place in the prompt context
 - Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them
 - AI provider configuration
