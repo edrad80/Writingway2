@@ -44,6 +44,9 @@ It gives you:
 - Compendium CSV
   Compendium characters and worldbuilding (places, items and lore) can be exported to a CSV sheet and imported back, one column per field, so a spreadsheet and the app stay in step. Characters and worldbuilding are separate panels, one Main Menu entry each.
 
+- Chapter outline sheet
+  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again.
+
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
 
@@ -351,6 +354,82 @@ standard columns and offered in the editor, so extra columns survive a round tri
 `tests/ui-compendium-panels.js` covers the two Main Menu entries, the categories each half shows and
 the guard when switching halves with unsaved edits.
 
+## Chapter outline sheet
+
+The chapter outline lives in the Main Menu, next to the other project files:
+
+- **📤 Export Outline (CSV)** downloads every chapter of the project as `<project> outline.csv`.
+- **📥 Import Outline (CSV)** reads that sheet back, one row per chapter.
+
+The sheet has the shape Sudowrite's outline export uses, so a Sudowrite outline imports as it is and
+this app's export opens as one.
+
+| Column | Meaning |
+| --- | --- |
+| `Name` | the chapter title, and the name an import matches on |
+| `Summary` | the whole outline block, described below |
+| `Goal and obstacle` | the chapter's goal, with the constraint taken out |
+| `Constraint` | the `(Constraint: …)` the goal carried |
+| `Beats` | the beats, one per line |
+| `Information released` | what the chapter reveals |
+| `Belief` | what the point-of-view character believes at the end |
+| `Closing image or hook` | the closing image |
+| `Length and POV` | the length and POV reminder |
+| `POV Character` | the character the chapter follows |
+| `Scenes` | the chapter's scene titles, one per line |
+
+### The outline block
+
+`Summary` holds the block Sudowrite writes, one piece per paragraph:
+
+```text
+Goal and obstacle: What the chapter is after, and what stands in the way. (Constraint: How the chapter must be written.)
+
+Beats: First beat; second beat; third beat
+
+Information released: What the reader learns
+
+What Clara believes at the end: Where the chapter leaves her
+
+Closing image or hook: The last image
+
+Length and POV reminder: ~3,500 words, close third, past tense, only scenes Clara is in.
+```
+
+Every piece of the block is also its own column, and each import reads both. The `(Constraint: …)`
+inside the goal becomes the `Constraint` column, and the character named in
+`What … believes at the end` becomes `POV Character`. A row's own columns win where the two disagree,
+and a sheet with only `Name` and `Summary` — what Sudowrite exports — imports the same way.
+
+### Beats, scenes and POV
+
+Every beat becomes one scene of its chapter. The beat's own words become the scene's summary, and the
+scene title comes from the beat: the lead before its colon when that reads like a short label,
+otherwise the first words, cut at 60 characters with an ellipsis. A row's `Scenes` column supplies
+the titles instead when it lists as many titles as there are beats.
+
+New scenes take their point of view and tense from the `Length and POV` reminder: "close third"
+becomes *3rd person limited*, "first person" becomes *1st person* and "omniscient" stays as it is,
+with past or present tense read the same way. The POV character comes from the belief label or the
+`POV Character` column, and the character named in "only scenes X is in" counts as well.
+
+### Importing an outline
+
+The app asks first and says what it will do. Nothing is ever deleted:
+
+- A row whose `Name` matches a chapter (ignoring case) updates that chapter's fields.
+- A beat whose scene title already exists in that chapter updates that scene's summary; every other
+  beat is added as a new scene at the end of the chapter.
+- A row with a new name becomes a new chapter, after the chapters the project already has.
+
+The result is shown above the editor, as `Imported 2 chapters (2 new, 0 updated) and 9 new scenes` or
+`Exported 3 chapters (11 scenes)`, with a **Dismiss** button to clear it. The chapter's outline fields
+are also editable in the Chapter Summary panel under **Chapter outline**, and save with the summary.
+
+`tests/unit-outline-csv.js` covers the block in both directions, the scene titles and the POV
+reading, and `tests/ui-outline-csv.js` covers the two Main Menu entries, the beat-to-scene import,
+the update in place and the chapter outline fields.
+
 ## Updates
 
 Writingway checks the latest commit on GitHub's `main` branch. If an update is available, download it from the app and restart with `start.bat` or `start.sh`. The launcher validates the staged archive and can restore the previous app files if installation fails or is interrupted. Project files, backup folders, and models are outside the update's install paths.
@@ -399,6 +478,7 @@ What is working now:
 - Writing and scene management
 - Compendium/worldbuilding
 - Character and worldbuilding CSV import and export
+- Chapter outline CSV import and export
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

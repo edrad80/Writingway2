@@ -28,8 +28,11 @@
     <script defer src="src/modules/chapter-manager.js"></script>
     <script defer src="src/modules/scene-manager.js"></script>
     <script defer src="src/modules/beat-mentions.js"></script>
+    <script defer src="src/modules/csv-format.js"></script>
     <script defer src="src/modules/compendium-csv.js"></script>
+    <script defer src="src/modules/outline-csv.js"></script>
     <script defer src="src/modules/compendium-manager.js"></script>
+    <script defer src="src/modules/outline-manager.js"></script>
     <script defer src="src/modules/ai-settings.js"></script>
     <script defer src="src/modules/github-backup.js"></script>
     <script defer src="src/modules/filesystem-save.js"></script>
@@ -312,6 +315,15 @@
                                         :disabled="!currentProject || filesystemSaving">💾 Download Backup
                                         (.json)</button>
                                     <div style="border-top:1px solid var(--border);margin:6px 0"></div>
+                                    <button @click.stop="exportOutlineCsv(); mainMenuOpen=false"
+                                        :disabled="!currentProject" title="Download every chapter as a CSV outline">📤
+                                        Export Outline (CSV)</button>
+                                    <button
+                                        @click.stop="document.getElementById('outlineCsvInput').click(); mainMenuOpen=false"
+                                        :disabled="!currentProject"
+                                        title="Add or update chapters and scenes from a CSV outline">📥 Import Outline
+                                        (CSV)</button>
+                                    <div style="border-top:1px solid var(--border);margin:6px 0"></div>
                                     <button @click.stop="openCompendium('characters'); mainMenuOpen=false">📚
                                         Compendium</button>
                                     <button @click.stop="openCompendium('worldbuilding'); mainMenuOpen=false">🌍
@@ -336,6 +348,10 @@
                     <!-- Hidden file input for import (global scope) -->
                     <input type="file" id="importProjectInput" accept=".zip"
                         @change="importProject($event); $event.target.value = null" style="display:none;">
+
+                    <!-- Hidden file input for the chapter outline sheet -->
+                    <input type="file" id="outlineCsvInput" accept=".csv,text/csv"
+                        @change="importOutlineCsv($event)" style="display:none;">
 
                     <!-- AI Status -->
                     <div class="ai-status">
@@ -529,6 +545,16 @@
                                 </div>
                             </div>
                         </div>
+                    </div>
+
+                    <!-- Result of the last chapter outline import or export -->
+                    <div x-show="outlineNotice" x-cloak class="outline-notice"
+                        :style="outlineNoticeTone === 'error'
+                            ? 'color:#ff8a80;'
+                            : (outlineNoticeTone === 'info' ? 'color:var(--text-secondary);' : 'color:#66bb6a;')">
+                        <span x-text="outlineNotice"></span>
+                        <button class="outline-notice-close" @click="outlineNotice = ''"
+                            title="Dismiss this message" aria-label="Dismiss this message">Dismiss</button>
                     </div>
 
                     <!-- Formatting Toolbar (compact dropdown) -->
@@ -1186,6 +1212,28 @@
                             x-text="summaryTargetChapterId ? 'Chapter Summary' : 'Scene Summary'"></label>
                         <textarea x-model="summaryText" rows="12"
                             style="width:100%;padding:12px;background:var(--bg-primary);border:1px solid var(--border);color:var(--text-primary);border-radius:6px;resize:vertical;"></textarea>
+
+                        <!-- The chapter outline an imported outline sheet carries -->
+                        <div x-show="summaryTargetChapterId && (chapterOutlineFieldNames || []).length" x-cloak
+                            style="margin-top:16px;">
+                            <details class="sheet-fields" open>
+                                <summary>
+                                    <span>Chapter outline</span>
+                                    <span class="sheet-field-count"
+                                        x-text="`${(chapterOutlineFieldNames || []).length} fields`"></span>
+                                </summary>
+                                <p style="margin:6px 0 0;font-size:12px;color:var(--text-secondary);line-height:1.4;">
+                                    One field per piece of the outline sheet row. Saved with the summary below.
+                                </p>
+                                <template x-for="name in (chapterOutlineFieldNames || [])" :key="name">
+                                    <div class="sheet-field-row" style="margin-top:8px;">
+                                        <label class="sheet-field-name" x-text="name"></label>
+                                        <textarea class="sheet-field-input" x-model="chapterOutlineFields[name]"
+                                            :placeholder="`Add ${name.toLowerCase()}`"></textarea>
+                                    </div>
+                                </template>
+                            </details>
+                        </div>
                     </div>
 
                     <div

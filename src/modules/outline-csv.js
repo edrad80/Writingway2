@@ -1,0 +1,290 @@
+// Chapter outline CSV: the Sudowrite outline sheet, one row per chapter.
+//
+//   Name                  -> chapter title
+//   Summary               -> the Sudowrite outline block, rebuilt from the fields
+//   Goal and obstacle     -> chapter.fields['Goal and obstacle'] (Constraint split out)
+//   Constraint            -> chapter.fields['Constraint']
+//   Beats                 -> one beat per line, and every beat becomes one scene
+//   Information released  -> chapter.fields['Information released']
+//   Belief                -> chapter.fields['Belief']
+//   Closing image or hook -> chapter.fields['Closing image or hook']
+//   Length and POV        -> chapter.fields['Length and POV']
+//   POV Character         -> chapter.fields['POV Character']
+//   Scenes                -> the chapter's scene titles, one per line
+//
+// A sheet with only Name and Summary (what Sudowrite itself exports) works too:
+// the block is parsed into the same fields, and its Beats become the scenes.
+(function () {
+    // RFC 4180 reading and writing is shared with the compendium sheets
+    // (src/modules/csv-format.js, loaded first).
+    const { parseCsv, toCsv } = window.CsvFormat;
+
+    const NAME_COLUMN = 'Name';
+    const SUMMARY_COLUMN = 'Summary';
+    const BEATS_COLUMN = 'Beats';
+    const SCENES_COLUMN = 'Scenes';
+
+    // The chapter fields the outline block carries, in the sheet's order.
+    const FIELD_NAMES = ['Goal and obstacle', 'Constraint', 'Information released',
+        'Belief', 'Closing image or hook', 'Length and POV', 'POV Character'];
+
+    // Every column the app writes, block columns first so plain Sudowrite sheets
+    // and this one look alike.
+    const COLUMNS = [NAME_COLUMN, SUMMARY_COLUMN, 'Goal and obstacle', 'Constraint', BEATS_COLUMN,
+        'Information released', 'Belief', 'Closing image or hook', 'Length and POV', 'POV Character',
+        SCENES_COLUMN];
+
+    // How the outline block labels each piece. The belief label names the POV
+    // character ("What Clara believes at the end"), so it keeps that name.
+    const SECTIONS = [
+        { field: 'Goal and obstacle', label: /^goal and obstacle\s*:/i },
+        { field: 'Beats', label: /^beats\s*:/i },
+        { field: 'Information released', label: /^information released\s*:/i },
+        { field: 'Belief', label: /^what\s+([^:]+?)\s+believes at the end\s*:/i, name: 1 },
+        { field: 'Closing image or hook', label: /^closing image(?:\s+or\s+hook)?\s*:/i },
+        { field: 'Length and POV', label: /^length and pov(?:\s+reminder)?\s*:/i }
+    ];
+
+    // A scene title is the beat's own words, short enough for the scene list.
+    const LABEL_LIMIT = 60;
+
+    const splitLines = value => String(value || '').replace(/\r\n?/g, '\n').split('\n');
+    const text = value => String(value === undefined || value === null ? '' : value).trim();
+
+    /**
+     * The beats of a cell, one per line when the sheet writes them that way, or
+     * split on the separator Sudowrite uses inside a single line.
+     * @param {string} value
+     * @returns {string[]}
+     */
+    function splitBeats(value) {
+        const source = String(value || '');
+        const parts = source.includes('\n') ? splitLines(source) : source.split(/\s*[;|]\s*/);
+        return parts.map(text).filter(Boolean);
+    }
+
+    // "Goal and obstacle: ... (Constraint: ...)" keeps its constraint apart.
+    function splitConstraint(value) {
+        const source = String(value || '');
+        const match = source.match(/\(constraint\s*:\s*([\s\S]*)\)\s*$/i);
+        if (!match) return { goal: text(source), constraint: '' };
+        return { goal: text(source.slice(0, match.index)), constraint: text(match[1]) };
+    }
+
+    /**
+     * Read a Sudowrite outline block into chapter fields and beats.
+     * @param {string} value - The block, as the Summary cell holds it
+     * @returns {{ fields: Object, beats: string[] }}
+     */
+    function parseOutlineBlock(value) {
+        const fields = {};
+        const beats = [];
+        let current = null;
+        let buffer = [];
+
+        const flush = () => {
+            if (!current) return;
+            const content = text(buffer.join('\n'));
+            if (current === 'Beats') beats.push(...splitBeats(content));
+            else if (content) fields[current] = content;
+            buffer = [];
+        };
+
+        for (const line of splitLines(value)) {
+            const section = SECTIONS.find(entry => entry.label.test(line.trim()));
+            if (!section) {
+                if (current) buffer.push(line);
+                continue;
+            }
+            flush();
+            current = section.field;
+            const matched = line.trim().match(section.label);
+            if (section.name && matched && matched[section.name]) fields['POV Character'] = text(matched[section.name]);
+            const rest = text(line.trim().replace(section.label, ''));
+            if (rest) buffer.push(rest);
+        }
+        flush();
+
+        if (fields['Goal and obstacle']) {
+            const { goal, constraint } = splitConstraint(fields['Goal and obstacle']);
+            fields['Goal and obstacle'] = goal;
+            if (constraint && !fields.Constraint) fields.Constraint = constraint;
+        }
+        return { fields, beats };
+    }
+
+    /**
+     * Write the fields and beats back as a Sudowrite outline block.
+     * @param {Object} fields - Chapter fields
+     * @param {string[]} beats
+     * @returns {string}
+     */
+    function buildOutlineBlock(fields, beats) {
+        const values = fields || {};
+        const who = text(values['POV Character']) || 'the POV character';
+        const list = (beats || []).map(text).filter(Boolean);
+        const sections = [];
+        const goal = [text(values['Goal and obstacle']),
+            text(values.Constraint) ? `(Constraint: ${text(values.Constraint)})` : ''].filter(Boolean).join(' ');
+
+        if (goal) sections.push(`Goal and obstacle: ${goal}`);
+        if (list.length) sections.push(`Beats: ${list.join('; ')}`);
+        if (text(values['Information released'])) sections.push(`Information released: ${text(values['Information released'])}`);
+        if (text(values.Belief)) sections.push(`What ${who} believes at the end: ${text(values.Belief)}`);
+        if (text(values['Closing image or hook'])) sections.push(`Closing image or hook: ${text(values['Closing image or hook'])}`);
+        if (text(values['Length and POV'])) sections.push(`Length and POV reminder: ${text(values['Length and POV'])}`);
+        return sections.join('\n\n');
+    }
+
+    /**
+     * A short scene title for a beat: the words before its colon when that reads
+     * like a label, otherwise its first words.
+     * @param {string} beat
+     * @returns {string}
+     */
+    function sceneLabel(beat) {
+        const source = String(beat || '').replace(/\s+/g, ' ').trim();
+        if (!source) return '';
+        const lead = source.split(/:\s/)[0].trim();
+        if (lead && lead !== source && lead.length <= LABEL_LIMIT && lead.split(' ').length >= 2) return lead;
+        if (source.length <= LABEL_LIMIT) return source;
+        const words = source.slice(0, LABEL_LIMIT + 1).split(' ');
+        words.pop();
+        return words.join(' ') + '…';
+    }
+
+    /**
+     * One scene per beat, titled from the beat or from the sheet's own titles.
+     * Two beats that would share a title get a number, so neither is lost.
+     * @param {string[]} beats
+     * @param {string[]} [titles]
+     * @returns {{ title: string, summary: string }[]}
+     */
+    function scenesFromBeats(beats, titles = []) {
+        const used = new Set();
+        return (beats || []).map(text).filter(Boolean).map((beat, index) => {
+            const wanted = text(titles[index]) || sceneLabel(beat);
+            let title = wanted;
+            let suffix = 2;
+            while (used.has(title.toLowerCase())) title = `${wanted} (${suffix++})`;
+            used.add(title.toLowerCase());
+            return { title, summary: beat };
+        });
+    }
+
+    /**
+     * The app's POV and tense values, read from the outline's own wording.
+     * @param {Object} fields - Chapter fields
+     * @returns {{ pov?: string, tense?: string, povCharacter?: string }}
+     */
+    function povSettings(fields) {
+        const values = fields || {};
+        const reminder = String(values['Length and POV'] || '');
+        const settings = {};
+        if (/first person/i.test(reminder)) settings.pov = '1st person';
+        else if (/omniscient/i.test(reminder)) settings.pov = 'omniscient';
+        else if (/third|3rd/i.test(reminder)) settings.pov = '3rd person limited';
+        if (/present tense/i.test(reminder)) settings.tense = 'present';
+        else if (/past tense/i.test(reminder)) settings.tense = 'past';
+        const named = (reminder.match(/only scenes ([^.]+?) (?:is|are) in/i) || [])[1];
+        const who = text(values['POV Character']) || text(named);
+        if (who) settings.povCharacter = who;
+        return settings;
+    }
+
+    // The beats a chapter already holds, as its scenes record them.
+    function beatsOf(scenes) {
+        return (scenes || [])
+            .map(scene => text(scene && scene.summary) || text(scene && scene.title))
+            .filter(Boolean);
+    }
+
+    /**
+     * One outline row for a chapter and its scenes.
+     * @param {Object} chapter
+     * @param {Object[]} [scenes]
+     * @returns {Object}
+     */
+    function chapterToRow(chapter, scenes) {
+        const fields = (chapter && chapter.fields) || {};
+        const beats = beatsOf(scenes);
+        const row = {};
+        row[NAME_COLUMN] = text(chapter && chapter.title);
+        for (const name of FIELD_NAMES) row[name] = text(fields[name]);
+        row[BEATS_COLUMN] = beats.join('\n');
+        row[SCENES_COLUMN] = (scenes || []).map(scene => text(scene && scene.title)).filter(Boolean).join('\n');
+        row[SUMMARY_COLUMN] = buildOutlineBlock(fields, beats);
+        return row;
+    }
+
+    /**
+     * The whole outline as CSV text.
+     * @param {Object[]} rows - Rows from chapterToRow
+     * @returns {string}
+     */
+    function chaptersToCsv(rows) {
+        return toCsv(rows || [], COLUMNS);
+    }
+
+    /**
+     * Chapters described by CSV text. Rows without a Name are skipped. A row's
+     * own columns win over the Summary block, so a sheet edited in either place
+     * imports the same way.
+     * @param {string} value
+     * @returns {{ chapters: Object[] }}
+     */
+    function csvToChapters(value) {
+        const { headers, rows } = parseCsv(value);
+        const columns = new Set((headers || []).map(String));
+        const chapters = [];
+
+        for (const row of rows) {
+            const title = text(row[NAME_COLUMN]);
+            if (!title) continue;
+            const fields = {};
+            for (const name of FIELD_NAMES) {
+                const cell = text(row[name]);
+                if (cell) fields[name] = cell;
+            }
+            const block = columns.has(SUMMARY_COLUMN)
+                ? parseOutlineBlock(row[SUMMARY_COLUMN])
+                : { fields: {}, beats: [] };
+            for (const [name, cell] of Object.entries(block.fields)) if (!fields[name]) fields[name] = cell;
+
+            const listed = columns.has(BEATS_COLUMN) ? splitBeats(row[BEATS_COLUMN]) : [];
+            const beats = listed.length ? listed : block.beats;
+            const titles = columns.has(SCENES_COLUMN) ? splitBeats(row[SCENES_COLUMN]) : [];
+            chapters.push({
+                title,
+                fields,
+                beats,
+                sceneTitles: titles.length === beats.length ? titles : []
+            });
+        }
+        return { chapters };
+    }
+
+    const OutlineCsv = {
+        COLUMNS,
+        FIELD_NAMES,
+        NAME_COLUMN,
+        SUMMARY_COLUMN,
+        BEATS_COLUMN,
+        SCENES_COLUMN,
+        splitBeats,
+        parseOutlineBlock,
+        buildOutlineBlock,
+        sceneLabel,
+        scenesFromBeats,
+        povSettings,
+        chapterToRow,
+        chaptersToCsv,
+        csvToChapters
+    };
+
+    window.OutlineCsv = OutlineCsv;
+
+    // Expose test helpers
+    window.__test = window.__test || {};
+    window.__test.OutlineCsv = OutlineCsv;
+})();

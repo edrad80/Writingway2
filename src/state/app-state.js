@@ -166,6 +166,9 @@ function createAppState() {
         summaryTargetChapterId: null,
         selectedSummaryPromptId: null,
         showSummaryPromptList: false,
+        // A chapter's outline fields, as an imported outline sheet fills them
+        chapterOutlineFields: {},
+        chapterOutlineFieldNames: [],
 
         // ========== Scene Tags ==========
         sceneTags: '', // Comma-separated tags for current scene
@@ -213,6 +216,8 @@ function createAppState() {
         compendiumFieldNames: [], // Sheet columns shown in the entry editor
         compendiumCsvNotice: '', // Result of the last CSV import or export
         compendiumCsvNoticeTone: 'info',
+        outlineNotice: '', // Result of the last chapter outline import or export
+        outlineNoticeTone: 'info',
         // Unsaved changes guard
         compendiumDirty: false, // True when current entry has unsaved changes
         compendiumOriginalEntry: null, // Snapshot of entry when loaded for comparison

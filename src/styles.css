@@ -641,6 +641,35 @@ body {
     min-height: 0;
 }
 
+/* Result line for the chapter outline import and export, under the editor header */
+.outline-notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 30px;
+    font-size: 12px;
+    line-height: 1.4;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+}
+
+.outline-notice-close {
+    margin-left: auto;
+    padding: 2px 4px;
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 12px;
+    line-height: 1;
+    text-decoration: underline;
+    cursor: pointer;
+    opacity: 0.8;
+}
+
+.outline-notice-close:hover {
+    opacity: 1;
+}
+
 /* Per-column entry fields (the columns of the exported CSV sheet) */
 .sheet-fields {
     border: 1px solid var(--border);
@@ -2411,6 +2440,11 @@ html.light-mode .backup-warning-banner,
     .editor-header {
         padding: 8px 12px;
         gap: 8px;
+    }
+
+    .outline-notice {
+        padding: 6px 12px;
+        gap: 6px;
     }
 
     .editor-header-row {

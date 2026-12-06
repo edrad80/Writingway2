@@ -744,10 +744,31 @@ document.addEventListener('alpine:init', () => {
                     this.summaryTargetSceneId = null;
                     this.summaryText = (chapter && (chapter.summary || '')) || '';
                     this.sceneTags = ''; // Clear tags for chapters
+                    this.loadChapterOutlineFields(chapter);
                     this.showSummaryPanel = true;
                 } catch (e) {
                     console.error('openChapterSummary error', e);
                 }
+            },
+
+            // A chapter's outline fields: an outline sheet's columns, in the sheet's
+            // order, followed by anything else the chapter holds.
+            loadChapterOutlineFields(chapter) {
+                const fields = (chapter && chapter.fields) || {};
+                const known = (window.OutlineCsv ? window.OutlineCsv.FIELD_NAMES : []).filter(name => name in fields);
+                this.chapterOutlineFields = { ...fields };
+                this.chapterOutlineFieldNames = known.concat(
+                    Object.keys(fields).filter(name => !known.includes(name)));
+            },
+
+            // The outline fields as they should be stored: the filled ones only.
+            chapterOutlineFieldValues() {
+                const values = {};
+                for (const [name, value] of Object.entries(this.chapterOutlineFields || {})) {
+                    const text = String(value || '').trim();
+                    if (text) values[name] = text;
+                }
+                return values;
             },
 
             // Placeholder: generate a quick summary from the scene content (client-side heuristic)
@@ -930,6 +951,7 @@ document.addEventListener('alpine:init', () => {
                     if (!id) return;
 
                     // Update DB
+                    const outlineFields = this.chapterOutlineFieldValues();
                     try {
                         const cur = await db.chapters.get(id) || {};
                         const merged = Object.assign({}, cur, {
@@ -937,6 +959,7 @@ document.addEventListener('alpine:init', () => {
                             summaryUpdated: new Date().toISOString(),
                             summarySource: 'manual',
                             summaryStale: false,
+                            fields: outlineFields,
                             modified: new Date(),
                             id
                         });
@@ -952,11 +975,14 @@ document.addEventListener('alpine:init', () => {
                         ch.summaryUpdated = new Date().toISOString();
                         ch.summarySource = 'manual';
                         ch.summaryStale = false;
+                        ch.fields = outlineFields;
                     }
 
                     this.showSummaryPanel = false;
                     this.summaryTargetChapterId = null;
                     this.summaryText = '';
+                    this.chapterOutlineFields = {};
+                    this.chapterOutlineFieldNames = [];
 
                     console.log('✅ Chapter summary saved:', id);
                 } catch (e) {
@@ -1438,6 +1464,19 @@ document.addEventListener('alpine:init', () => {
                 const file = input && input.files ? input.files[0] : null;
                 try {
                     await window.CompendiumManager.importCsv(this, file);
+                } finally {
+                    if (input) input.value = '';
+                }
+            },
+            // Chapter outline CSV: download every chapter, or read an outline back in
+            async exportOutlineCsv() {
+                await window.OutlineManager.exportOutline(this);
+            },
+            async importOutlineCsv(event) {
+                const input = event && event.target;
+                const file = input && input.files ? input.files[0] : null;
+                try {
+                    await window.OutlineManager.importOutline(this, file);
                 } finally {
                     if (input) input.value = '';
                 }

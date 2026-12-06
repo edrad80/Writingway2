@@ -4,9 +4,10 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-// The module is a browser IIFE that hangs itself off `window`, so give it one.
+// The modules are browser IIFEs that hang themselves off `window`, so give them one.
 function load() {
     global.window = {};
+    require('../src/modules/csv-format.js');
     require('../src/modules/compendium-csv.js');
     const CompendiumCsv = global.window.CompendiumCsv;
     delete global.window;
