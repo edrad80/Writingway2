@@ -251,3 +251,78 @@ test('the steps run in the order the story is built', () => {
         assert.ok(csv.WORLD_COLUMNS.includes(name), `${name} is a worldbuilding sheet column`);
     }
 });
+
+// The bible as a prose prompt carries it: the cast, the world and the chapter's
+// own plan, so a passage keeps to the story whether or not the beat names anything.
+const appOf = (over = {}) => ({ currentProject: { id: 'p1' }, currentScene: null, chapters: [], ...over });
+
+function withCompendium(entries, chapters = []) {
+    global.db = {
+        compendium: { where: () => ({ equals: () => ({ toArray: async () => entries }) }) },
+        chapters: { get: async id => chapters.find(chapter => chapter.id === id) || null }
+    };
+}
+
+const MIRA = {
+    id: 'c1', projectId: 'p1', category: 'characters', title: 'Mira Vance',
+    summary: 'A harbour pilot who cannot swim.', fields: { Role: 'Protagonist' }, body: ''
+};
+const BELL = {
+    id: 'c2', projectId: 'p1', category: 'places', title: 'The Drowned Bell',
+    summary: '', fields: {}, body: 'A bell that rings under the water.\nNobody has seen it.'
+};
+const CHAPTER = {
+    id: 'ch1', projectId: 'p1', title: 'Twelve Accounts',
+    fields: { Beats: 'Mira counts the books\nThorne arrives', 'Closing image or hook': 'The bell rings' }
+};
+
+test('the cast and the world ride with every passage, one line each', async () => {
+    withCompendium([MIRA, BELL]);
+    const block = await bible.promptText(appOf());
+    assert.ok(block.startsWith('THE STORY BIBLE'), `the block names what it is (${block.slice(0, 40)})`);
+    assert.ok(block.includes('keep these names and facts, and do not contradict them'),
+        'and says what to do with it');
+    assert.equal(block.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.'), true,
+        'a character is one line, from its summary');
+    assert.ok(block.includes('- The Drowned Bell (places) — A bell that rings under the water.'),
+        'a world element says which half it is, and reads the first line of its body');
+    assert.ok(!block.includes('Nobody has seen it.'), 'the rest of the entry is left to the references');
+    assert.ok(!block.includes('Role:'), 'and its fields are not copied in');
+});
+
+test('the chapter being written carries its own plan, so a passage serves it', async () => {
+    withCompendium([MIRA], [CHAPTER]);
+    const forScene = await bible.promptText(appOf({ currentScene: { id: 's1', chapterId: 'ch1' } }));
+    assert.ok(forScene.includes('THE CHAPTER BEING WRITTEN ("Twelve Accounts")'),
+        'the chapter is named');
+    assert.ok(forScene.includes('Beats: Mira counts the books; Thorne arrives'),
+        'with the beats the outline gave it');
+    assert.ok(forScene.includes('Closing image or hook: The bell rings'));
+
+    // The chapter draft knows which chapter it is on, so it says so itself.
+    const passed = await bible.promptText(appOf({ currentScene: { id: 's1', chapterId: 'other' } }),
+        { chapter: CHAPTER, fields: CHAPTER.fields });
+    assert.equal(passed, forScene, 'a chapter passed in is the one used');
+    const onlyPlan = await bible.promptText(appOf(), { chapter: CHAPTER });
+    assert.ok(onlyPlan.includes('Beats: Mira counts the books'), 'the plan is read from the chapter when ' +
+        'the caller passes none');
+});
+
+test('a project with no bible adds nothing to the prompt', async () => {
+    withCompendium([]);
+    assert.equal(await bible.promptText(appOf()), '', 'no cast, no world, no chapter');
+    withCompendium([MIRA]);
+    assert.equal(await bible.promptText({ currentProject: null }), '', 'and no project at all');
+    withCompendium([], [{ id: 'ch1', title: 'Empty', fields: {} }]);
+    assert.equal(await bible.promptText(appOf({ currentScene: { chapterId: 'ch1' } })), '',
+        'a chapter with no plan of its own adds nothing');
+});
+
+test('a long entry is one line, cut to what the block can carry', () => {
+    const long = bible.bibleLine({ category: 'lore', title: 'The Ledger', summary: 'x'.repeat(400) });
+    assert.equal(long.length, '- The Ledger (lore) — '.length + 241,
+        'the line is cut at the block limit, with an ellipsis');
+    assert.ok(long.endsWith('…'));
+    assert.equal(bible.bibleLine({ category: 'characters', title: 'Thorne' }), '- Thorne',
+        'an entry with nothing said is still named');
+});

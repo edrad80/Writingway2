@@ -99,11 +99,20 @@ const reach = async page => {
 };
 
 run(async page => {
-    const { first } = await openProject(page);
+    const { project, first } = await openProject(page);
     const aiCalls = [];
     page.on('request', request => {
         if (request.url().includes('/api/ai')) aiCalls.push(request.url());
     });
+
+    // A character on file is part of the story's bible, and the cards are asked for
+    // against it: a move has to be one this story could make.
+    await page.evaluate(async id => {
+        await db.compendium.add({
+            id: 'sable-marr', projectId: id, category: 'characters', title: 'Sable Marr',
+            summary: 'A smuggler who owes the harbour master.', body: '', fields: {}, tags: []
+        });
+    }, project.id);
 
     await page.evaluate(async id => { await window.__test.getApp().loadScene(id); }, first.id);
     await page.waitForFunction(id => window.__test.getApp().currentScene.id === id, first.id);
@@ -155,6 +164,9 @@ run(async page => {
     assert.ok(sent.includes('THE BEAT THE WRITER HAS PLANNED:\nShe checks the news.'));
     assert.ok(sent.includes('SCENE: First scene'));
     assert.ok(sent.includes('Manuscript.'), 'the prose so far goes with it');
+    assert.ok(sent.includes('THE STORY BIBLE'), 'the bible rides with the cards');
+    assert.ok(sent.includes('CAST:\n- Sable Marr — A smuggler who owes the harbour master.'),
+        'with the cast on file, so a move is one this story could make');
     assert.ok(sent.includes('propose 5 of them'),
         'five is what a writer who has not chosen gets, since three rarely span the kinds of turn');
     assert.ok(sent.includes('- a choice the character makes, and what it closes off'),

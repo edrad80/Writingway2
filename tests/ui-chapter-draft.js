@@ -106,6 +106,15 @@ run(async page => {
         'Writes 4 of the 5 scenes in order, leaving the scene that already has prose, ' +
         'about 2,000 words in all');
 
+    // A character on file is part of the story's bible, so every scene the draft
+    // writes carries it, along with the chapter's own plan from its outline.
+    await page.evaluate(async id => {
+        await db.compendium.add({
+            id: 'mira-vance', projectId: id, category: 'characters', title: 'Mira Vance',
+            summary: 'A harbour pilot who cannot swim.', body: '', fields: {}, tags: []
+        });
+    }, project.id);
+
     await page.locator(DRAFT).click();
     await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === false &&
         window.__test.getApp().chapterDraftStatus.startsWith('Wrote'));
@@ -132,6 +141,12 @@ run(async page => {
     for (const user of asked) {
         assert.ok(user.includes('\n\nWrite about 500 words:'), 'a scene\'s worth of prose was asked for');
         assert.ok(user.includes('THE CHAPTER SO FAR:'), 'with the chapter written so far');
+        assert.ok(user.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.'),
+            'and the bible: the cast on file rides with every scene the draft writes');
+        assert.ok(user.includes('THE CHAPTER BEING WRITTEN ("First chapter")'),
+            'along with the chapter\'s own plan');
+        assert.ok(user.includes('Beats: Open on the bell ringing; She counts the accounts twice; ' +
+            'The tide turns at midnight'), 'which the outline gave it');
         assert.ok(user.includes('HOW TO WRITE THIS PASSAGE:'), 'and the rules for writing the passage');
         assert.match(user, /This is scene \d+ of 5 in "First chapter"\. The chapter is not finished after this scene/,
             'each scene is told where it sits in the chapter, and that the chapter goes on');

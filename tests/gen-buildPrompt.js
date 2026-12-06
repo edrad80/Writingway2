@@ -229,6 +229,35 @@ async function run() {
         'the parts that were given up are marked as not sent');
     assert.equal(trimmed.budget.rawTokens, over.budget.rawTokens, 'the cost before trimming is still reported');
 
+    // The story bible goes with every passage: the cast, the world, and the plan of
+    // the chapter being written. The text is built by src/modules/story-bible.js.
+    const bibleText = 'THE STORY BIBLE (what this story has already settled: keep these names and ' +
+        'facts, and do not contradict them):\nCAST:\n- Mira Vance — A harbour pilot who cannot swim.' +
+        '\n\nTHE CHAPTER BEING WRITTEN ("Twelve Accounts"), whose plan this passage serves:\n' +
+        'Beats: Mira counts the books; Thorne arrives';
+    const withBible = buildPrompt('She grabs her coat.', 'Alice sat by the window.', {
+        povCharacter: 'Alice', pov: '1st person', tense: 'present',
+        storyText: 'STORY DETAILS:\nGenre: crime', bibleText
+    });
+    assert.deepEqual(Array.from(withBible.blocks, block => block.label), [
+        'System prompt', 'Current scene', 'Story details', 'Story bible',
+        'How to write this passage', 'The beat'
+    ], 'the bible sits after the story details, and before the references');
+    assert.ok(withBible.messages[1].content.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.'),
+        'and it reaches the prompt whole');
+    assert.ok(withBible.messages[1].content.includes('Beats: Mira counts the books; Thorne arrives'),
+        'including the chapter\'s own plan');
+
+    // It is not reference material: a prompt over its budget gives up the scenes,
+    // the references and the chapter so far before it gives up the bible.
+    const bibleOver = buildPrompt('She grabs her coat.', 'Alice sat by the window.', {
+        ...options, bibleText, budget: 600, trim: true
+    });
+    assert.ok(!bibleOver.budget.dropped.includes('Story bible'), 'the bible is never given up');
+    assert.ok(bibleOver.messages[1].content.includes('CAST:\n- Mira Vance'),
+        'so the passage is still written to the story the writer built');
+    assert.ok(!bibleOver.messages[1].content.includes(longChapter), 'while the chapter so far still can be');
+
     // A budget the writer set rides along with the prompt.
     const small = buildPrompt('A beat.', '', { budget: 1200 });
     assert.equal(small.budget.limit, 1200);

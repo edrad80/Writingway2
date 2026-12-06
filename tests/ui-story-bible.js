@@ -276,6 +276,48 @@ run(async page => {
     assert.ok(sent[3].includes('CHAPTERS ALREADY IN THE PROJECT'));
     assert.ok(sent[3].includes('- First chapter'));
 
+    // What a passage written afterwards carries: the bible. The cast, the world and
+    // the plan of the chapter the scene is in go with a beat, whether or not the
+    // beat names anyone, so the prose keeps to the story the writer built.
+    const scene = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const chapters = await db.chapters.where('projectId').equals(app.currentProject.id).toArray();
+        const chapter = chapters.find(row => row.title === '1 - Twelve Accounts');
+        const scenes = await db.scenes.where('projectId').equals(app.currentProject.id).toArray();
+        const mine = scenes.filter(row => row.chapterId === chapter.id)
+            .sort((one, other) => (one.order || 0) - (other.order || 0))[0];
+        await app.loadScene(mine.id);
+        return mine.id;
+    });
+    await page.waitForFunction(id => window.__test.getApp().currentScene?.id === id, scene);
+    await page.evaluate(() => {
+        window.__beatPrompts = [];
+        window.Generation.streamGeneration = async (prompt, emit) => {
+            const messages = Array.isArray(prompt) ? prompt : prompt.messages;
+            window.__beatPrompts.push(messages.find(message => message.role === 'user').content);
+            emit('She counted the accounts twice.');
+            return { text: 'She counted the accounts twice.' };
+        };
+    });
+    await page.locator('.beat-input').fill('Mira counts the accounts twice.');
+    await page.getByTitle('Generate Text').click();
+    await page.waitForFunction(() => window.__beatPrompts.length === 1);
+    const passage = await page.evaluate(() => window.__beatPrompts[0]);
+    assert.ok(passage.includes('THE STORY BIBLE'), 'the bible rides with the passage');
+    assert.ok(passage.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.\n' +
+        '- Thorne — The man the town believes drowned.'), 'with the cast on file, one line each');
+    assert.ok(passage.includes('WORLD:\n- The Bell Docks (places) — Where the town keeps its boats.'),
+        'and the world, in the half each element belongs to');
+    assert.ok(passage.includes('THE CHAPTER BEING WRITTEN ("1 - Twelve Accounts")'),
+        'and the chapter the scene is in');
+    assert.ok(passage.includes('Beats: Open on the bet, already live; Clara counts the accounts twice; ' +
+        'she checks the news and there is nothing.'), 'whose plan the outline wrote');
+    assert.ok(passage.includes('Length and POV reminder: ~3,500 words, close third, past tense, ' +
+        'only scenes Mira is in.'), 'including how long the chapter runs');
+    assert.ok(passage.indexOf('THE STORY BIBLE') < passage.indexOf('BEAT TO EXPAND:'),
+        'and the bible is read before the beat itself');
+    await stubAnswers(page, ANSWERS);
+
     // Running characters again updates the same two entries.
     await answerConfirm(page);
     await page.locator(BUTTONS).nth(0).click();

@@ -171,6 +171,11 @@
             const perScene = before.targetWords > 0
                 ? Math.max(1, Math.round(before.targetWords / entries.length))
                 : SCENE_WORDS;
+            // The chapter's plan, from the outline: what the panel is showing, else
+            // what the chapter itself holds. Every scene is written to it.
+            const chapterFields = options.fields && Object.keys(options.fields).length
+                ? options.fields
+                : (chapter.fields || {});
 
             let written = '';
             let position = 0;
@@ -195,7 +200,11 @@
                     // Which scene of the chapter this is, so the prompt can say that
                     // the chapter is not finished here.
                     scenePosition: { index: position, total: entries.length },
-                    chapterTitle: title
+                    chapterTitle: title,
+                    // The chapter's plan from the bible, so every scene it writes
+                    // serves what the outline gave this chapter.
+                    chapter,
+                    chapterFields
                 });
                 signal.throwIfAborted();
 

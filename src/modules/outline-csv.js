@@ -323,6 +323,7 @@
         sceneLabel,
         scenesFromBeats,
         povSettings,
+        beatsOf,
         beatsIn,
         sceneTitlesIn,
         wordTargetIn,

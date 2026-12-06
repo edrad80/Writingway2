@@ -361,6 +361,118 @@
         ];
     }
 
+    // ------------------------------------------- the bible in the prose prompts
+
+    // One line of the standing block: enough to know who or what an entry is, with
+    // the detail left to the mentions and the Context Panel, where the writer put
+    // it. The value is cut to the same limit a step's own list of what is on file
+    // uses, so one long summary cannot swallow the block. A world element says which
+    // half it belongs to, since the model cannot see the panel it came from.
+    function bibleLine(entry) {
+        const fields = (entry && entry.fields) || {};
+        const said = text(entry && entry.summary) || text(fields.Summary) || text(entry && entry.body);
+        const line = text(said.split(/\r?\n/)[0]);
+        const value = line.length > VALUE_LIMIT ? `${line.slice(0, VALUE_LIMIT)}…` : line;
+        const category = text(entry && entry.category);
+        const half = category && category !== 'characters' ? ` (${category})` : '';
+        return `- ${text(entry && entry.title)}${half}${value ? ` — ${value}` : ''}`;
+    }
+
+    /**
+     * The chapter a passage is being written for: the one the caller names (the
+     * chapter draft knows its own), else the chapter of the open scene.
+     * @param {Object} app - Alpine app instance
+     * @param {Object} [given] - The chapter, when the caller already has it
+     * @returns {Promise<Object|null>}
+     */
+    async function chapterOf(app, given) {
+        if (given && given.id) return given;
+        const id = (app && app.currentScene && app.currentScene.chapterId) || '';
+        if (!id) return null;
+        // The chapter the writer is looking at, when the app is already holding the
+        // plan it was given; otherwise the saved row, so a plan the outline wrote is
+        // found without the panel being open.
+        const held = (app.chapters || []).find(chapter => chapter.id === id) || null;
+        if (held && Object.keys(held.fields || {}).length) return held;
+        try {
+            const row = await db.chapters.get(id);
+            if (row) return row;
+        } catch (error) {
+            /* the list in memory is all there is */
+        }
+        return held;
+    }
+
+    /**
+     * The beats a chapter plays: the ones its outline holds, else the ones its
+     * scenes were made from, in order. A bible-built chapter keeps its beats on the
+     * scenes rather than in the outline row.
+     * @param {Object} app - Alpine app instance
+     * @param {Object} chapter
+     * @param {Object} fields - The chapter's outline fields
+     * @returns {Promise<string[]>}
+     */
+    async function beatsOfChapter(app, chapter, fields) {
+        const csv = window.OutlineCsv || null;
+        if (!csv) return [];
+        const held = csv.beatsIn(fields);
+        if (held.length) return held;
+        let scenes = (app.scenes || []).filter(scene => scene && scene.chapterId === chapter.id);
+        if (!scenes.length) {
+            try {
+                scenes = (await db.scenes.where('projectId').equals(app.currentProject.id).toArray())
+                    .filter(scene => scene.chapterId === chapter.id);
+            } catch (error) {
+                scenes = [];
+            }
+        }
+        return csv.beatsOf(scenes.sort((one, other) => (one.order || 0) - (other.order || 0)));
+    }
+
+    /**
+     * The story bible as a prose prompt carries it: the cast, the world, and the
+     * instructions the outline gave the chapter being written. A writer who built a
+     * bible expects the prose to keep to it, so this rides with every scene and
+     * every beat rather than waiting to be mentioned in one.
+     * @param {Object} app - Alpine app instance
+     * @param {{ chapter?: Object, fields?: Object }} [options] - the chapter being
+     *  drafted and its outline fields, when the caller holds them
+     * @returns {Promise<string>} - The block, or '' when the project has no cast,
+     *  no world and no chapter plan
+     */
+    async function promptText(app, options = {}) {
+        if (!app || !app.currentProject) return '';
+        let entries = [];
+        try {
+            entries = await db.compendium.where('projectId').equals(app.currentProject.id).toArray();
+        } catch (error) {
+            entries = [];
+        }
+        const characters = entries.filter(entry => entry.category === 'characters');
+        const world = entries.filter(entry => WORLDS().includes(entry.category));
+        const chapter = await chapterOf(app, options.chapter);
+        const fields = options.fields || (chapter && chapter.fields) || {};
+        const csv = window.OutlineCsv || null;
+        // A chapter has a plan only once an outline gave it one: a chapter made by
+        // hand carries no instructions of its own, and its scenes are not a plan.
+        const planned = Object.values(fields).some(value => text(value));
+        const plan = chapter && csv && planned
+            ? csv.buildOutlineBlock(fields, await beatsOfChapter(app, chapter, fields))
+            : '';
+
+        const parts = [];
+        if (characters.length) parts.push(`CAST:\n${characters.map(bibleLine).join('\n')}`);
+        if (world.length) parts.push(`WORLD:\n${world.map(bibleLine).join('\n')}`);
+        if (plan) {
+            const title = text(chapter && chapter.title);
+            parts.push(`THE CHAPTER BEING WRITTEN${title ? ` ("${title}")` : ''}, whose plan this ` +
+                `passage serves:\n${plan}`);
+        }
+        if (!parts.length) return '';
+        return 'THE STORY BIBLE (what this story has already settled: keep these names and facts, and ' +
+            `do not contradict them):\n${parts.join('\n\n')}`;
+    }
+
     // ------------------------------------------------------------------- run
 
     // The line under the Generate buttons, cleared after a while when the news
@@ -553,6 +665,9 @@
         ready,
         buildPrompt,
         contextLines,
+        // The bible as every prose prompt carries it (see promptText above)
+        promptText,
+        bibleLine,
         readBlocks,
         parseCharacters,
         parseWorldbuilding,

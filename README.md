@@ -63,13 +63,13 @@ It gives you:
   The Context Panel reads the beat and the scene it belongs to, and offers the compendium entries and scene summaries the prompt probably wants but nobody named, one click each to include.
 
 - Feedback on a draft
-  A panel that reads the scene on screen, or its whole chapter, against a checklist of pacing, point of view, continuity, voice, dialogue and clarity, and streams back notes that quote the prose they are about. Nothing is rewritten.
+  A panel that reads the scene on screen, or its whole chapter, against a checklist of eight things — pacing, point of view, continuity, voice, dialogue, clarity, the opening and the tension — and streams back notes that quote the prose they are about. A pass takes a set of them in one click, an optional note says what the writer was trying for, and nothing is rewritten.
 
 - Brainstorm cards for a beat
   **Brainstorm** beside the beat asks for a handful of different things that could happen next and shows each one as a card in a strip above the beat box: a short name and the move. Clicking a card puts it in the beat box, **Regenerate** asks for different ones, and the beat the writer already had can be put back.
 
 - Story bible generation
-  Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted.
+  Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted. The bible then rides with the writing: the cast, the world and the chapter's own plan go out with every passage, every scene a chapter draft writes, and every set of brainstorm cards.
 
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
@@ -406,6 +406,37 @@ Nothing is deleted, and every step asks before it adds anything. **Cancel** stop
 is still running, and the line under the buttons says what is happening: what was added, that
 nothing was added, or why the answer could not be read.
 
+### The story bible in every passage
+
+A bible is only worth building if the prose keeps to it, so once a project has one it goes out with the
+writing rather than waiting to be mentioned:
+
+- **Every passage generated from a beat** carries it: `THE STORY BIBLE (what this story has already
+  settled: keep these names and facts, and do not contradict them)`, then `CAST:` with one line per
+  character, then `WORLD:` with one line per place, item or piece of lore, each naming the half it
+  belongs to. A project with no cast, no world and no outline adds nothing.
+- **The chapter the scene is in** comes with it, as `THE CHAPTER BEING WRITTEN ("1 - Twelve
+  Accounts"), whose plan this passage serves`: the outline's own sections, which are the goal and
+  obstacle (with its constraint), the beats, the information released, what the POV character believes
+  at the end, the closing image or hook, and the length and POV reminder. A chapter whose beats live on
+  its scenes, as a generated outline's do, has them read from those scenes in order.
+- **A chapter draft** writes every scene to that same plan, so the fourth scene still serves the
+  chapter the outline described, and the cast on file rides with it as well.
+- **Brainstorm cards** are asked for against the same bible, so a move offered for a beat is something
+  this story could do with these characters.
+
+The lines are the entries' own summaries rather than their whole sheets: the detail stays behind the
+mentions and the Context Panel, which put a full entry in a prompt on demand. One line is cut at 240
+characters, so a long summary cannot swallow the block. The block itself is not reference material the
+app gives up to fit a budget — previous scenes, compendium references and the chapter so far are
+dropped first.
+
+`tests/unit-story-bible.js` covers the block: the cast, the world, a chapter's plan, an entry with
+nothing but a name, and a project with no bible at all. `tests/gen-buildPrompt.js` covers where it sits
+in a prompt and that a prompt over its budget gives up everything else first,
+`tests/ui-story-bible.js` covers it riding with a generated passage, `tests/ui-chapter-draft.js` covers
+every scene of a chapter draft, and `tests/ui-brainstorm.js` covers the cards.
+
 ### Compendium CSV
 
 The Compendium exchanges entries with spreadsheets. The header of each half offers:
@@ -579,7 +610,11 @@ of "~3,500 words" is shared out between the chapter's scenes, so a chapter of se
 words each. Scenes that already hold prose are left exactly as they are: the draft fills in the empty
 ones around them, and a second press with nothing left to write says so rather than rewriting anything.
 
-Each scene is written with the chapter so far ahead of it, so scene two knows what scene one did.
+Each scene is written with the chapter so far ahead of it, so scene two knows what scene one did, and
+with the chapter's own plan from the outline — its goal and obstacle, its beats, its length and POV
+reminder — so every scene serves the chapter the bible described. The cast and the world on file ride
+with it too, the way they do with a single beat (see [The story bible in every
+passage](#the-story-bible-in-every-passage)).
 Prompts change as the chapter grows, and it is the tail of the chapter that rides along, so a long
 chapter does not send itself whole. The prose lands in the scene itself, the way a scene written by
 hand does, and the strip above the editor marks the scene being written and shows each scene's new
@@ -757,9 +792,9 @@ temperatures and the app-wide slider setting them all.
 
 ## Prompt size and the context budget
 
-A prompt is assembled from the scene, the story details, the references the beat pulls in and the
-beat itself, and the app says how big it is before it goes out. Once the writer stops typing, a line
-under the beat input gives the size of the prompt that beat would send — `≈8,400 tokens · 7,100
+A prompt is assembled from the scene, the story details, the story bible, the references the beat pulls
+in and the beat itself, and the app says how big it is before it goes out. Once the writer stops typing,
+a line under the beat input gives the size of the prompt that beat would send — `≈8,400 tokens · 7,100
 words` — and **Preview Prompt** opens the same prompt in full.
 
 The preview panel shows the size against the budget, a row per part of the prompt with what it costs
@@ -767,9 +802,10 @@ in words, its estimated tokens and its share of the whole, which prose prompt wa
 text exactly as the model receives it, system prompt first. **Copy** takes the whole prompt.
 
 The parts are split into the request — the system prompt, the scene being written, the prose prompt,
-the story details and the beat, none of which the app will ever give up — and the reference material:
-previous scenes, compendium references, and the chapter written so far. **Scene Options →
-Generation Settings** holds a **Prompt budget** and **Trim context to fit the budget**. With trimming
+the story details, the story bible and the beat, none of which the app will ever give up — and the
+reference material: previous scenes, compendium references, and the chapter written so far.
+**Scene Options → Generation Settings** holds a **Prompt budget** and **Trim context to fit the
+budget**. With trimming
 on, reference material is given up in that order — previous scenes first, then compendium references,
 then the chapter so far — and the preview names what was dropped. Both settings save with the rest of
 the AI settings and are never sent to the provider.
@@ -824,6 +860,10 @@ once. Nothing is added without a click, and nothing already in the prompt is off
 panel holds, a scene already included on its own or through its chapter, a selected tag, a mention in
 the beat, and an entry marked always in context are all left out. The list stops at six suggestions and
 is worked out only while the panel is open.
+
+The cast and the world are in every prompt already ([see above](#the-story-bible-in-every-passage)), so
+a suggestion is not what tells the model that an entry exists: including one adds the entry's whole
+sheet — every field the Compendium holds — where the bible carries its name and summary alone.
 
 `tests/unit-beat-suggestions.js` covers the signals, the exclusions and including a suggestion, and
 `tests/ui-beat-suggestions.js` covers the panel section, one-click include, Include all, and a beat
@@ -892,8 +932,10 @@ strip floats over the editor rather than pushing the buttons under the beat box 
   them for the button to bring back.
 
 A run reads what a generation from the beat reads: the scene's title, point of view and summary, the
-story synopsis and genre, and the end of the scene's prose, which is where the next move has to start
-from. The lines a card may take are named in the ask — something the character does physically,
+story synopsis and genre, the story bible ([the cast, the world and the chapter's
+plan](#the-story-bible-in-every-passage)), and the end of the scene's prose, which is where the next move
+has to start from. The lines a card may take are named in the ask — something the character does
+physically,
 something they say and what it costs them, something they notice for the first time, a choice and what
 it closes off, and an interruption from outside the scene — so five cards are not one idea in five hats;
 `five different directions` on its own mostly returns variations on the first thing the model thought
@@ -974,7 +1016,7 @@ What is working now:
 - Braindump, story synopsis, genre, style, style examples and banned words, and their place in the prompt context
 - Rewrite with named styles: Tighter, More descriptive and Show, don't tell, each saying how long its answer should run, a custom instruction, the saved prompts, the prompt the modal will send, the marked changes before accepting, and Retry
 - Find and replace in the open scene: match case, whole word, Prev and Next, Replace and Replace all, each one saved
-- Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them
+- Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them, and the bible riding with the writing afterwards: the cast, the world and the chapter's own plan in every passage, every scene a chapter draft writes and every set of brainstorm cards
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

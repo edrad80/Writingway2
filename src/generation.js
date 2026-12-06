@@ -66,6 +66,15 @@
             storyText = `\n\n${options.storyText.trim()}`;
         }
 
+        // The story bible: the cast, the world and the plan of the chapter being
+        // written. It goes with every passage, so a scene keeps to what the story
+        // has settled whether or not the beat names anything. The text is built by
+        // src/modules/story-bible.js.
+        let bibleText = '';
+        if (options.bibleText && typeof options.bibleText === 'string' && options.bibleText.trim()) {
+            bibleText = `\n\n${options.bibleText.trim()}`;
+        }
+
         // If a prose prompt template is provided, include it before the BEAT so the model can use it.
         // When `options.preview === true` we avoid adding explicit debug markers so the preview is cleaner.
         let proseTemplateText = '';
@@ -120,6 +129,7 @@
             { label: 'The chapter so far', text: chapterText, trimmable: true },
             { label: 'Prose prompt', text: proseTemplateText },
             { label: 'Story details', text: storyText },
+            { label: 'Story bible', text: bibleText },
             { label: 'Compendium references', text: compendiumText, trimmable: true },
             { label: 'Previous scenes', text: sceneSummariesText, trimmable: true }
         ]) {
@@ -709,8 +719,10 @@
      * @param {boolean} [preview] - Build the prompt as the preview panel shows it
      * @param {Object} [extra] - chapterSoFar (the chapter's prose before this
      *  scene), wordTarget (the words a whole scene should run to), task (the
-     *  feature whose model the prompt budget follows), and scenePosition with
-     *  chapterTitle (which scene of how many the chapter draft is on)
+     *  feature whose model the prompt budget follows), scenePosition with
+     *  chapterTitle (which scene of how many the chapter draft is on), and
+     *  chapter with chapterFields (the chapter's own plan from the outline, which
+     *  every passage keeps to)
      * @returns {Promise<Object>} - The prompt, with `blocks` (every part of it, in
      *  order), `budget` (the size report), `budgetInfo` (the number it was sized
      *  against and where that number came from) and `proseInfo` (which prose
@@ -721,6 +733,13 @@
             app.resolveProsePromptInfo(), app.buildContextFromPanel(),
             app.resolveCompendiumEntriesFromBeat(beat), app.resolveSceneSummariesFromBeat(beat)
         ]);
+        // The bible this passage has to keep to: the cast, the world, and the plan
+        // the outline gave the chapter being written. See src/modules/story-bible.js.
+        const bibleText = window.StoryBible && typeof window.StoryBible.promptText === 'function'
+            ? await window.StoryBible.promptText(app, {
+                chapter: extra.chapter || null, fields: extra.chapterFields || null
+            })
+            : '';
         const compendium = new Map([...panel.compendiumEntries, ...entries].map(entry => [entry.id, entry]));
         // Explicit full-scene context takes precedence over a mention's summary.
         const scenes = new Map([...summaries, ...panel.sceneSummaries].map(scene => [scene.id, scene]));
@@ -739,6 +758,9 @@
             storyText: window.StoryDetails
                 ? window.StoryDetails.contextText(window.StoryDetails.values(app))
                 : '',
+            // The bible the passage has to keep to: the cast, the world, and this
+            // chapter's own plan.
+            bibleText,
             chapterSoFar: extra.chapterSoFar || '',
             wordTarget: extra.wordTarget || 0,
             // Where this scene sits in its chapter, when a chapter draft is writing

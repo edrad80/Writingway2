@@ -230,6 +230,14 @@
             if (notes.length) context.push(notes.join('\n'));
         }
 
+        // The story bible goes with the cards too: what could happen next has to be
+        // something this story could do, with the characters and the world it has.
+        // See src/modules/story-bible.js.
+        if (window.StoryBible && typeof window.StoryBible.promptText === 'function') {
+            const bible = await window.StoryBible.promptText(app);
+            if (bible) context.push(bible);
+        }
+
         const prose = await sceneProse(app);
         if (prose) context.push(`THE PROSE SO FAR, ending where the beat starts:\n${tail(prose)}`);
         return { beat: tail(beat), context };
