@@ -316,6 +316,27 @@ run(async page => {
         'only scenes Mira is in.'), 'including how long the chapter runs');
     assert.ok(passage.indexOf('THE STORY BIBLE') < passage.indexOf('BEAT TO EXPAND:'),
         'and the bible is read before the beat itself');
+
+    // The other prompts carry the bible too: a read of the draft is against the
+    // story as it stands, and so is the chat. A conversation is not a passage, so
+    // the chat carries the cast and the world but leaves the chapter's plan out.
+    const feedback = await page.evaluate(async () =>
+        (await window.DraftFeedback.readDraft(window.__test.getApp(), 'scene')).context.join('\n'));
+    assert.ok(feedback.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.'),
+        'a note on the draft leans on the cast on file');
+    assert.ok(feedback.includes('THE CHAPTER BEING WRITTEN ("1 - Twelve Accounts")'),
+        'and on the plan of the chapter the scene belongs to');
+
+    const chat = await page.evaluate(async () =>
+        (await window.workshopChat.buildWorkshopPrompt(window.__test.getApp(), 'Is the middle working?'))
+            .map(message => message.content).join('\n'));
+    assert.ok(chat.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.'),
+        'and the chat talks with the cast on file');
+    assert.ok(chat.includes('WORLD:\n- The Bell Docks (places) — Where the town keeps its boats.'),
+        'and its world');
+    assert.ok(!chat.includes('THE CHAPTER BEING WRITTEN'),
+        'but a plan is written to, and a chat is a conversation');
+
     await stubAnswers(page, ANSWERS);
 
     // Running characters again updates the same two entries.

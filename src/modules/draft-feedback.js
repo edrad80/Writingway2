@@ -256,6 +256,19 @@
         return synopsis ? `STORY SYNOPSIS: ${synopsis.length > 600 ? synopsis.slice(0, 600) + '…' : synopsis}` : '';
     }
 
+    // The story bible: the cast, the world and the plan of the chapter the draft
+    // belongs to. A note about continuity or point of view has to be about this
+    // story's people and places rather than what the draft alone implies. The
+    // block is built by src/modules/story-bible.js.
+    async function bibleText(app) {
+        if (!window.StoryBible || typeof window.StoryBible.promptText !== 'function') return '';
+        try {
+            return await window.StoryBible.promptText(app);
+        } catch (error) {
+            return '';
+        }
+    }
+
     // What the writer said they were going for, if they said. With it, a note can
     // tell a thing done on purpose from a thing gone wrong; without it, a reader has
     // no way to know which this is.
@@ -292,6 +305,7 @@
                 `CHAPTER: ${text(chapter && chapter.title) || 'untitled'}`,
                 mine.length ? `SCENES IN ORDER:\n${mine.map(row => `- ${text(row.title) || 'untitled'}`).join('\n')}` : '',
                 storyLine(app),
+                await bibleText(app),
                 writerNote(app)
             ].filter(Boolean);
             return {
@@ -309,6 +323,7 @@
             pov ? `POINT OF VIEW: ${pov}` : '',
             text(scene.summary) ? `SCENE SUMMARY: ${text(scene.summary)}` : '',
             storyLine(app),
+            await bibleText(app),
             writerNote(app)
         ].filter(Boolean);
         return {

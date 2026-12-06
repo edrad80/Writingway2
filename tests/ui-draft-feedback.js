@@ -81,7 +81,7 @@ const typeRun = async page => {
 };
 
 run(async page => {
-    const { first, second } = await openProject(page);
+    const { project, chapter, first, second } = await openProject(page);
 
     // The writer types, so the scene on screen holds their prose
     await page.evaluate(async id => {
@@ -93,6 +93,20 @@ run(async page => {
     await page.waitForFunction(prose => window.__test.getApp().currentScene.content === prose, PROSE);
     await page.evaluate(async ({ id, text }) => { await db.content.update(id, { text }); },
         { id: second.id, text: SECOND });
+
+    // A character on file and a plan for the chapter: the draft is read against the
+    // story bible, as every passage is.
+    await page.evaluate(async ({ projectId, chapterId }) => {
+        await db.compendium.add({
+            id: 'feedback-sable-marr', projectId, category: 'characters', title: 'Sable Marr',
+            summary: 'A harbour pilot who cannot swim.', body: '', fields: {}, tags: []
+        });
+        await db.chapters.update(chapterId, {
+            fields: { Beats: 'Open on the bell ringing\nShe counts the accounts twice' },
+            modified: new Date()
+        });
+        await window.__test.getApp().loadChapters();
+    }, { projectId: project.id, chapterId: chapter.id });
 
     await stubRead(page);
 
@@ -139,6 +153,13 @@ run(async page => {
     assert.ok(sent.includes(PROSE), 'the prose on the page is what the model is given');
     assert.ok(sent.includes('SCENE: First scene'));
     assert.ok(sent.includes('POINT OF VIEW: Sable, past tense'), 'with what the scene is written in');
+    assert.ok(sent.includes('THE STORY BIBLE'), 'the draft is read against the story bible');
+    assert.ok(sent.includes('CAST:\n- Sable Marr — A harbour pilot who cannot swim.'),
+        'so a note is about this story\'s own people');
+    assert.ok(sent.includes('THE CHAPTER BEING WRITTEN ("First chapter")'),
+        'and against the plan of the chapter the scene belongs to');
+    assert.ok(sent.includes('Beats: Open on the bell ringing; She counts the accounts twice'));
+    assert.ok(sent.indexOf('THE STORY BIBLE') < sent.indexOf('DRAFT:'), 'the bible comes before the draft');
     assert.ok(sent.includes('- Pacing:') && sent.includes('- Clarity:'), 'and the whole checklist by default');
     const [call] = await page.evaluate(() => window.__calls.slice());
     assert.equal(call.task, 'feedback', 'the read picks the feature\'s own provider and model');
@@ -263,8 +284,9 @@ run(async page => {
     await page.waitForFunction(() => window.__test.getApp().feedbackBusy === true);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => window.__test.getApp().showDraftFeedback === false);
-    assert.equal(await page.evaluate(() => window.__test.getApp().feedbackBusy), false,
-        'the panel leaving the screen takes the read with it');
+    // The read is stopped, and the panel is free again once the step it was in
+    // unwinds: closing the panel never leaves a live read behind.
+    await page.waitForFunction(() => window.__test.getApp().feedbackBusy === false);
     await page.evaluate(() => { window.__hang = false; window.__hold = false; });
 
     // Notes are what the panel keeps: reopening shows the last read again.

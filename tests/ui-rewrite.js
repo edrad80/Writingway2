@@ -38,7 +38,7 @@ async function selectInEditor(page, start, end) {
 }
 
 run(async page => {
-    const { first } = await openProject(page);
+    const { project, chapter, first } = await openProject(page);
     await page.evaluate(id => window.__test.getApp().loadScene(id), first.id);
 
     // A scene with one sentence to rewrite, and the whole sentence selected.
@@ -156,6 +156,49 @@ run(async page => {
     assert.equal(await page.locator('.editor-textarea').inputValue(), 'Rain fell, and kept falling.');
     assert.equal(await page.evaluate(() => window.__test.getApp().showRewritePromptPreview), false,
         'the prompt panel is closed with it');
+
+    // A rewrite keeps to the story: a character on file and the plan of the chapter
+    // the passage sits in both lead the prompt, ahead of the instruction.
+    await page.evaluate(async ({ projectId, chapterId }) => {
+        await db.compendium.add({
+            id: 'rewrite-sable-marr', projectId, category: 'characters', title: 'Sable Marr',
+            summary: 'A harbour pilot who cannot swim.', body: '', fields: {}, tags: []
+        });
+        await db.chapters.update(chapterId, {
+            fields: { Beats: 'Open on the bell ringing\nShe counts the accounts twice' },
+            modified: new Date()
+        });
+        await window.__test.getApp().loadChapters();
+    }, { projectId: project.id, chapterId: chapter.id });
+
+    await selectInEditor(page, 0, 10);
+    await page.waitForSelector(REWRITE_BTN, { state: 'visible' });
+    await page.locator(REWRITE_BTN).click();
+    await page.waitForSelector(MODAL, { state: 'visible' });
+    await page.locator(PROMPT_BTN).click();
+    const withBible = await page.locator(PREVIEW).textContent();
+    assert.ok(withBible.startsWith('THE STORY BIBLE'), `the bible leads the prompt, saw:\n${withBible}`);
+    assert.ok(withBible.includes('CAST:\n- Sable Marr — A harbour pilot who cannot swim.'),
+        'with the cast the story has settled');
+    assert.ok(withBible.includes('THE CHAPTER BEING WRITTEN ("First chapter")'),
+        'and the plan of the chapter the passage sits in');
+    assert.ok(withBible.includes('Beats: Open on the bell ringing; She counts the accounts twice'));
+    assert.ok(withBible.indexOf('THE STORY BIBLE') < withBible.indexOf('ORIGINAL TEXT:'),
+        'so the passage still comes last');
+
+    // And the prompt the model is handed is that same one.
+    const sentBefore = await page.evaluate(() => window.testRewriteCalls.length);
+    await modalButton(page, 'Rewrite').click();
+    await page.waitForFunction(count => window.testRewriteCalls.length > count, sentBefore);
+    const sentWithBible = await page.evaluate(index => window.testRewriteCalls[index].prompt, sentBefore);
+    assert.ok(sentWithBible.startsWith('THE STORY BIBLE'),
+        `the rewrite is sent with the bible, saw:\n${sentWithBible.slice(0, 200)}`);
+    assert.ok(sentWithBible.includes('Rewrite the passage to show rather than tell'),
+        'the instruction is still the one the style asks for');
+    assert.ok(sentWithBible.endsWith('ORIGINAL TEXT:\nRain fell,\n\nREWRITTEN TEXT:'),
+        'and the selected passage is the last thing in it');
+    await modalButton(page, 'Discard').click();
+    await page.waitForSelector(MODAL, { state: 'hidden' });
 
     console.log('Rewrite: the named styles, the room given, the diff and accepting passed.');
 });

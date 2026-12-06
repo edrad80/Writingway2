@@ -91,6 +91,20 @@ window.workshopChat = {
             : '';
         if (storyText) contextParts.push(storyText);
 
+        // The story bible rides with every message, as it does with every passage:
+        // the chat is this story's consultant, so the cast and the world are on
+        // hand whether or not the author mentions them. The chapter's plan is left
+        // out, since a plan is there to be written to and this is a conversation.
+        // See src/modules/story-bible.js.
+        if (window.StoryBible && typeof window.StoryBible.promptText === 'function') {
+            try {
+                const bible = await window.StoryBible.promptText(app, { plan: false });
+                if (bible) contextParts.push(bible);
+            } catch (e) {
+                console.warn('Error reading the story bible:', e);
+            }
+        }
+
         // Extract @[Title] mentions (compendium entries)
         const mentionPattern = /@\[([^\]]+)\]/g;
         const mentionMatches = [...message.matchAll(mentionPattern)];

@@ -76,6 +76,27 @@ test('the prompt says which style it is asking for, and carries the passage', ()
     assert.equal(app.rewritePromptPreview, prompt, 'and the modal can show exactly what it sends');
 });
 
+test('the story bible leads the prompt, so a rewrite keeps the story\'s own facts', () => {
+    const bible = 'THE STORY BIBLE (what this story has already settled: keep these names and ' +
+        'facts, and do not contradict them):\nCAST:\n- Sable Marr — a harbour pilot who cannot swim.';
+    const app = {
+        rewriteOriginalText: 'Sable crossed the yard.',
+        rewritePresetId: 'tighter',
+        prompts: [],
+        rewriteBibleText: bible
+    };
+    const prompt = editor.buildRewritePrompt(app);
+    assert.ok(prompt.startsWith(bible), 'the bible leads the prompt');
+    assert.ok(prompt.includes(`${bible}\n\n${editor.REWRITE_PRESETS[0].instruction}`),
+        'the style follows it, so the passage is rewritten in the story\'s terms');
+    assert.ok(prompt.endsWith('\n\nORIGINAL TEXT:\nSable crossed the yard.\n\nREWRITTEN TEXT:'),
+        'and the passage to rewrite still comes last');
+    assert.equal(app.rewritePromptPreview, prompt);
+    // A project with no cast, no world and no plan has no bible to lead with.
+    assert.ok(editor.buildRewritePrompt({ rewriteOriginalText: 'x', rewriteBibleText: '' })
+        .startsWith(editor.REWRITE_DEFAULT_INSTRUCTION));
+});
+
 test('a passage gets room for its own length', () => {
     assert.equal(editor.rewriteTokenRoom(''), 300, 'an empty passage keeps the smallest answer');
     assert.equal(editor.rewriteTokenRoom('one two three'), 300, 'and so does a short one');

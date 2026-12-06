@@ -69,7 +69,7 @@ It gives you:
   **Brainstorm** beside the beat asks for a handful of different things that could happen next and shows each one as a card in a strip above the beat box: a short name and the move. Clicking a card puts it in the beat box, **Regenerate** asks for different ones, and the beat the writer already had can be put back.
 
 - Story bible generation
-  Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted. The bible then rides with the writing: the cast, the world and the chapter's own plan go out with every passage, every scene a chapter draft writes, and every set of brainstorm cards.
+  Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted. The bible then rides with the writing: the cast, the world and the chapter's own plan go out with every passage, every scene a chapter draft writes, every set of brainstorm cards, every rewrite and every read of a draft, and the cast and the world go with every workshop chat message.
 
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
@@ -377,11 +377,11 @@ Avoid these words: very, suddenly
 ```
 
 to the message before the beat, and the workshop chat puts the same block at the top of the project
-context it sends. The banned words come last in the block: they are the one line to read after
-everything the model is allowed to use. The braindump is notes rather than prose, so it is sent only
-while the synopsis is still empty, at the head of the same block, and drops out as soon as there is a
-synopsis to read instead. A project with no story details adds nothing, so the prompts of an older
-project are unchanged.
+context it sends, with the story bible's cast and world following it. The banned words come last in
+the block: they are the one line to read after everything the model is allowed to use. The braindump
+is notes rather than prose, so it is sent only while the synopsis is still empty, at the head of the
+same block, and drops out as soon as there is a synopsis to read instead. A project with no story
+details adds nothing, so the prompts of an older project are unchanged.
 
 ### Building the story from the notes
 
@@ -422,6 +422,14 @@ writing rather than waiting to be mentioned:
   its scenes, as a generated outline's do, has them read from those scenes in order.
 - **A chapter draft** writes every scene to that same plan, so the fourth scene still serves the
   chapter the outline described, and the cast on file rides with it as well.
+- **A rewrite** of a passage is sent with the bible ahead of the instruction, so a passage rewritten
+  to be tighter, or to show rather than tell, still keeps the names and facts the story has settled
+  and still serves the plan of the chapter it sits in.
+- **A read of a draft** carries it as context before the prose, so a note on continuity or point of
+  view is about this story's people and places rather than about what the draft alone implies.
+- **The workshop chat** carries the cast and the world with every message, as the story details
+  already did. The chapter's plan is left out here: a plan is there to be written to, and a chat is a
+  conversation rather than a passage.
 - **Brainstorm cards** are asked for against the same bible, so a move offered for a beat is something
   this story could do with these characters.
 
@@ -431,11 +439,13 @@ characters, so a long summary cannot swallow the block. The block itself is not 
 app gives up to fit a budget — previous scenes, compendium references and the chapter so far are
 dropped first.
 
-`tests/unit-story-bible.js` covers the block: the cast, the world, a chapter's plan, an entry with
-nothing but a name, and a project with no bible at all. `tests/gen-buildPrompt.js` covers where it sits
-in a prompt and that a prompt over its budget gives up everything else first,
-`tests/ui-story-bible.js` covers it riding with a generated passage, `tests/ui-chapter-draft.js` covers
-every scene of a chapter draft, and `tests/ui-brainstorm.js` covers the cards.
+`tests/unit-story-bible.js` covers the block: the cast, the world, a chapter's plan, a caller that
+wants the settled facts without a plan, an entry with nothing but a name, and a project with no bible
+at all. `tests/gen-buildPrompt.js` covers where it sits in a prompt and that a prompt over its budget
+gives up everything else first, `tests/ui-story-bible.js` covers it riding with a generated passage, a
+read of a draft and a workshop message, `tests/ui-chapter-draft.js` covers every scene of a chapter
+draft, `tests/ui-rewrite.js` covers the rewrite, `tests/ui-draft-feedback.js` covers the notes, and
+`tests/ui-brainstorm.js` covers the cards.
 
 ### Compendium CSV
 
@@ -653,6 +663,11 @@ replaces it when chosen. **Prompt** opens the exact instruction and passage that
 selection is sent whole, and a passage longer than the app's per-answer setting is given room for its
 own length, so a page-long selection comes back complete rather than cut off.
 
+A rewrite goes out with the story bible ahead of the instruction: the cast, the world and the plan of
+the chapter the passage sits in. A passage cut down or shown rather than told then keeps the names and
+facts the story has settled, and still serves the plan the chapter was given. A project with no cast,
+no world and no chapter plan sends the instruction alone.
+
 The answer is offered before it is accepted. **Show what changed** marks the words the model dropped
 and the words it wrote, the line beside the answer says how long the passage was and how long it is
 now, and **Retry** asks again with the same instruction. **Accept** replaces the selection in the
@@ -661,8 +676,9 @@ untouched. If the scene changed while the modal was open, the app says so and ke
 edit rather than overwriting it.
 
 `tests/unit-editor.js` covers the styles, the instruction each one asks for, the room a passage is
-given and the word diff, and `tests/ui-rewrite.js` covers the modal, a rewrite over a real selection,
-the marked changes, accepting the answer, retrying it and the guard against a scene that changed.
+given the bible leading the prompt and the word diff, and `tests/ui-rewrite.js` covers the modal, a
+rewrite over a real selection, the bible going out with it, the marked changes, accepting the answer,
+retrying it and the guard against a scene that changed.
 
 ## Find and replace in the open scene
 
@@ -897,11 +913,12 @@ the checklist matches it exactly.
 
 The scene on screen is read from the editor, with the writer's last sentence included; the rest of a
 chapter is read from the database. A read sends the scene's title, its point of view and tense, its
-summary, and the story synopsis with the draft, so a continuity note has something to lean on. An
-optional note, **What you were trying for here**, goes with it: the read is told the note is the writer's
-own words rather than part of the draft, and to judge the draft against it, so a deliberate choice is
-not flagged as a mistake. A draft longer than 30,000 characters is read up to that limit, and the panel
-says so rather than quietly reading half of it.
+summary, the story synopsis and the story bible — the cast, the world and the plan of the chapter the
+draft belongs to — with the draft, so a continuity note has something to lean on. An optional note,
+**What you were trying for here**, goes with it: the read is told the note is the writer's own words
+rather than part of the draft, and to judge the draft against it, so a deliberate choice is not flagged
+as a mistake. A draft longer than 30,000 characters is read up to that limit, and the panel says so
+rather than quietly reading half of it.
 
 Notes arrive as they are written, each with the check it came from, the words it quotes and the
 comment. **Copy notes** takes all of them as one piece of text. **Cancel** stops a read, and so does
@@ -909,9 +926,10 @@ closing the panel. The checklist and the scope save with the rest of the AI sett
 the **Draft feedback** provider and model, which can be pointed somewhere of its own.
 
 `tests/unit-draft-feedback.js` covers the prompt, the passes and what the writer's note does to a read,
-the notes read out of a half-written answer, the prose each scope reads and stopping a read, and
-`tests/ui-draft-feedback.js` covers the panel, the streamed notes, Copy, the checklist, a pass setting
-it, the writer's note going out with the read, and the two ways a read is stopped.
+the story bible going with a read, the notes read out of a half-written answer, the prose each scope
+reads and stopping a read, and `tests/ui-draft-feedback.js` covers the panel, the streamed notes, Copy,
+the checklist, a pass setting it, the writer's note and the bible going out with the read, and the two
+ways a read is stopped.
 
 ## Brainstorm cards for a beat
 
@@ -1016,7 +1034,7 @@ What is working now:
 - Braindump, story synopsis, genre, style, style examples and banned words, and their place in the prompt context
 - Rewrite with named styles: Tighter, More descriptive and Show, don't tell, each saying how long its answer should run, a custom instruction, the saved prompts, the prompt the modal will send, the marked changes before accepting, and Retry
 - Find and replace in the open scene: match case, whole word, Prev and Next, Replace and Replace all, each one saved
-- Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them, and the bible riding with the writing afterwards: the cast, the world and the chapter's own plan in every passage, every scene a chapter draft writes and every set of brainstorm cards
+- Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them, and the bible riding with the writing afterwards: the cast, the world and the chapter's own plan in every passage, every scene a chapter draft writes, every set of brainstorm cards, every rewrite and every read of a draft, and the cast and the world in every workshop chat message
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

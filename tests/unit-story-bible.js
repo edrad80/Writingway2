@@ -308,6 +308,20 @@ test('the chapter being written carries its own plan, so a passage serves it', a
         'the caller passes none');
 });
 
+test('a caller that wants only what the story has settled leaves the plan out', async () => {
+    withCompendium([MIRA, BELL], [CHAPTER]);
+    const app = appOf({ currentScene: { id: 's1', chapterId: 'ch1' } });
+    const plain = await bible.promptText(app, { plan: false });
+    assert.ok(plain.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.'),
+        'the cast still rides with it');
+    assert.ok(plain.includes('- The Drowned Bell (places)'), 'and the world');
+    assert.ok(!plain.includes('THE CHAPTER BEING WRITTEN'),
+        'but the plan is left out: it is there to be written to, and this caller writes no passage');
+    withCompendium([], [CHAPTER]);
+    assert.equal(await bible.promptText(app, { plan: false }), '',
+        'so a project with nothing but a plan has nothing to send');
+});
+
 test('a project with no bible adds nothing to the prompt', async () => {
     withCompendium([]);
     assert.equal(await bible.promptText(appOf()), '', 'no cast, no world, no chapter');

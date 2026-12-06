@@ -22,6 +22,19 @@
         return Math.min(REWRITE_TOKEN_CEILING, Math.max(300, words * 4));
     }
 
+    // The story bible as a rewrite carries it: the cast, the world and the plan of
+    // the chapter the passage sits in. A rewrite has to keep the names and facts
+    // the story has settled, so it goes to the model with them. The block is built
+    // by src/modules/story-bible.js, which reads the project's compendium.
+    async function bibleFor(app) {
+        if (!window.StoryBible || typeof window.StoryBible.promptText !== 'function') return '';
+        try {
+            return await window.StoryBible.promptText(app);
+        } catch (error) {
+            return '';
+        }
+    }
+
     // A word-level diff of what the model changed, so the author can read the
     // rewrite before accepting it. Each token is a word with the whitespace that
     // follows it, so the passage can be rebuilt exactly as it was.
@@ -220,7 +233,7 @@
          * Handle clicks on the floating Rewrite button: open modal with selected text
          * @param {Object} app - Alpine app instance
          */
-        handleRewriteButtonClick(app) {
+        async handleRewriteButtonClick(app) {
             try {
                 // For textarea, use stored selection indices
                 const editor = document.querySelector('.editor-textarea');
@@ -246,6 +259,12 @@
                 app.rewritePromptPreview = '';
                 app.showRewritePromptPreview = false;
                 app.rewriteInProgress = false;
+                // The passage is read with the story: the rewrite has to keep the
+                // names and facts the story has settled, and serve the plan of the
+                // chapter it sits in. It is read before the modal opens, so the
+                // prompt behind the "Prompt" button is the one that will be sent.
+                // See src/modules/story-bible.js.
+                app.rewriteBibleText = await bibleFor(app);
                 app.showRewriteModal = true;
                 app.showRewriteBtn = false;
                 // Have the exact prompt ready behind the "Prompt" button.
@@ -256,14 +275,17 @@
         },
 
         /**
-         * Build the prompt for rewriting selected text
+         * Build the prompt for rewriting selected text. The story bible leads it:
+         * the passage is rewritten in the story's own terms, and the instruction
+         * and the passage follow it.
          * @param {Object} app - Alpine app instance
          * @returns {string} The rewrite prompt
          */
         buildRewritePrompt(app) {
             try {
-                const prompt = resolveRewriteInstruction(app) + '\n\nORIGINAL TEXT:\n' +
-                    app.rewriteOriginalText + '\n\nREWRITTEN TEXT:';
+                const bible = String(app.rewriteBibleText || '').trim();
+                const prompt = (bible ? `${bible}\n\n` : '') + resolveRewriteInstruction(app) +
+                    '\n\nORIGINAL TEXT:\n' + app.rewriteOriginalText + '\n\nREWRITTEN TEXT:';
                 app.rewritePromptPreview = prompt;
                 return prompt;
             } catch (e) {

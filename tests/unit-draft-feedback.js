@@ -11,6 +11,7 @@ function load(options = {}) {
         Save: { flush: options.flush || (async () => {}) },
         Generation: { streamGeneration: options.stream || (async () => {}) }
     };
+    if (options.storyBible) global.window.StoryBible = options.storyBible;
     global.db = options.db || {};
     for (const file of ['instructions', 'draft-feedback']) {
         const path = require.resolve(`../src/modules/${file}.js`);
@@ -223,6 +224,54 @@ test('the scene on screen is read from the editor, the chapter from its scenes i
         'STORY SYNOPSIS: A harbour pilot who cannot swim.');
     assert.match((await feedback.readDraft(appOf(), 'chapter')).context.join('\n'), /STORY SYNOPSIS:/);
     delete window.StoryDetails;
+});
+
+test('a draft is read against the story bible: the cast, the world and the plan', async () => {
+    const bible = 'THE STORY BIBLE (what this story has already settled: keep these names and ' +
+        'facts, and do not contradict them):\nCAST:\n- Sable Marr — a harbour pilot who cannot swim.';
+    const asked = [];
+    const streamed = [];
+    const feedback = load({
+        db: dbOf([]),
+        stream: async prompt => { streamed.push(prompt); },
+        storyBible: {
+            promptText: async (app, options) => { asked.push({ app, options }); return bible; }
+        }
+    });
+
+    const scene = await feedback.readDraft(appOf(), 'scene');
+    assert.equal(scene.context[scene.context.length - 1], bible,
+        'the bible goes with the draft, so a note can lean on the story as it stands');
+    assert.equal(asked[0].app.currentScene.id, 's1', 'the read hands the bible module the app it is reading for');
+
+    // The writer's own note stays last, closest to the draft it is about.
+    const noted = await feedback.readDraft(
+        appOf({ feedbackNote: 'The silence is meant to be awkward.' }), 'scene');
+    assert.equal(noted.context[noted.context.length - 1], 'WHAT THE WRITER WAS TRYING FOR ' +
+        '(their own words, not part of the draft): The silence is meant to be awkward.');
+    assert.ok(noted.context.indexOf(bible) === noted.context.length - 2, 'and the bible comes before it');
+
+    // A chapter is read the same way, in one read of its own.
+    await feedback.readDraft(appOf(), 'chapter');
+    assert.equal(asked.length, 3, 'each read reads the bible once');
+
+    // And it is in the prompt that goes out, between where the draft is from and
+    // the draft itself.
+    const app = appOf();
+    await feedback.run(app);
+    const user = streamed[streamed.length - 1][1].content;
+    assert.ok(user.includes(bible), 'the bible is sent with the read');
+    assert.ok(user.indexOf(bible) > user.indexOf('SCENE: First scene'), 'after the scene it belongs to');
+    assert.ok(user.indexOf(bible) < user.indexOf('DRAFT:'), 'and before the draft the notes are about');
+});
+
+test('a bible that cannot be read leaves the read exactly as it was', async () => {
+    const feedback = load({
+        db: dbOf([]),
+        storyBible: { promptText: async () => { throw new Error('the compendium is not there'); } }
+    });
+    assert.deepEqual((await feedback.readDraft(appOf(), 'scene')).context,
+        ['SCENE: First scene', 'POINT OF VIEW: Sable, past tense', 'SCENE SUMMARY: Sable sets out.']);
 });
 
 test('a draft longer than the limit is read up to the limit, and says so', async () => {

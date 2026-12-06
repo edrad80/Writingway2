@@ -11,6 +11,7 @@ function load(options = {}) {
         Generation: { streamGeneration: options.stream || (async () => {}) }
     };
     if (options.storyDetails) global.window.StoryDetails = options.storyDetails;
+    if (options.storyBible) global.window.StoryBible = options.storyBible;
     global.db = options.db || {};
     for (const file of ['src/modules/instructions.js', 'src/workshop.js']) {
         const path = require.resolve(`../${file}`);
@@ -77,6 +78,61 @@ test('the story material a message carries is labelled as reference, not a reque
     assert.match(context.content, /STORY DETAILS:\nSynopsis: A heist in the rain\./);
     assert.match(context.content, /--- End Context ---/);
     assert.equal(messages[2].content, 'Is the middle working?', 'the question comes last');
+});
+
+test('the story bible rides with every message, as it does with every passage', async () => {
+    const bible = 'THE STORY BIBLE (what this story has already settled: keep these names and facts, ' +
+        'and do not contradict them):\nCAST:\n- Sable Marr — a harbour pilot who cannot swim.\n\n' +
+        'WORLD:\n- The Drowned Bell (places) — A bell that rings under the water.';
+    const asked = [];
+    const workshop = load({
+        storyDetails: {
+            values: () => ({ synopsis: 'A heist in the rain.' }),
+            contextText: values => `STORY DETAILS:\nSynopsis: ${values.synopsis}`
+        },
+        storyBible: {
+            promptText: async (app, options) => { asked.push({ app, options }); return bible; }
+        }
+    });
+    const app = appOf();
+    const messages = await workshop.buildWorkshopPrompt(app, 'Is the middle working?');
+    assert.equal(messages.length, 3, 'the bible is context, so it adds no message of its own');
+    assert.equal(asked.length, 1, 'read once, for the message being sent');
+    assert.equal(asked[0].app, app, 'and read for this app');
+    assert.deepEqual(asked[0].options, { plan: false },
+        'the chapter\'s plan is left out: a plan is written to, and this is a conversation');
+    const context = messages[1].content;
+    assert.ok(context.includes(bible), 'the cast and the world go with the message');
+    assert.ok(context.includes('CAST:\n- Sable Marr'), 'so the chat answers about this story\'s people');
+    assert.ok(context.indexOf('STORY DETAILS:') < context.indexOf('THE STORY BIBLE'),
+        'after the story\'s own notes, which frame what follows');
+    assert.ok(context.indexOf('THE STORY BIBLE') < context.indexOf('--- End Context ---'),
+        'and inside the block the model is told is reference');
+    assert.equal(messages[2].content, 'Is the middle working?');
+});
+
+test('a project that has settled nothing sends no bible, and still talks', async () => {
+    const asked = [];
+    const workshop = load({
+        storyBible: { promptText: async (app, options) => { asked.push(options); return ''; } }
+    });
+    const messages = await workshop.buildWorkshopPrompt(appOf(), 'Where should this start?');
+    assert.equal(asked.length, 1);
+    assert.equal(messages.length, 2, 'an empty bible adds nothing to the prompt');
+});
+
+test('a bible that cannot be read leaves the message as it was', async () => {
+    const workshop = load({
+        storyDetails: {
+            values: () => ({ synopsis: 'A heist in the rain.' }),
+            contextText: values => `STORY DETAILS:\nSynopsis: ${values.synopsis}`
+        },
+        storyBible: { promptText: async () => { throw new Error('the compendium is not there'); } }
+    });
+    const messages = await workshop.buildWorkshopPrompt(appOf(), 'Is the middle working?');
+    assert.equal(messages.length, 3, 'the story\'s own notes still go with the message');
+    assert.match(messages[1].content, /STORY DETAILS:\nSynopsis: A heist in the rain\./);
+    assert.ok(!messages[1].content.includes('THE STORY BIBLE'), 'and the chat carries on without the bible');
 });
 
 test('the conversation so far goes with the new message', async () => {

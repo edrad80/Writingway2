@@ -435,8 +435,11 @@
      * bible expects the prose to keep to it, so this rides with every scene and
      * every beat rather than waiting to be mentioned in one.
      * @param {Object} app - Alpine app instance
-     * @param {{ chapter?: Object, fields?: Object }} [options] - the chapter being
-     *  drafted and its outline fields, when the caller holds them
+     * @param {{ chapter?: Object, fields?: Object, plan?: boolean }} [options] - the
+     *  chapter being drafted and its outline fields, when the caller holds them;
+     *  `plan: false` for a caller that wants the story's settled facts alone, such
+     *  as the workshop chat, which is a conversation rather than a passage to be
+     *  written to a plan
      * @returns {Promise<string>} - The block, or '' when the project has no cast,
      *  no world and no chapter plan
      */
@@ -450,7 +453,7 @@
         }
         const characters = entries.filter(entry => entry.category === 'characters');
         const world = entries.filter(entry => WORLDS().includes(entry.category));
-        const chapter = await chapterOf(app, options.chapter);
+        const chapter = options.plan === false ? null : await chapterOf(app, options.chapter);
         const fields = options.fields || (chapter && chapter.fields) || {};
         const csv = window.OutlineCsv || null;
         // A chapter has a plan only once an outline gave it one: a chapter made by
