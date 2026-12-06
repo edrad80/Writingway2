@@ -812,14 +812,14 @@ document.addEventListener('alpine:init', () => {
             },
 
             // What Create scenes would do: one scene per beat, a scene the chapter
-            // already holds updated rather than added a second time.
+            // already holds updated rather than added a second time. The beats name
+            // the scenes; the Scenes field is the list of scenes the chapter holds.
             chapterScenePlan() {
                 const empty = { total: 0, added: 0, changed: 0 };
                 if (!window.OutlineManager || !window.OutlineCsv) return empty;
-                const fields = this.chapterOutlineFields || {};
                 const chapter = this.summaryChapter();
                 const plan = window.OutlineManager.planScenes(
-                    window.OutlineCsv.scenesFromBeats(this.chapterBeats(), window.OutlineCsv.sceneTitlesIn(fields)),
+                    window.OutlineCsv.scenesFromBeats(this.chapterBeats()),
                     (chapter && chapter.scenes) || []);
                 return {
                     total: plan.length,

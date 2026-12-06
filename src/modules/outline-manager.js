@@ -82,7 +82,8 @@
      * @param {Object} app - Alpine app instance
      * @param {Object} chapter
      * @param {Object[]} plan - From planScenes
-     * @param {Object} options - settings, known (by title), nextOrder, stamp, idPrefix
+     * @param {Object} options - settings, known (the scenes this run added, by
+     *  title), nextOrder, stamp, idPrefix
      * @returns {Promise<{ added: number, changed: number, nextOrder: number }>}
      */
     async function landScenes(app, chapter, plan, options) {
@@ -269,6 +270,10 @@
             const existingChapters = await db.chapters.where('projectId').equals(projectId).toArray();
             const byTitle = new Map((existingChapters || []).map(chapter => [titleKey(chapter.title), chapter]));
             const scenesByChapter = new Map();
+            // Scenes a run adds, per chapter: what landScenes matches on, and the
+            // only thing it may look a scene up by. A scene the chapter already
+            // held is never matched here, so two beats cannot land on one scene.
+            const addedByChapter = new Map();
             const nextSceneOrder = new Map();
             for (const scene of await db.scenes.where('projectId').equals(projectId).toArray()) {
                 const chapterId = scene.chapterId || '';
@@ -327,10 +332,10 @@
                     addedChapters++;
                 }
 
-                if (!scenesByChapter.has(chapter.id)) scenesByChapter.set(chapter.id, new Map());
+                if (!addedByChapter.has(chapter.id)) addedByChapter.set(chapter.id, new Map());
                 const landed = await landScenes(app, chapter, scenes, {
                     settings: window.OutlineCsv.povSettings(fields),
-                    known: scenesByChapter.get(chapter.id),
+                    known: addedByChapter.get(chapter.id),
                     stamp,
                     idPrefix: `${index}-`,
                     nextOrder: nextSceneOrder.get(chapter.id) || 0
@@ -375,8 +380,11 @@
                 .filter(scene => scene.chapterId === chapter.id)
                 .sort((one, other) => (one.order || 0) - (other.order || 0));
             const held = await chapterScenes();
-            const plan = planScenes(
-                window.OutlineCsv.scenesFromBeats(beats, window.OutlineCsv.sceneTitlesIn(fields)), held);
+            // The beats name the scenes here. The chapter's own Scenes field is the
+            // list of scenes it holds, not a name for each beat, so it plays no part.
+            // The beats name the scenes here. The chapter's own Scenes field is the
+            // list of scenes it holds, not a name for each beat, so it plays no part.
+            const plan = planScenes(window.OutlineCsv.scenesFromBeats(beats), held);
             const added = plan.filter(item => !item.scene).length;
             const changed = plan.length - added;
             const counts = [added ? `${added} new` : '', changed ? `${changed} updated` : '']
@@ -389,7 +397,9 @@
             const stamp = Date.now();
             const landed = await landScenes(app, chapter, plan, {
                 settings: window.OutlineCsv.povSettings(fields),
-                known: new Map(held.map(scene => [titleKey(scene.title), scene])),
+                // Only the scenes this run adds: a scene the chapter already held is
+                // reached through the plan, and never claimed twice.
+                known: new Map(),
                 stamp,
                 idPrefix: `${chapter.id}-`,
                 nextOrder: held.reduce((max, scene) => Math.max(max, (scene.order || 0) + 1), 0)

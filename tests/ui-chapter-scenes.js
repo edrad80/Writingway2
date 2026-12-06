@@ -175,5 +175,83 @@ run(async page => {
     assert.equal(await page.locator('.summary-panel .sheet-field-actions .sheet-field-hint').textContent(),
         'Add a beat to the chapter outline first');
 
+    // Two chapters of its own, so the last cases disturb nothing above.
+    const seeded = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const one = await window.__test.seedChapter(app.currentProject.id, 'Beats chapter');
+        const two = await window.__test.seedChapter(app.currentProject.id, 'Outline chapter');
+        await app.loadChapters();
+        return { one: one.id, two: two.id };
+    });
+    const beatsChapterId = seeded.one;
+    const outlineChapterId = seeded.two;
+
+    // A run is done once the button is free and the rows it wrote are there to be
+    // read: a read can arrive before the write just made in the same breath.
+    async function settle() {
+        await page.waitForFunction(() => window.__test.getApp().chapterScenesBusy === false);
+        await page.waitForTimeout(400);
+    }
+
+    // A beat added to a chapter whose Scenes list is as long as its outline: the
+    // beats name the scenes, so the added beat is a scene of its own rather than a
+    // rewrite of one the chapter already holds.
+    await answerConfirm(page);
+    await openChapter(page, beatsChapterId);
+    await beatsField(page).fill('Beat one\nBeat two');
+    await page.locator(BUTTON).click();
+    await settle();
+    assert.equal(await noticeText(page), 'Created 2 scenes for "Beats chapter" (2 new)');
+    assert.equal((await chapterFields(page, beatsChapterId)).Scenes, 'Beat one\nBeat two',
+        'the Scenes field lists the two scenes the chapter holds');
+
+    // The second beat is rewritten where the writer works, in the row above the editor.
+    const secondBeat = await page.evaluate(async id => {
+        const scenes = await db.scenes.where('projectId').equals(window.__test.getApp().currentProject.id).toArray();
+        const held = scenes.filter(scene => scene.chapterId === id).sort((one, other) => (one.order || 0) - (other.order || 0));
+        await window.__test.getApp().loadScene(held[1].id);
+        return held[1].id;
+    }, beatsChapterId);
+    await page.waitForFunction(id => window.__test.getApp().currentScene?.id === id, secondBeat);
+    const beatCell = page.locator('.chapter-scene-strip-row').nth(1);
+    await beatCell.locator('.chapter-scene-strip-beat').fill('Beat two, edited');
+    await beatCell.locator('.chapter-scene-strip-beat').blur();
+    await page.waitForFunction(() => window.__test.getApp().sceneStripStatus === 'Saved');
+
+    await openChapter(page, beatsChapterId);
+    await answerConfirm(page);
+    await beatsField(page).fill('Beat two, edited\nBeat two');
+    assert.equal(await page.locator(BUTTON).textContent(), 'Create 1 scene, update 1',
+        'the beat it already holds updates its scene, and the other is new');
+    await page.locator(BUTTON).click();
+    await settle();
+    assert.equal(await noticeText(page), 'Made 2 scenes for "Beats chapter" (1 new, 1 updated)');
+    assert.deepEqual((await scenesOf(page, project.id, beatsChapterId)).map(scene => [scene.title, scene.beat]), [
+        ['Beat one', 'Beat one'],
+        ['Beat two', 'Beat two, edited'],
+        ['Beat two', 'Beat two']
+    ], 'the rewritten beat keeps its scene, and two beats never land on one scene');
+
+    // The Scenes field is the chapter's record of the scenes it holds, not a name
+    // for each beat: an outline rewritten from scratch makes scenes of its own.
+    await answerConfirm(page);
+    await openChapter(page, outlineChapterId);
+    await beatsField(page).fill('First beat\nSecond beat');
+    await page.locator(BUTTON).click();
+    await settle();
+    assert.equal(await noticeText(page), 'Created 2 scenes for "Outline chapter" (2 new)');
+    await answerConfirm(page);
+    await beatsField(page).fill('A fresh beat\nAnother fresh beat');
+    assert.equal(await page.locator(BUTTON).textContent(), 'Create 2 scenes');
+    await page.locator(BUTTON).click();
+    await settle();
+    assert.equal(await noticeText(page), 'Created 2 scenes for "Outline chapter" (2 new)');
+    assert.deepEqual((await scenesOf(page, project.id, outlineChapterId)).map(scene => [scene.title, scene.beat]), [
+        ['First beat', 'First beat'],
+        ['Second beat', 'Second beat'],
+        ['A fresh beat', 'A fresh beat'],
+        ['Another fresh beat', 'Another fresh beat']
+    ], 'the beats it held keep their summaries, and the rewrite lands as scenes of its own');
+
     console.log('Chapter scenes: the outline on the chapter, Create scenes, and the editable rows passed.');
 });

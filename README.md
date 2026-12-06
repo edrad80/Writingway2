@@ -499,6 +499,8 @@ sheet's other columns appear only when the chapter has them.
 
 **Create scenes**, at the foot of that panel, turns the beats into scenes of the chapter: one scene per
 beat, matched to the scenes the chapter already holds by title or by the beat the scene already plays.
+The beats name the scenes they make; the `Scenes` field is the panel's record of the scenes the chapter
+holds, so it plays no part in naming them.
 The button says what it will do — *Create 3 scenes*, *Update 2 scenes*, or *Create 2 scenes, update 2* —
 and asks first, in the same words. Nothing is ever deleted, and a chapter with no beats cannot press it.
 
