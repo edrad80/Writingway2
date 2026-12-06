@@ -48,6 +48,14 @@ async function list(table, { where, ids, id } = {}, run) {
     if (where && typeof where === 'object') {
         for (const [field, value] of Object.entries(where)) {
             if (value === undefined) continue;
+            // A list of values is one request for many records, which is what a
+            // caller wants when it is loading the rows behind a list of ids.
+            if (Array.isArray(value)) {
+                if (!value.length) return [];
+                sql += ` AND data ->> $${params.length + 1} IN (${placeholders(value, params.length + 2)})`;
+                params.push(field, ...value.map(String));
+                continue;
+            }
             const fieldParam = `$${params.length + 1}`;
             const valueParam = `$${params.length + 2}`;
             sql += ` AND data ->> ${fieldParam} = ${valueParam}`;

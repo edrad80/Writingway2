@@ -1,9 +1,59 @@
-// Shared project-scoped operations for snapshots, restores and deletion.
-// Snapshots are assembled from the remote store; the mutating operations
-// (restore, delete) run atomically on the server.
+// Shared project-scoped operations: reading a project in one pass, and the
+// snapshots, restores and deletions that go with it. Snapshots are assembled from
+// the remote store; the mutating operations (restore, delete) run atomically on
+// the server.
 (function () {
     const collections = ['chapters', 'scenes', 'compendium', 'prompts', 'codex', 'promptHistory', 'workshopSessions'];
     const projectRows = (name, id) => db[name].where('projectId').equals(id);
+
+    /**
+     * A project's chapters, its scenes and their prose, in a few requests rather
+     * than one per row: every chapter and scene used to be asked for on its own,
+     * which a project of a few hundred scenes felt on the way in and on the way
+     * out. The scenes stay flat and their chapter is not attached here, since the
+     * callers each want them shaped a little differently.
+     * @param {string} projectId
+     * @returns {Promise<{ chapters: Object[], scenes: Object[], content: Map<string, Object> }>}
+     */
+    async function tree(projectId) {
+        const chapters = (await projectRows('chapters', projectId).sortBy('order')) || [];
+        const scenes = (await projectRows('scenes', projectId).sortBy('order')) || [];
+        const ids = scenes.map(scene => String(scene.id));
+        const content = new Map();
+        if (ids.length) {
+            const rows = await db.content.bulkGet(ids);
+            rows.forEach((row, index) => { if (row) content.set(ids[index], row); });
+            // A database restored from an older export can hold a content row under a
+            // key that is not the scene id: those are found by the `sceneId` field,
+            // all of them in one request.
+            const missing = ids.filter(id => !content.has(id));
+            if (missing.length) {
+                const found = await db.content.where('sceneId').equals(missing).toArray().catch(() => []);
+                for (const row of found) {
+                    const id = String(row.sceneId);
+                    if (!content.has(id)) content.set(id, row);
+                }
+            }
+        }
+        return { chapters, scenes, content };
+    }
+
+    /**
+     * The scenes of each chapter, in the order they were read. A scene whose
+     * chapter is not in the list is left out, which is what the chapter-by-chapter
+     * queries did before.
+     * @param {Object[]} chapters
+     * @param {Object[]} scenes
+     * @returns {Map<string, Object[]>} - Chapter id to its scenes
+     */
+    function byChapter(chapters, scenes) {
+        const grouped = new Map(chapters.map(chapter => [String(chapter.id), []]));
+        for (const scene of scenes) {
+            const list = grouped.get(String(scene.chapterId));
+            if (list) list.push(scene);
+        }
+        return grouped;
+    }
 
     async function snapshot(projectId) {
         const project = await db.projects.get(projectId);
@@ -59,5 +109,5 @@
         return post('/api/project-restore', { projectId, data });
     }
 
-    window.ProjectData = { snapshot, remove, restore };
+    window.ProjectData = { snapshot, remove, restore, tree, byChapter };
 })();

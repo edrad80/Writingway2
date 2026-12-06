@@ -9,9 +9,11 @@
             const provider = app.aiProvider || 'anthropic';
 
             // Providers that don't require a browser-side API key. On hosted
-            // deployments the Anthropic and DeepSeek keys live on the server.
+            // deployments the keys live on the server; the list is shared with
+            // src/modules/ai-settings.js (see api/ai.js).
+            const hostedProviders = (window.AISettings && window.AISettings.HOSTED_PROVIDERS) || ['anthropic', 'deepseek'];
             const hostedKeyless = !!(app.runtimeInfo && app.runtimeInfo.hosted) &&
-                (provider === 'anthropic' || provider === 'deepseek');
+                hostedProviders.includes(provider);
             const noKeyRequired = provider === 'lmstudio' || hostedKeyless;
 
             // If using API mode and has API key (or provider doesn't need one), mark as ready

@@ -127,8 +127,6 @@ document.addEventListener('alpine:init', () => {
                 // Load projects and show projects view instead of auto-loading
                 try {
                     await this.loadProjects();
-                    // One-time migration: ensure scenes have a projectId so they are discoverable
-                    try { await this.migrateMissingSceneProjectIds(); } catch (e) { /* ignore */ }
                     // Show projects landing page
                     this.showProjectsView = true;
                 } catch (e) {
@@ -1392,12 +1390,6 @@ document.addEventListener('alpine:init', () => {
                 await window.ProjectManager.loadProjects(this);
             },
 
-            // Fix scenes that may have been saved without a projectId (legacy or accidental overwrite).
-            // Uses chapter.projectId when available, otherwise assigns the first project in the DB.
-            async migrateMissingSceneProjectIds() {
-                await window.ProjectManager.migrateMissingSceneProjectIds();
-            },
-
             async selectProject(projectId) {
                 return window.ProjectManager.selectProject(this, projectId);
             },
@@ -1894,40 +1886,21 @@ document.addEventListener('alpine:init', () => {
 
             // Scene & Chapter Management
             async loadChapters() {
-                // Load chapters for the current project
-                this.chapters = await db.chapters
-                    .where('projectId')
-                    .equals(this.currentProject.id)
-                    .sortBy('order');
+                const projectId = this.currentProject.id;
+                // The chapters, their scenes and the prose of every scene arrive
+                // together: asking for them chapter by chapter and scene by scene
+                // cost one request each (see src/modules/project-data.js).
+                const { chapters, scenes, content } = await window.ProjectData.tree(projectId);
+                const scenesOfChapter = window.ProjectData.byChapter(chapters, scenes);
 
-                // For each chapter, load its scenes
+                this.chapters = chapters;
                 this.scenes = [];
                 for (let ch of this.chapters) {
-                    // Load scenes for this chapter by filtering projectId and chapterId
-                    let scenesForChapter = await db.scenes
-                        .where('projectId')
-                        .equals(this.currentProject.id)
-                        .and(s => s.chapterId === ch.id)
-                        .sortBy('order');
+                    const scenesForChapter = scenesOfChapter.get(String(ch.id)) || [];
 
                     for (let s of scenesForChapter) {
-                        // Primary lookup by primary key (sceneId), but some restored DBs may have
-                        // stored content records with a different primary key. Use a fallback
-                        // lookup by the `sceneId` property if primary-key get() returns nothing.
-                        let content = null;
-                        try {
-                            content = await db.content.get(s.id);
-                        } catch (e) {
-                            content = null;
-                        }
-                        if (!content) {
-                            try {
-                                content = await db.content.where('sceneId').equals(s.id).first();
-                            } catch (e) {
-                                content = null;
-                            }
-                        }
-                        s.wordCount = content ? content.wordCount : 0;
+                        const row = content.get(String(s.id));
+                        s.wordCount = row ? row.wordCount : 0;
                         // load persisted generation options into scene if present
                         s.povCharacter = s.povCharacter || s.povCharacter === '' ? s.povCharacter : '';
                         s.pov = s.pov || s.pov === '' ? s.pov : '3rd person limited';

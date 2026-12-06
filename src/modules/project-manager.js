@@ -118,35 +118,6 @@
         },
 
         /**
-         * Fix scenes that may have been saved without a projectId (legacy migration)
-         * Uses chapter.projectId when available, otherwise assigns the first project in the DB
-         */
-        async migrateMissingSceneProjectIds() {
-            try {
-                const scenes = await db.scenes.toArray();
-                if (!scenes || scenes.length === 0) return;
-                const projects = await db.projects.toArray();
-                const defaultProject = projects && projects[0] ? projects[0].id : null;
-
-                for (const s of scenes) {
-                    if (!s.projectId) {
-                        let projectId = null;
-                        if (s.chapterId) {
-                            const ch = await db.chapters.get(s.chapterId).catch(() => null);
-                            if (ch && ch.projectId) projectId = ch.projectId;
-                        }
-                        if (!projectId && defaultProject) projectId = defaultProject;
-                        if (projectId) {
-                            await db.scenes.update(s.id, { projectId });
-                        }
-                    }
-                }
-            } catch (e) {
-                console.warn('migrateMissingSceneProjectIds failed:', e);
-            }
-        },
-
-        /**
          * Select and load a project
          * @param {Object} app - Alpine app instance
          * @param {string} projectId - ID of project to select
@@ -391,18 +362,15 @@
 
                 const meta = { project: app.currentProject, chapters: [], exportedAt: new Date().toISOString() };
 
-                const chapters = await db.chapters.where('projectId').equals(pid).sortBy('order');
+                // Chapters, scenes and prose in a handful of requests (see
+                // src/modules/project-data.js) instead of one request per row.
+                const { chapters, scenes: allScenes, content } = await window.ProjectData.tree(pid);
+                const byChapter = window.ProjectData.byChapter(chapters, allScenes);
                 for (const ch of chapters) {
                     const chapterObj = { id: ch.id, title: ch.title, order: ch.order, scenes: [] };
-                    const scenes = await db.scenes.where('projectId').equals(pid).and(s => s.chapterId === ch.id).sortBy('order');
+                    const scenes = byChapter.get(String(ch.id)) || [];
                     for (const s of scenes) {
-                        // fetch content robustly (primary lookup, then sceneId fallback)
-                        let content = null;
-                        try { content = await db.content.get(s.id); } catch (e) { content = null; }
-                        if (!content) {
-                            try { content = await db.content.where('sceneId').equals(s.id).first(); } catch (e) { content = null; }
-                        }
-                        const htmlText = content ? (content.text || '') : '';
+                        const htmlText = content.get(String(s.id))?.text || '';
 
                         // Export as plain text/Markdown
                         // Only remove filesystem-unsafe characters, keep Unicode (Cyrillic, etc.)
@@ -463,22 +431,17 @@
                 output += `${app.currentProject.name}\n`;
                 output += '='.repeat(app.currentProject.name.length) + '\n\n';
 
-                const chapters = await db.chapters.where('projectId').equals(pid).sortBy('order');
+                const { chapters, scenes: allScenes, content } = await window.ProjectData.tree(pid);
+                const byChapter = window.ProjectData.byChapter(chapters, allScenes);
                 for (const ch of chapters) {
                     // Add chapter title
                     output += `\n\n${ch.title}\n`;
                     output += '-'.repeat(ch.title.length) + '\n\n';
 
-                    const scenes = await db.scenes.where('projectId').equals(pid).and(s => s.chapterId === ch.id).sortBy('order');
+                    const scenes = byChapter.get(String(ch.id)) || [];
                     for (let i = 0; i < scenes.length; i++) {
                         const s = scenes[i];
-                        // fetch content robustly
-                        let content = null;
-                        try { content = await db.content.get(s.id); } catch (e) { content = null; }
-                        if (!content) {
-                            try { content = await db.content.where('sceneId').equals(s.id).first(); } catch (e) { content = null; }
-                        }
-                        const text = content ? (content.text || '') : '';
+                        const text = content.get(String(s.id))?.text || '';
 
                         // Add scene title if enabled
                         if (includeSceneTitles) {
@@ -582,21 +545,16 @@
     <h1>${this.escapeHtml(app.currentProject.name)}</h1>
 `;
 
-                const chapters = await db.chapters.where('projectId').equals(pid).sortBy('order');
+                const { chapters, scenes: allScenes, content } = await window.ProjectData.tree(pid);
+                const byChapter = window.ProjectData.byChapter(chapters, allScenes);
                 for (let i = 0; i < chapters.length; i++) {
                     const ch = chapters[i];
                     html += `    <h2>${this.escapeHtml(ch.title)}</h2>\n`;
 
-                    const scenes = await db.scenes.where('projectId').equals(pid).and(s => s.chapterId === ch.id).sortBy('order');
+                    const scenes = byChapter.get(String(ch.id)) || [];
                     for (let j = 0; j < scenes.length; j++) {
                         const s = scenes[j];
-                        // fetch content robustly
-                        let content = null;
-                        try { content = await db.content.get(s.id); } catch (e) { content = null; }
-                        if (!content) {
-                            try { content = await db.content.where('sceneId').equals(s.id).first(); } catch (e) { content = null; }
-                        }
-                        const text = content ? (content.text || '') : '';
+                        const text = content.get(String(s.id))?.text || '';
 
                         // Add scene title if enabled
                         if (includeSceneTitles) {
@@ -670,8 +628,10 @@
     </rootfiles>
 </container>`);
 
-                // Fetch all chapters and scenes
-                const chapters = await db.chapters.where('projectId').equals(pid).sortBy('order');
+                // Fetch all chapters and scenes, and the prose of every scene, in a
+                // handful of requests (see src/modules/project-data.js).
+                const { chapters, scenes: allScenes, content: proseById } = await window.ProjectData.tree(pid);
+                const byChapter = window.ProjectData.byChapter(chapters, allScenes);
                 const contentFiles = [];
                 let contentHtml = '';
 
@@ -690,16 +650,10 @@
     <h1>${this.escapeHtml(ch.title)}</h1>
 `;
 
-                    const scenes = await db.scenes.where('projectId').equals(pid).and(s => s.chapterId === ch.id).sortBy('order');
+                    const scenes = byChapter.get(String(ch.id)) || [];
                     for (let sIdx = 0; sIdx < scenes.length; sIdx++) {
                         const s = scenes[sIdx];
-                        // fetch content robustly
-                        let content = null;
-                        try { content = await db.content.get(s.id); } catch (e) { content = null; }
-                        if (!content) {
-                            try { content = await db.content.where('sceneId').equals(s.id).first(); } catch (e) { content = null; }
-                        }
-                        const text = content ? (content.text || '') : '';
+                        const text = proseById.get(String(s.id))?.text || '';
 
                         // Add scene title if enabled, otherwise add scene break (except before first scene)
                         if (includeSceneTitles) {

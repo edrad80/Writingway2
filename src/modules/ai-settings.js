@@ -116,11 +116,17 @@
         return !!(app && app.runtimeInfo && app.runtimeInfo.localAIAvailable);
     }
 
+    // Providers whose keys live on the hosted server, so the browser never holds
+    // one and the writer is not asked for it. This list is the client half of the
+    // hosted AI proxy: to serve another provider, add its id here and add its
+    // entry in api/ai.js (see the note at the top of that file).
+    const HOSTED_PROVIDERS = ['anthropic', 'deepseek'];
+
     // Providers whose keys live on the hosted server, or that need no key.
     function providerKeyless(app, provider) {
         if (provider === 'lmstudio') return true;
         return !!(app && app.runtimeInfo && app.runtimeInfo.hosted) &&
-            (provider === 'anthropic' || provider === 'deepseek');
+            HOSTED_PROVIDERS.includes(provider);
     }
 
     function providerName(provider) {
@@ -211,6 +217,7 @@
         AI_TASKS,
         AI_PROVIDERS,
         PROVIDER_NAMES,
+        HOSTED_PROVIDERS,
         RETIRED_MODELS,
         migrateModel,
 

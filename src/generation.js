@@ -454,14 +454,18 @@
         }
 
         // Hosted deployments route keyed providers through the server so the
-        // API keys never reach the browser.
-        if (hosted && (provider === 'anthropic' || provider === 'deepseek')) {
+        // API keys never reach the browser. The provider list is shared with
+        // src/modules/ai-settings.js (see the note at the top of api/ai.js).
+        const hostedProviders = (window.AISettings && window.AISettings.HOSTED_PROVIDERS) || ['anthropic', 'deepseek'];
+        if (hosted && hostedProviders.includes(provider)) {
             const response = await fetch('/api/ai', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ provider, body }),
                 signal
             });
+            // Anthropic and DeepSeek reply in different shapes; a provider added
+            // later picks whichever of the two readers matches its responses.
             return readResponse(response, provider === 'anthropic' ? 'anthropic' : 'openai', onToken, signal);
         }
 

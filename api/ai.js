@@ -1,5 +1,16 @@
 // Server-side AI proxy. Provider keys live in environment variables and never
 // reach the browser; the client sends the provider request body and we add auth.
+//
+// To serve another provider from the hosted proxy:
+//   1. add an entry to PROVIDERS below: its API url, the environment variable
+//      holding its key, and how the key is sent as a header,
+//   2. set that environment variable in the Vercel project (Production and
+//      Preview), and
+//   3. add the provider id to HOSTED_PROVIDERS in src/modules/ai-settings.js,
+//      which is what tells the client to route this provider's calls through the
+//      proxy and to stop asking the writer for a key.
+// The key is read from the environment on every request, so adding or rotating a
+// provider never touches the rest of this file.
 const { requireAuth } = require('./_lib/auth');
 const { handler, readJson, HttpError } = require('./_lib/http');
 

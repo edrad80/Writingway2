@@ -107,6 +107,23 @@ test('project restore validates and replaces atomically', async () => {
     assert.equal((await callDb(cookie, 'content', { op: 'query', id: 'sc2' })).json.rows[0].text, 'fresh manuscript');
 });
 
+test('a where field given a list matches any of the values in one query', async () => {
+    const cookie = await signIn();
+    for (const [id, chapterId] of [['b1', 'ch-a'], ['b2', 'ch-b'], ['b3', 'ch-a'], ['b4', 'ch-c']]) {
+        await callDb(cookie, 'scenes', { op: 'add', record: { id, projectId: 'pb', chapterId } });
+    }
+
+    const two = await callDb(cookie, 'scenes', { op: 'query', where: { chapterId: ['ch-a', 'ch-b'] } });
+    assert.equal(two.status, 200);
+    assert.deepEqual(two.json.rows.map(row => row.id).sort(), ['b1', 'b2', 'b3']);
+
+    const none = await callDb(cookie, 'scenes', { op: 'query', where: { chapterId: [] } });
+    assert.deepEqual(none.json.rows, []);
+
+    const one = await callDb(cookie, 'scenes', { op: 'query', where: { projectId: 'pb', chapterId: ['ch-c'] } });
+    assert.deepEqual(one.json.rows.map(row => row.id), ['b4']);
+});
+
 test('project delete removes rows and manuscripts', async () => {
     const cookie = await signIn();
     await callDb(cookie, 'projects', { op: 'add', record: { id: 'p3', name: 'Three' } });

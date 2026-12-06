@@ -52,9 +52,9 @@
     let revealStates;
     let highlightStates;
     let animatedRows;
-    // How many rows of each kind the document showed at the previous mutation batch. The DOM
-    // already holds the new nodes by the time we look, so remembering the previous count is the
-    // only way to tell a list that just appeared from one that is being re-rendered in place.
+    // How many rows of each kind the document last showed in a settled state. It is only as
+    // fresh as the last quiet frame, so it is read as a lower bound: a list that just appeared
+    // while the layer was busy still counts as appearing (see processRecords).
     let rowsOnScreen = [];
 
     const forgetStates = () => {
@@ -195,9 +195,11 @@
     let rowsDirty = false;
     let rowCountScheduled = false;
 
-    // The counts are only taken on a frame that saw no mutations at all, so they always describe
-    // a settled list: never the half-rendered state Alpine passes through while it rebuilds a
-    // list across several steps.
+    // These counts are only taken on a frame that saw no mutations at all, so they describe a
+    // settled list: never the half-rendered state Alpine passes through while it rebuilds a list
+    // across several steps. A list that is animated on and off without ever going quiet - a run
+    // of entrances with no gap - keeps this stale, which is why it is a lower bound rather than
+    // the only answer (see how `appearing` is decided in processRecords).
     const scheduleRowCount = () => {
         rowsDirty = true;
         if (rowCountScheduled) return;
@@ -339,7 +341,6 @@
     };
 
     const processRecords = records => {
-        const before = rowsOnScreen;
         const addedRows = new Map();
         const attributeRecords = [];
         records.forEach(record => {
@@ -354,7 +355,17 @@
         attributeRecords.forEach(record => handleAttribute(record, addedRows));
         addedRows.forEach(rows => {
             const kind = ROW_SELECTORS.findIndex(selector => rows[0].matches(selector));
-            staggerRows(rows, { appearing: kind === -1 || !before[kind] });
+            if (kind === -1) {
+                staggerRows(rows, { appearing: true });
+                return;
+            }
+            // Whether this list had rows of its kind on screen before the batch. The settled
+            // count is the answer when the layer has seen a quiet frame; when it has not - a run
+            // of entrances with no gap between them - that count is stale, and the rows of this
+            // kind that are already rendered and are not part of this batch are the floor.
+            const rendered = document.querySelectorAll(ROW_SELECTORS[kind]).length - rows.length;
+            const present = Math.max(rowsOnScreen[kind] || 0, rendered);
+            staggerRows(rows, { appearing: !present });
         });
     };
 

@@ -86,8 +86,17 @@ single password protects the whole app.
 - Saving a scene, deleting a project, and restoring a project snapshot run as
   atomic server transactions (`/api/scene-save`, `/api/project-delete`,
   `/api/project-restore`).
+- A project is read in a few requests whatever its size: its chapters, their
+  scenes, and the prose of every scene arrive together (`ProjectData.tree` in
+  `src/modules/project-data.js`) instead of one request per chapter and per
+  scene. Data imported from the old local database is repaired once on the
+  server, recorded in the `ww_meta` table, rather than scanned in the browser on
+  every start.
 - Anthropic and DeepSeek calls go through `/api/ai`, so their API keys stay on
-  the server and never reach the browser.
+  the server and never reach the browser. To serve another provider from that
+  proxy, add its entry in `api/ai.js`, set its key variable in Vercel, and add
+  its id to `HOSTED_PROVIDERS` in `src/modules/ai-settings.js`; the note at the
+  top of `api/ai.js` lists the three steps.
 - Local GGUF/llama.cpp, the in-app updater, and local versioned backups are not
   available. Get a project JSON backup from **Main Menu → Download Backup
   (.json)** and re-import it later.
@@ -758,6 +767,7 @@ What is working now:
 - Suggested context for a beat: the entries and scene summaries a beat probably needs, offered in the Context Panel with a reason and one click to include
 - Feedback on a draft: notes on the scene or its chapter against a checklist, each one quoting the prose, with Copy and Cancel
 - Brainstorm cards for a beat: a few different moves offered as click-to-use cards under the beat, with Regenerate, a three-or-five choice, and the writer's own beat kept
+- Project loading that holds up as a project grows: the chapters, scenes and prose of a project are read in a few requests rather than one per row, and startup no longer reads every scene
 - Braindump, story synopsis, genre and style, and their place in the prompt context
 - Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them
 - AI provider configuration
