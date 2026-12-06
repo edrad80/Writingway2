@@ -1064,6 +1064,13 @@ body {
     font-size: 11px;
 }
 
+/* A phone has no room for six columns side by side, so the table scrolls inside
+   its own box rather than pushing the panel wider than the screen. */
+.prompt-preview-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
 .prompt-preview-table th,
 .prompt-preview-table td {
     padding: 4px 6px;
@@ -1109,6 +1116,16 @@ body {
     line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+/* A phone gets the table's numbers closer together before it has to scroll */
+@media (max-width: 560px) {
+
+    .prompt-preview-table th,
+    .prompt-preview-table td {
+        padding: 4px;
+        font-size: 10px;
+    }
 }
 
 /* The chapter's scenes, just above the prose: a title and a beat per row */

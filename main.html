@@ -2670,40 +2670,42 @@
                         reference material, raise the budget, or write a shorter beat.
                     </p>
 
-                    <table class="prompt-preview-table" x-show="promptPreview.rows.length">
-                        <thead>
-                            <tr>
-                                <th style="text-align:left;">Part</th>
-                                <th>Kind</th>
-                                <th>Words</th>
-                                <th>≈Tokens</th>
-                                <th>Share</th>
-                                <th>State</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <template x-for="row in promptPreview.rows" :key="row.label">
-                                <tr :class="{ 'prompt-preview-row-dropped': row.state !== 'sent' }">
-                                    <td style="text-align:left;" x-text="row.label"></td>
-                                    <td x-text="row.kind"></td>
-                                    <td x-text="row.words"></td>
-                                    <td x-text="row.tokens"></td>
-                                    <td x-text="row.share"></td>
-                                    <td x-text="row.state"></td>
+                    <div class="prompt-preview-table-wrap">
+                        <table class="prompt-preview-table" x-show="promptPreview.rows.length">
+                            <thead>
+                                <tr>
+                                    <th style="text-align:left;">Part</th>
+                                    <th>Kind</th>
+                                    <th>Words</th>
+                                    <th>≈Tokens</th>
+                                    <th>Share</th>
+                                    <th>State</th>
                                 </tr>
-                            </template>
-                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <td style="text-align:left;">Prompt sent</td>
-                                <td></td>
-                                <td></td>
-                                <td x-text="promptPreview.total"></td>
-                                <td></td>
-                                <td>budget <span x-text="promptPreview.limit"></span></td>
-                            </tr>
-                        </tfoot>
-                    </table>
+                            </thead>
+                            <tbody>
+                                <template x-for="row in promptPreview.rows" :key="row.label">
+                                    <tr :class="{ 'prompt-preview-row-dropped': row.state !== 'sent' }">
+                                        <td style="text-align:left;" x-text="row.label"></td>
+                                        <td x-text="row.kind"></td>
+                                        <td x-text="row.words"></td>
+                                        <td x-text="row.tokens"></td>
+                                        <td x-text="row.share"></td>
+                                        <td x-text="row.state"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td style="text-align:left;">Prompt sent</td>
+                                    <td></td>
+                                    <td></td>
+                                    <td x-text="promptPreview.total"></td>
+                                    <td></td>
+                                    <td>budget <span x-text="promptPreview.limit"></span></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
 
                     <pre class="prompt-preview-text" x-text="promptPreview.text"></pre>
 
