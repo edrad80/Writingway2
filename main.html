@@ -2678,7 +2678,7 @@
                                     <th>Kind</th>
                                     <th>Words</th>
                                     <th>≈Tokens</th>
-                                    <th>Share</th>
+                                    <th class="prompt-preview-share">Share</th>
                                     <th>State</th>
                                 </tr>
                             </thead>
@@ -2689,7 +2689,7 @@
                                         <td x-text="row.kind"></td>
                                         <td x-text="row.words"></td>
                                         <td x-text="row.tokens"></td>
-                                        <td x-text="row.share"></td>
+                                        <td class="prompt-preview-share" x-text="row.share"></td>
                                         <td x-text="row.state"></td>
                                     </tr>
                                 </template>
@@ -2700,7 +2700,7 @@
                                     <td></td>
                                     <td></td>
                                     <td x-text="promptPreview.total"></td>
-                                    <td></td>
+                                    <td class="prompt-preview-share"></td>
                                     <td>budget <span x-text="promptPreview.limit"></span></td>
                                 </tr>
                             </tfoot>

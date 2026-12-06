@@ -1089,7 +1089,7 @@ body {
 .prompt-preview-table th:first-child,
 .prompt-preview-table td:first-child {
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 /* Parts the budget dropped: still listed, so their cost is visible */
@@ -1118,13 +1118,31 @@ body {
     overflow-wrap: anywhere;
 }
 
-/* A phone gets the table's numbers closer together before it has to scroll */
+/* A phone gets the table's numbers closer together before it has to scroll, and
+   keeps the part names wide enough to stay readable */
 @media (max-width: 560px) {
 
     .prompt-preview-table th,
     .prompt-preview-table td {
         padding: 4px;
         font-size: 10px;
+    }
+
+    .prompt-preview-table th:first-child,
+    .prompt-preview-table td:first-child {
+        min-width: 84px;
+    }
+
+    /* The share is the one column that can go, so the state of every part stays
+       on the screen rather than behind a sideways scroll */
+    .prompt-preview-table .prompt-preview-share {
+        display: none;
+    }
+
+    /* "budget 300 tokens" sets the width of the last column on its own, so it
+       wraps instead of pushing the table past the panel */
+    .prompt-preview-table tfoot td {
+        white-space: normal;
     }
 }
 

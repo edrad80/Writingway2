@@ -180,5 +180,29 @@ run(async page => {
     assert.equal(await page.evaluate(() => window.__test.getApp().promptBudget), 2500);
     assert.equal(await page.evaluate(() => window.__test.getApp().trimPromptContext), false);
 
+    // A phone gets the panel inside its own width: the share column steps aside,
+    // the parts table fits without a sideways scroll and nothing runs off screen.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        app.beatInput = 'Sable counts the accounts twice.';
+        await app.previewPrompt();
+    });
+    await page.waitForSelector(MODAL);
+    const phone = await page.evaluate(() => {
+        const root = document.documentElement;
+        const wrap = document.querySelector('.prompt-preview-table-wrap');
+        const share = document.querySelector('.prompt-preview-table .prompt-preview-share');
+        return {
+            pageOverflow: root.scrollWidth - root.clientWidth,
+            tableOverflow: wrap ? wrap.scrollWidth - wrap.clientWidth : -1,
+            shareHidden: !!share && getComputedStyle(share).display === 'none'
+        };
+    });
+    console.log('     phone layout: ' + JSON.stringify(phone));
+    assert.equal(phone.pageOverflow, 0, 'the panel does not run off a phone screen');
+    assert.ok(phone.tableOverflow <= 1, `the parts table fits the phone (${phone.tableOverflow}px over)`);
+    assert.equal(phone.shareHidden, true, 'and the share column steps aside to make it fit');
+
     console.log('Context budget: the size line, the trim order and the prompt preview passed.');
 });
