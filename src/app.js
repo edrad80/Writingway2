@@ -518,6 +518,35 @@ document.addEventListener('alpine:init', () => {
                 await window.AISettings.loadAISettings(this);
             },
 
+            // Per-feature (writing / workshop) provider and model selection
+            aiTaskList() {
+                return window.AISettings.AI_TASKS;
+            },
+            aiProviderList() {
+                return window.AISettings.AI_PROVIDERS;
+            },
+            aiTaskProvider(taskId) {
+                return window.AISettings.effectiveProvider(this, taskId);
+            },
+            aiTaskModelChoices(taskId) {
+                return window.AISettings.taskModelChoices(this, taskId);
+            },
+            aiProviderModelChoices(provider, current) {
+                return window.AISettings.providerModelChoices(this, provider, current);
+            },
+            aiTaskNeedsKey(taskId) {
+                return window.AISettings.taskNeedsKey(this, taskId);
+            },
+            async switchAIProvider(provider) {
+                await window.AISettings.switchProvider(this, provider);
+            },
+            async setAITaskProvider(taskId, provider) {
+                await window.AISettings.setTaskProvider(this, taskId, provider);
+            },
+            async refreshTaskModels(taskId) {
+                await window.AISettings.fetchProviderModelsFor(this, this.aiTaskProvider(taskId));
+            },
+
             // Update Checker
             async checkForUpdates() {
                 if (window.UpdateChecker) {

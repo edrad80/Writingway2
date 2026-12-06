@@ -1,36 +1,164 @@
 // AI Settings Module
 // Handles AI configuration: provider selection, model fetching, settings persistence, connection testing
 (function () {
+    // Features that can each use their own provider and model. Anything not
+    // listed here uses the default provider/model configured above them.
+    const AI_TASKS = [
+        { id: 'writing', name: 'Draft writing', hint: 'Scene generation, continuation, and rewrites' },
+        { id: 'workshop', name: 'Workshop chat', hint: 'Replies in the workshop chat' }
+    ];
+
+    const PROVIDER_NAMES = {
+        openrouter: 'OpenRouter',
+        anthropic: 'Anthropic',
+        deepseek: 'DeepSeek',
+        openai: 'OpenAI',
+        google: 'Google',
+        nanogpt: 'NanoGPT',
+        lmstudio: 'LM Studio',
+        custom: 'Custom endpoint'
+    };
+
+    // Providers a feature can be pointed at, in menu order
+    const AI_PROVIDERS = [
+        { id: 'anthropic', name: 'Anthropic (Claude)' },
+        { id: 'deepseek', name: 'DeepSeek' },
+        { id: 'openai', name: 'OpenAI (GPT)' },
+        { id: 'google', name: 'Google AI (Gemini)' },
+        { id: 'openrouter', name: 'OpenRouter' },
+        { id: 'nanogpt', name: 'NanoGPT' },
+        { id: 'lmstudio', name: 'LM Studio (Local Server)' },
+        { id: 'custom', name: 'Custom API Endpoint' }
+    ];
+
     function localAIAvailable(app) {
         return !!(app && app.runtimeInfo && app.runtimeInfo.localAIAvailable);
     }
 
     // Providers whose keys live on the hosted server, or that need no key.
-    function keyless(app) {
-        if (app.aiProvider === 'lmstudio') return true;
-        return !!(app.runtimeInfo && app.runtimeInfo.hosted) &&
-            (app.aiProvider === 'anthropic' || app.aiProvider === 'deepseek');
+    function providerKeyless(app, provider) {
+        if (provider === 'lmstudio') return true;
+        return !!(app && app.runtimeInfo && app.runtimeInfo.hosted) &&
+            (provider === 'anthropic' || provider === 'deepseek');
+    }
+
+    function providerName(provider) {
+        return PROVIDER_NAMES[provider] || provider || 'this provider';
+    }
+
+    function defaultEndpoint(provider) {
+        if (provider === 'lmstudio') return 'http://localhost:1234';
+        if (provider === 'nanogpt') return 'https://nano-gpt.com/api';
+        if (provider === 'local') return 'http://localhost:8080';
+        return '';
+    }
+
+    function modelList(app, provider) {
+        return (app && app.providerModels && app.providerModels[provider]) || [];
+    }
+
+    function recommendedModel(app, provider) {
+        const entry = modelList(app, provider).find(m => m.recommended) || modelList(app, provider)[0];
+        return (entry && entry.id) || '';
+    }
+
+    function taskConfig(app, taskId) {
+        return (app && app.aiTaskSettings && app.aiTaskSettings[taskId]) || {};
+    }
+
+    // The provider a feature uses: its own choice, or the default provider.
+    function effectiveProvider(app, taskId) {
+        return taskConfig(app, taskId).provider || (app && app.aiProvider) || 'anthropic';
+    }
+
+    function providerKey(app, provider) {
+        const stored = app && app.aiProviderKeys && app.aiProviderKeys[provider];
+        if (stored) return stored;
+        return app && provider === app.aiProvider ? (app.aiApiKey || '') : '';
+    }
+
+    function providerEndpoint(app, provider) {
+        const stored = app && app.aiProviderEndpoints && app.aiProviderEndpoints[provider];
+        if (stored) return stored;
+        if (app && provider === app.aiProvider && app.aiEndpoint) return app.aiEndpoint;
+        return defaultEndpoint(provider);
+    }
+
+    /**
+     * Resolve the provider, model and credentials a feature should use.
+     * Local GGUF mode runs one global backend, so per-feature choices apply to
+     * API mode only.
+     * @param {Object} app - Alpine app instance
+     * @param {string} [taskId] - Feature id ('writing', 'workshop'), omitted for the default
+     */
+    function resolveTask(app, taskId) {
+        const mode = (app && app.aiMode) || 'api';
+        const defaultProvider = (app && app.aiProvider) || 'anthropic';
+        const task = taskConfig(app, taskId);
+
+        if (mode === 'local') {
+            return {
+                mode, task: taskId || null, provider: defaultProvider, apiKey: '',
+                model: (app && app.aiModel) || '',
+                endpoint: (app && app.aiEndpoint) || defaultEndpoint('local'),
+                keyless: true, missingKey: false
+            };
+        }
+
+        const provider = task.provider || defaultProvider;
+        let model = task.model || '';
+        if (!model) {
+            model = provider === defaultProvider ? ((app && app.aiModel) || '') : recommendedModel(app, provider);
+        }
+        const apiKey = providerKey(app, provider);
+        const keyless = providerKeyless(app, provider);
+        return {
+            mode,
+            task: taskId || null,
+            provider,
+            model,
+            apiKey,
+            endpoint: providerEndpoint(app, provider),
+            keyless,
+            // Reported so callers can fail with a message naming the feature and
+            // the provider that is missing a key.
+            missingKey: !keyless && !apiKey
+        };
     }
 
     const AISettings = {
+        AI_TASKS,
+        AI_PROVIDERS,
+        PROVIDER_NAMES,
+
         /**
          * Fetch available models from the current provider
          * @param {Object} app - Alpine app instance
          */
         async fetchProviderModels(app) {
-            // Fetch available models from the current provider
+            return this.fetchProviderModelsFor(app, app.aiProvider);
+        },
+
+        /**
+         * Fetch the model list of one provider. Used for the default provider and
+         * for features that pick their own.
+         * @param {Object} app - Alpine app instance
+         * @param {string} provider - Provider id to load models for
+         */
+        async fetchProviderModelsFor(app, provider) {
+            const apiKey = providerKey(app, provider);
             // LM Studio doesn't require an API key
-            if (app.aiMode !== 'api' || (!app.aiApiKey && !keyless(app))) return;
+            if (app.aiMode !== 'api' || (!apiKey && !providerKeyless(app, provider))) return;
             if (app.fetchingModels) return; // Prevent duplicate fetches
 
             try {
                 app.fetchingModels = true;
 
-                if (app.aiProvider === 'openrouter') {
+                if (provider === 'openrouter') {
                     // OpenRouter has a models API endpoint
                     const response = await fetch('https://openrouter.ai/api/v1/models', {
                         headers: {
-                            'Authorization': `Bearer ${app.aiApiKey}`
+                            'Authorization': `Bearer ${apiKey}`
                         }
                     });
                     if (response.ok) {
@@ -56,11 +184,11 @@
                             }));
                         app.modelsFetched = true;
                     }
-                } else if (app.aiProvider === 'openai') {
+                } else if (provider === 'openai') {
                     // OpenAI has a models API
                     const response = await fetch('https://api.openai.com/v1/models', {
                         headers: {
-                            'Authorization': `Bearer ${app.aiApiKey}`
+                            'Authorization': `Bearer ${apiKey}`
                         }
                     });
                     if (response.ok) {
@@ -75,25 +203,25 @@
                             }));
                         app.modelsFetched = true;
                     }
-                } else if (app.aiProvider === 'anthropic') {
+                } else if (provider === 'anthropic') {
                     // Anthropic doesn't have a public models API, keep hardcoded list
                     // (Their models are well-known and don't change often)
                     app.modelsFetched = true;
-                } else if (app.aiProvider === 'deepseek') {
+                } else if (provider === 'deepseek') {
                     // DeepSeek doesn't expose a models list, keep the known names
                     app.modelsFetched = true;
-                } else if (app.aiProvider === 'google') {
+                } else if (provider === 'google') {
                     // Google AI doesn't have a public models list API for free tier
                     // Keep hardcoded list
                     app.modelsFetched = true;
-                } else if (app.aiProvider === 'nanogpt') {
+                } else if (provider === 'nanogpt') {
                     // NanoGPT doesn't have a public models list API
                     // User enters model name manually
                     app.modelsFetched = true;
-                } else if (app.aiProvider === 'lmstudio') {
+                } else if (provider === 'lmstudio') {
                     // LM Studio uses OpenAI-compatible API at /v1/models
                     // Normalize endpoint: strip trailing slashes and any /v1/* paths
-                    let endpoint = (app.aiEndpoint || 'http://localhost:1234').replace(/\/+$/, '');
+                    let endpoint = (providerEndpoint(app, provider) || 'http://localhost:1234').replace(/\/+$/, '');
                     // Remove /v1/models, /v1/chat/completions, or just /v1 if user included it
                     endpoint = endpoint.replace(/\/v1(\/.*)?$/, '');
                     try {
@@ -112,7 +240,7 @@
                                 }));
                             app.modelsFetched = true;
                             // Auto-select first model if none selected
-                            if (!app.aiModel && app.providerModels.lmstudio.length > 0) {
+                            if (provider === app.aiProvider && !app.aiModel && app.providerModels.lmstudio.length > 0) {
                                 app.aiModel = app.providerModels.lmstudio[0].id;
                             }
                         }
@@ -128,6 +256,76 @@
             } finally {
                 app.fetchingModels = false;
             }
+        },
+
+        /**
+         * Resolve the provider/model a feature should use (see resolveTask above)
+         */
+        resolveTask,
+
+        /** The provider a feature uses: its own choice, or the default provider */
+        effectiveProvider,
+
+        /**
+         * Model options for a provider, keeping the current choice in the list even
+         * when the provider no longer offers it. Keeping it in the list rather than
+         * adding a second option with the same value avoids the browser selecting
+         * the wrong one.
+         */
+        providerModelChoices(app, provider, current) {
+            const models = modelList(app, provider).slice();
+            const id = current || '';
+            if (!id || models.some(m => m.id === id)) return models;
+            return [{ id, name: id }, ...models];
+        },
+
+        /** Model options for a feature */
+        taskModelChoices(app, taskId) {
+            return this.providerModelChoices(app, effectiveProvider(app, taskId), taskConfig(app, taskId).model);
+        },
+
+        /** Whether a feature's provider still needs an API key */
+        taskNeedsKey(app, taskId) {
+            const resolved = resolveTask(app, taskId);
+            return resolved.mode === 'api' && resolved.missingKey;
+        },
+
+        /**
+         * Switch the default provider, keeping each provider's own key and endpoint
+         * @param {Object} app - Alpine app instance
+         * @param {string} provider - Provider id to switch to
+         */
+        async switchProvider(app, provider) {
+            // The key and endpoint fields still hold the outgoing provider's values,
+            // so persist them before loading the new provider's.
+            this.saveGenerationParams(app);
+            app.aiProvider = provider;
+            app.aiCredentialProvider = provider;
+            app.aiApiKey = (app.aiProviderKeys && app.aiProviderKeys[provider]) || '';
+            app.aiEndpoint = (app.aiProviderEndpoints && app.aiProviderEndpoints[provider]) || defaultEndpoint(provider);
+            app.modelsFetched = false;
+            app.aiModel = '';
+            await this.fetchProviderModelsFor(app, provider);
+            if (!app.aiModel) app.aiModel = recommendedModel(app, provider);
+            this.saveGenerationParams(app);
+        },
+
+        /**
+         * Point one feature at its own provider (or back at the default)
+         * @param {Object} app - Alpine app instance
+         * @param {string} taskId - Feature id
+         * @param {string} provider - Provider id, '' to use the default
+         */
+        async setTaskProvider(app, taskId, provider) {
+            const config = { ...taskConfig(app, taskId), provider: provider || '', model: '' };
+            if (provider && provider !== app.aiProvider) {
+                // A feature on another provider needs that provider's model list
+                // and its own key, which may still be missing.
+                await this.fetchProviderModelsFor(app, provider);
+            }
+            if (provider) config.model = recommendedModel(app, provider);
+            app.aiTaskSettings = { ...app.aiTaskSettings, [taskId]: config };
+            this.saveGenerationParams(app);
         },
 
         /**
@@ -160,6 +358,18 @@
          */
         saveGenerationParams(app) {
             try {
+                const credentialProvider = app.aiCredentialProvider || app.aiProvider;
+                const providerKeys = { ...(app.aiProviderKeys || {}) };
+                const providerEndpoints = { ...(app.aiProviderEndpoints || {}) };
+                if (credentialProvider) {
+                    if (app.aiApiKey) providerKeys[credentialProvider] = app.aiApiKey;
+                    else delete providerKeys[credentialProvider];
+                    if (app.aiEndpoint) providerEndpoints[credentialProvider] = app.aiEndpoint;
+                    else delete providerEndpoints[credentialProvider];
+                }
+                app.aiProviderKeys = providerKeys;
+                app.aiProviderEndpoints = providerEndpoints;
+
                 const settings = {
                     mode: app.aiMode,
                     provider: app.aiProvider,
@@ -169,7 +379,11 @@
                     temperature: app.temperature,
                     maxTokens: app.maxTokens,
                     useProviderDefaults: app.useProviderDefaults || false,
-                    forceNonStreaming: app.forceNonStreaming || false
+                    forceNonStreaming: app.forceNonStreaming || false,
+                    tasks: app.aiTaskSettings,
+                    providerEndpoints: providerEndpoints,
+                    // Keys are only kept on this browser when the user asked for that
+                    providerKeys: app.rememberAIKey ? providerKeys : {}
                 };
                 localStorage.setItem('writingway:aiSettings', JSON.stringify(settings));
             } catch (e) {
@@ -270,7 +484,7 @@
                                     name: m.id,
                                     recommended: idx === 0
                                 }));
-                            
+
                             // Auto-select first model if none selected
                             if (!app.aiModel && app.providerModels.lmstudio.length > 0) {
                                 app.aiModel = app.providerModels.lmstudio[0].id;
@@ -294,7 +508,7 @@
                     }
                 } else {
                     // Test API connection (basic validation)
-                    if (!app.aiApiKey && !keyless(app)) {
+                    if (!app.aiApiKey && !providerKeyless(app, app.aiProvider)) {
                         throw new Error('API key is required');
                     }
                     if (!app.aiModel && app.aiProvider !== 'lmstudio') {
@@ -314,7 +528,19 @@
                     app.aiStatusText = `AI Ready (${modelDisplayName})`;
                     app.loadingProgress = 100;
                     setTimeout(() => { app.showModelLoading = false; }, 500);
-                    alert('✓ API settings saved! Ready to generate.');
+
+                    // Features on another provider can still be waiting for their key
+                    const missing = AI_TASKS
+                        .filter(task => resolveTask(app, task.id).missingKey)
+                        .map(task => `${task.name} (${providerName(resolveTask(app, task.id).provider)})`);
+                    if (missing.length) {
+                        alert('✓ API settings saved! Ready to generate.\n\n' +
+                            'Note: no API key is set for ' + missing.join(', ') +
+                            '. Add a key for those providers in AI Settings.');
+                    } else {
+                        alert('✓ API settings saved! Ready to generate.');
+                    }
+                    return;
                 }
 
                 app.showAISettings = false;
@@ -338,18 +564,37 @@
                     const settings = JSON.parse(saved);
                     app.aiMode = settings.mode || 'api';
                     app.aiProvider = settings.provider || 'anthropic';
-                    app.aiApiKey = settings.apiKey || '';
-                    app.rememberAIKey = !!settings.apiKey;
+                    app.aiProviderKeys = settings.providerKeys || {};
+                    app.aiProviderEndpoints = settings.providerEndpoints || {};
+                    app.aiCredentialProvider = app.aiProvider;
+                    app.aiApiKey = settings.apiKey || app.aiProviderKeys[app.aiProvider] || '';
+                    app.rememberAIKey = !!(settings.apiKey || Object.keys(app.aiProviderKeys).length);
                     const savedModel = settings.model || '';
-                    app.aiEndpoint = settings.endpoint || '';
+                    app.aiEndpoint = settings.endpoint || app.aiProviderEndpoints[app.aiProvider] || '';
                     app.temperature = settings.temperature || 0.8;
                     app.maxTokens = settings.maxTokens || 300;
                     app.useProviderDefaults = settings.useProviderDefaults || false;
                     app.forceNonStreaming = settings.forceNonStreaming || false;
 
+                    // Restore per-feature choices, keeping defaults for anything absent
+                    const tasks = {};
+                    for (const task of AI_TASKS) {
+                        tasks[task.id] = { provider: '', model: '', ...(settings.tasks && settings.tasks[task.id]) };
+                    }
+                    app.aiTaskSettings = tasks;
+
                     // Fetch fresh model list if we have API credentials (or a keyless provider)
-                    if (app.aiMode === 'api' && (app.aiApiKey || keyless(app))) {
+                    if (app.aiMode === 'api' && (app.aiApiKey || providerKeyless(app, app.aiProvider))) {
                         await this.fetchProviderModels(app);
+                    }
+                    // Features on their own provider need that provider's model list too
+                    if (app.aiMode === 'api') {
+                        for (const task of AI_TASKS) {
+                            const provider = tasks[task.id].provider;
+                            if (provider && provider !== app.aiProvider) {
+                                await this.fetchProviderModelsFor(app, provider);
+                            }
+                        }
                     }
 
                     // Set model AFTER fetching the list to ensure the dropdown has the option

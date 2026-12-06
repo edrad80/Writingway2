@@ -78,21 +78,35 @@
         <div class="workshop-chat-header">
             <div style="display:flex;align-items:center;gap:12px;flex:1;flex-wrap:wrap;">
                 <h3 style="margin:0;font-size:18px;" x-show="workshopMode !== 'embedded'">Workshop Chat</h3>
-                <select x-model="aiModel" @change="saveGenerationParams()" class="workshop-select"
-                    title="AI Model for this chat" x-show="aiMode === 'api' || availableLocalModels.length > 0">
-                    <template x-for="model in (aiMode === 'api' ? (providerModels[aiProvider] || []) : [])"
-                        :key="model.id">
+                <!-- Workshop chat picks its own provider and model -->
+                <select x-model="aiTaskSettings.workshop.provider"
+                    @change="setAITaskProvider('workshop', $event.target.value)" class="workshop-select"
+                    title="Provider used for workshop chat replies" x-show="aiMode === 'api'">
+                    <option value="">Default provider</option>
+                    <template x-for="option in aiProviderList()" :key="option.id">
+                        <option :value="option.id" x-text="option.name"></option>
+                    </template>
+                </select>
+                <select x-model="aiTaskSettings.workshop.model" @change="saveGenerationParams()"
+                    class="workshop-select" title="AI Model for this chat"
+                    x-show="aiMode === 'api' && aiTaskProvider('workshop') !== 'nanogpt' && aiTaskProvider('workshop') !== 'custom'">
+                    <option value="">Default model</option>
+                    <template x-for="model in aiTaskModelChoices('workshop')" :key="model.id">
                         <option :value="model.id" x-text="model.name + (model.recommended ? ' ⭐' : '')">
                         </option>
                     </template>
-                    <template x-for="modelName in (aiMode === 'local' ? availableLocalModels : [])" :key="modelName">
+                </select>
+                <input type="text" x-model="aiTaskSettings.workshop.model" @change="saveGenerationParams()"
+                    class="workshop-select" placeholder="Model name"
+                    x-show="aiMode === 'api' && (aiTaskProvider('workshop') === 'nanogpt' || aiTaskProvider('workshop') === 'custom')">
+                <select x-model="aiModel" @change="saveGenerationParams()" class="workshop-select"
+                    title="Local model for this chat" x-show="aiMode === 'local'">
+                    <template x-for="modelName in availableLocalModels" :key="modelName">
                         <option :value="modelName" x-text="modelName"></option>
                     </template>
-                    <!-- Show current model if not in lists -->
-                    <option
-                        x-show="aiModel && ((aiMode === 'api' && !(providerModels[aiProvider] || []).find(m => m.id === aiModel)) || (aiMode === 'local' && !availableLocalModels.includes(aiModel)))"
-                        :value="aiModel" x-text="aiModel"></option>
                 </select>
+                <span x-show="aiTaskNeedsKey('workshop')" class="workshop-select"
+                    style="color:#ffb74d;font-size:11px;">⚠ No API key</span>
                 <span x-show="aiMode === 'local' && availableLocalModels.length === 0"
                     style="padding:4px 12px;background:rgba(76,175,80,0.1);border:1px solid rgba(76,175,80,0.3);border-radius:6px;font-size:12px;">
                     ✓ Local GGUF Model Active

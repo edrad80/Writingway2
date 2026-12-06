@@ -30,7 +30,7 @@ It gives you:
   Your projects live in IndexedDB while you work, and can also be saved to disk as project files.
 
 - Flexible AI setup
-  Use OpenRouter, Anthropic, OpenAI, Google, NanoGPT, LM Studio, custom OpenAI-compatible endpoints, or a local GGUF model via llama.cpp.
+  Use OpenRouter, Anthropic, OpenAI, Google, NanoGPT, LM Studio, custom OpenAI-compatible endpoints, or a local GGUF model via llama.cpp. Draft writing and the workshop chat can each use their own provider and model.
 
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
@@ -147,6 +147,28 @@ Use this for:
 - Ollama if exposed through a compatible API layer
 
 This is the best choice if you want the simplest setup.
+
+### Choosing a model per feature
+
+Two features can each use their own provider and model instead of the default:
+
+- **Draft writing** — scene generation, continuation, and rewrites
+- **Workshop chat** — replies in the workshop chat
+
+Set both in **AI Configuration → Model per feature**, or pick them inline: the
+writing picker sits in the scene options panel under Generation Settings, and the
+workshop picker sits in the workshop chat header. Leaving a feature on "Default"
+makes it follow the provider and model chosen above, which is what every other AI
+feature (scene and chapter summaries, chat naming) uses.
+
+Each provider remembers its own API key and endpoint, so switching the default
+provider, or pointing one feature at another provider, keeps the keys you already
+entered. A feature that needs a key it does not have says so in the settings row
+instead of quietly borrowing another provider's key, and a generation attempt
+fails with a message naming the feature and the provider.
+
+Local GGUF mode has one global backend, so per-feature choices apply to API mode
+only.
 
 ### Local GGUF Model
 

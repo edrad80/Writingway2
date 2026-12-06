@@ -1302,7 +1302,7 @@
                         <label
                             style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text-primary);">Provider</label>
                         <select x-model="aiProvider"
-                            @change="aiApiKey = ''; aiEndpoint = ''; aiModel = (providerModels[aiProvider] && providerModels[aiProvider].length > 0) ? providerModels[aiProvider].find(m => m.recommended)?.id || providerModels[aiProvider][0].id : ''; modelsFetched = false; if (aiProvider === 'lmstudio') { aiEndpoint = aiEndpoint || 'http://localhost:1234'; fetchProviderModels(); } if (aiProvider === 'nanogpt') { aiEndpoint = aiEndpoint || 'https://nano-gpt.com/api'; }"
+                            @change="switchAIProvider(aiProvider)"
                             style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
                             <option value="openrouter">OpenRouter (Multi-model, has free options)</option>
                             <option value="anthropic">Anthropic (Claude)</option>
@@ -1378,13 +1378,10 @@
                             x-show="aiProvider !== 'nanogpt' && aiProvider !== 'custom'"
                             style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
                             <option value="" disabled>Select a model...</option>
-                            <template x-for="model in providerModels[aiProvider] || []" :key="model.id">
+                            <template x-for="model in aiProviderModelChoices(aiProvider, aiModel)" :key="model.id">
                                 <option :value="model.id" x-text="model.name + (model.recommended ? ' ⭐' : '')">
                                 </option>
                             </template>
-                            <!-- Show current model if not in list -->
-                            <option x-show="aiModel && !(providerModels[aiProvider] || []).find(m => m.id === aiModel)"
-                                :value="aiModel" x-text="aiModel"></option>
                         </select>
                         <!-- Text input for NanoGPT and custom providers -->
                         <input type="text" x-model="aiModel"
@@ -1468,6 +1465,75 @@
                         <p style="font-size:11px;color:var(--text-secondary);margin:4px 0 0 0;">
                             Default: https://nano-gpt.com/api (change only if using a different endpoint)
                         </p>
+                    </div>
+
+                    <!-- Per-feature provider and model -->
+                    <div style="padding-top:16px;border-top:1px solid var(--border);">
+                        <h4 style="margin:0 0 6px 0;">Model per feature</h4>
+                        <p style="font-size:11px;color:var(--text-secondary);margin:0 0 12px 0;line-height:1.5;">
+                            Each feature can use its own provider and model. Leave one on
+                            &quot;Default&quot; and it follows the provider and model selected above.
+                        </p>
+
+                        <template x-for="task in aiTaskList()" :key="task.id">
+                            <div
+                                style="margin-bottom:14px;padding:12px;background:rgba(74,158,255,0.06);border:1px solid var(--border);border-radius:8px;">
+                                <div
+                                    style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                                    <div>
+                                        <div style="font-size:13px;font-weight:600;color:var(--text-primary);"
+                                            x-text="task.name"></div>
+                                        <div style="font-size:11px;color:var(--text-secondary);" x-text="task.hint">
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-secondary" style="font-size:11px;padding:3px 8px;"
+                                        title="Refresh this feature's model list" :disabled="fetchingModels"
+                                        @click="refreshTaskModels(task.id)">
+                                        <span x-show="!fetchingModels">🔄</span>
+                                        <span x-show="fetchingModels">⏳</span>
+                                    </button>
+                                </div>
+
+                                <label
+                                    style="display:block;font-size:11px;color:var(--text-secondary);margin-bottom:8px;">PROVIDER
+                                    <select x-model="aiTaskSettings[task.id].provider"
+                                        @change="setAITaskProvider(task.id, $event.target.value)"
+                                        style="width:100%;margin-top:4px;padding:6px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                                        <option value="">Default provider</option>
+                                        <template x-for="option in aiProviderList()" :key="option.id">
+                                            <option :value="option.id" x-text="option.name"></option>
+                                        </template>
+                                    </select>
+                                </label>
+
+                                <label style="display:block;font-size:11px;color:var(--text-secondary);">MODEL
+                                    <select x-model="aiTaskSettings[task.id].model" @change="saveGenerationParams()"
+                                        x-show="aiTaskProvider(task.id) !== 'nanogpt' && aiTaskProvider(task.id) !== 'custom'"
+                                        style="width:100%;margin-top:4px;padding:6px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                                        <option value="">Default model</option>
+                                        <template x-for="model in aiTaskModelChoices(task.id)" :key="model.id">
+                                            <option :value="model.id"
+                                                x-text="model.name + (model.recommended ? ' ⭐' : '')"></option>
+                                        </template>
+                                    </select>
+                                    <input type="text" x-model="aiTaskSettings[task.id].model"
+                                        x-show="aiTaskProvider(task.id) === 'nanogpt' || aiTaskProvider(task.id) === 'custom'"
+                                        @change="saveGenerationParams()" placeholder="Enter model name"
+                                        style="width:100%;margin-top:4px;padding:6px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                                </label>
+
+                                <p style="font-size:11px;color:var(--text-secondary);margin:6px 0 0 0;"
+                                    x-show="aiTaskSettings[task.id].provider">
+                                    Uses <span x-text="aiTaskProvider(task.id)"></span> ·
+                                    <span
+                                        x-text="aiTaskSettings[task.id].model || (aiModel || 'default model')"></span>
+                                </p>
+                                <p style="font-size:11px;color:#ffb74d;margin:6px 0 0 0;"
+                                    x-show="aiTaskNeedsKey(task.id)">
+                                    ⚠ No API key for this provider on this browser.
+                                </p>
+                            </div>
+                        </template>
                     </div>
                 </div>
 
@@ -2513,30 +2579,58 @@
                             </div>
 
                             <!-- Model Selection -->
-                            <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:12px;"
-                                title="The AI model used for generation. Different models have different capabilities and costs.">
+                            <!-- API mode: the writing feature picks its own provider and model -->
+                            <div x-show="aiMode === 'api'" style="margin-bottom:12px;">
+                                <label style="font-size:12px;color:var(--text-secondary);display:block;"
+                                    title="The provider used for scene generation, continuation, and rewrites.">
+                                    WRITING PROVIDER
+                                    <select x-model="aiTaskSettings.writing.provider"
+                                        @change="setAITaskProvider('writing', $event.target.value)"
+                                        style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                                        <option value="">Default provider</option>
+                                        <template x-for="option in aiProviderList()" :key="option.id">
+                                            <option :value="option.id" x-text="option.name"></option>
+                                        </template>
+                                    </select>
+                                </label>
+                                <label
+                                    style="font-size:12px;color:var(--text-secondary);display:block;margin-top:12px;"
+                                    title="The AI model used for generation. Different models have different capabilities and costs.">
+                                    WRITING MODEL
+                                    <select x-model="aiTaskSettings.writing.model" @change="saveGenerationParams()"
+                                        x-show="aiTaskProvider('writing') !== 'nanogpt' && aiTaskProvider('writing') !== 'custom'"
+                                        style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                                        <option value="">Default model</option>
+                                        <template x-for="model in aiTaskModelChoices('writing')" :key="model.id">
+                                            <option :value="model.id"
+                                                x-text="model.name + (model.recommended ? ' ⭐' : '')"></option>
+                                        </template>
+                                    </select>
+                                    <input type="text" x-model="aiTaskSettings.writing.model"
+                                        x-show="aiTaskProvider('writing') === 'nanogpt' || aiTaskProvider('writing') === 'custom'"
+                                        @change="saveGenerationParams()" placeholder="Enter model name"
+                                        style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                                </label>
+                                <p style="font-size:11px;color:var(--text-secondary);margin:6px 0 0 0;">
+                                    Default is <span x-text="aiProvider"></span> ·
+                                    <span x-text="aiModel || 'no model selected'"></span>
+                                    <span x-show="aiTaskNeedsKey('writing')" style="color:#ffb74d;">⚠ No API key for
+                                        <span x-text="aiTaskProvider('writing')"></span></span>
+                                </p>
+                            </div>
+
+                            <!-- Local mode uses the single global GGUF model -->
+                            <label x-show="aiMode === 'local'"
+                                style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:12px;"
+                                title="The local GGUF model used for generation.">
                                 MODEL
                                 <select x-model="aiModel" @change="saveGenerationParams()"
                                     style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
-                                    <!-- API mode models -->
-                                    <template
-                                        x-for="model in (aiMode === 'api' ? (providerModels[aiProvider] || []) : [])"
-                                        :key="model.id">
-                                        <option :value="model.id" x-text="model.name + (model.recommended ? ' ⭐' : '')">
-                                        </option>
-                                    </template>
-                                    <!-- Local mode models -->
-                                    <template x-for="modelName in (aiMode === 'local' ? availableLocalModels : [])"
-                                        :key="modelName">
+                                    <template x-for="modelName in availableLocalModels" :key="modelName">
                                         <option :value="modelName" x-text="modelName"></option>
                                     </template>
-                                    <!-- Show current model if not in lists -->
-                                    <option
-                                        x-show="aiModel && ((aiMode === 'api' && !(providerModels[aiProvider] || []).find(m => m.id === aiModel)) || (aiMode === 'local' && !availableLocalModels.includes(aiModel)))"
-                                        :value="aiModel" x-text="aiModel"></option>
-                                    <!-- Fallback for local mode with no models -->
-                                    <option x-show="aiMode === 'local' && availableLocalModels.length === 0 && !aiModel"
-                                        value="" disabled>Local model (via llama-server)</option>
+                                    <option x-show="availableLocalModels.length === 0 && !aiModel" value="" disabled>
+                                        Local model (via llama-server)</option>
                                 </select>
                             </label>
 
@@ -2883,21 +2977,35 @@
         <div class="workshop-chat-header">
             <div style="display:flex;align-items:center;gap:12px;flex:1;flex-wrap:wrap;">
                 <h3 style="margin:0;font-size:18px;" x-show="workshopMode !== 'embedded'">Workshop Chat</h3>
-                <select x-model="aiModel" @change="saveGenerationParams()" class="workshop-select"
-                    title="AI Model for this chat" x-show="aiMode === 'api' || availableLocalModels.length > 0">
-                    <template x-for="model in (aiMode === 'api' ? (providerModels[aiProvider] || []) : [])"
-                        :key="model.id">
+                <!-- Workshop chat picks its own provider and model -->
+                <select x-model="aiTaskSettings.workshop.provider"
+                    @change="setAITaskProvider('workshop', $event.target.value)" class="workshop-select"
+                    title="Provider used for workshop chat replies" x-show="aiMode === 'api'">
+                    <option value="">Default provider</option>
+                    <template x-for="option in aiProviderList()" :key="option.id">
+                        <option :value="option.id" x-text="option.name"></option>
+                    </template>
+                </select>
+                <select x-model="aiTaskSettings.workshop.model" @change="saveGenerationParams()"
+                    class="workshop-select" title="AI Model for this chat"
+                    x-show="aiMode === 'api' && aiTaskProvider('workshop') !== 'nanogpt' && aiTaskProvider('workshop') !== 'custom'">
+                    <option value="">Default model</option>
+                    <template x-for="model in aiTaskModelChoices('workshop')" :key="model.id">
                         <option :value="model.id" x-text="model.name + (model.recommended ? ' ⭐' : '')">
                         </option>
                     </template>
-                    <template x-for="modelName in (aiMode === 'local' ? availableLocalModels : [])" :key="modelName">
+                </select>
+                <input type="text" x-model="aiTaskSettings.workshop.model" @change="saveGenerationParams()"
+                    class="workshop-select" placeholder="Model name"
+                    x-show="aiMode === 'api' && (aiTaskProvider('workshop') === 'nanogpt' || aiTaskProvider('workshop') === 'custom')">
+                <select x-model="aiModel" @change="saveGenerationParams()" class="workshop-select"
+                    title="Local model for this chat" x-show="aiMode === 'local'">
+                    <template x-for="modelName in availableLocalModels" :key="modelName">
                         <option :value="modelName" x-text="modelName"></option>
                     </template>
-                    <!-- Show current model if not in lists -->
-                    <option
-                        x-show="aiModel && ((aiMode === 'api' && !(providerModels[aiProvider] || []).find(m => m.id === aiModel)) || (aiMode === 'local' && !availableLocalModels.includes(aiModel)))"
-                        :value="aiModel" x-text="aiModel"></option>
                 </select>
+                <span x-show="aiTaskNeedsKey('workshop')" class="workshop-select"
+                    style="color:#ffb74d;font-size:11px;">⚠ No API key</span>
                 <span x-show="aiMode === 'local' && availableLocalModels.length === 0"
                     style="padding:4px 12px;background:rgba(76,175,80,0.1);border:1px solid rgba(76,175,80,0.3);border-radius:6px;font-size:12px;">
                     ✓ Local GGUF Model Active

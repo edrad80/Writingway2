@@ -101,13 +101,38 @@
         return result;
     }
 
-    async function streamGeneration(prompt, onToken, app, { signal } = {}) {
-        // Get AI settings from app if provided
-        const aiMode = app?.aiMode || 'local';
-        const aiProvider = app?.aiProvider || 'anthropic';
-        const aiApiKey = app?.aiApiKey || '';
-        const aiModel = app?.aiModel || '';
-        const aiEndpoint = app?.aiEndpoint || 'http://localhost:8080';
+    // Fall back to the app's default provider when the settings module is absent
+    // (for example in unit tests, which load this file on its own).
+    function resolveAISettings(app, task) {
+        if (window.AISettings && typeof window.AISettings.resolveTask === 'function') {
+            return window.AISettings.resolveTask(app, task);
+        }
+        return {
+            mode: app?.aiMode || 'local',
+            provider: app?.aiProvider || 'anthropic',
+            apiKey: app?.aiApiKey || '',
+            model: app?.aiModel || '',
+            endpoint: app?.aiEndpoint || 'http://localhost:8080',
+            missingKey: false
+        };
+    }
+
+    function noKeyMessage(resolved) {
+        const settings = window.AISettings || {};
+        const name = (settings.PROVIDER_NAMES && settings.PROVIDER_NAMES[resolved.provider]) || resolved.provider;
+        const entry = (settings.AI_TASKS || []).find(t => t.id === resolved.task);
+        const used = entry ? `, used by ${entry.name}` : '';
+        return `No API key is set for ${name}${used}. Add one in AI Settings.`;
+    }
+
+    async function streamGeneration(prompt, onToken, app, { signal, task } = {}) {
+        // Each feature can use its own provider and model; see AI Settings
+        const resolved = resolveAISettings(app, task);
+        const aiMode = resolved.mode;
+        const aiProvider = resolved.provider;
+        const aiApiKey = resolved.apiKey;
+        const aiModel = resolved.model;
+        const aiEndpoint = resolved.endpoint;
         const useProviderDefaults = app?.useProviderDefaults || false;
         const temperature = app?.temperature || 0.8;
         const maxTokens = app?.maxTokens || 300;
@@ -134,6 +159,7 @@
 
         if (aiMode === 'api') {
             // API Mode - use configured provider with messages
+            if (resolved.missingKey) throw new Error(noKeyMessage(resolved));
             return await streamGenerationAPI(messages || promptStr, onToken, aiProvider, aiApiKey, aiModel, aiEndpoint, temperature, maxTokens, app, useProviderDefaults, signal);
         } else {
             // Local Mode - use llama-server with string prompt
@@ -625,7 +651,7 @@
                 }
                 text += token;
                 app.generationPreview = text;
-            }, app, { signal });
+            }, app, { signal, task: 'writing' });
             signal.throwIfAborted();
             if (!stillHere()) return;
             if (!text.trim()) throw new Error('The model returned no prose.');

@@ -204,7 +204,7 @@
                     if (app.currentScene !== app.rewriteScene) controller.abort();
                     controller.signal.throwIfAborted();
                     app.rewriteOutput += token;
-                }, app, { signal: controller.signal });
+                }, app, { signal: controller.signal, task: 'writing' });
                 if (!controller.signal.aborted && ['length', 'MAX_TOKENS'].includes(result?.finishReason)) {
                     alert('The response reached Max Length and may be incomplete.');
                 }

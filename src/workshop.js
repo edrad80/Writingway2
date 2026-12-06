@@ -286,7 +286,7 @@ window.workshopChat = {
                         chatMessages.scrollTop = chatMessages.scrollHeight;
                     }
                 });
-            }, app);
+            }, app, { task: 'workshop' });
 
             // Notify user if response was truncated
             if (result?.finishReason === 'length' || result?.finishReason === 'MAX_TOKENS') {

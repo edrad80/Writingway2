@@ -224,6 +224,17 @@ function createAppState() {
         rememberAIKey: false,
         aiModel: '', // For API: model name, For local: filename from models folder
         aiEndpoint: '', // Custom endpoint URL
+        // The provider the aiApiKey/aiEndpoint fields currently belong to, so each
+        // provider keeps its own credentials while you switch between them.
+        aiCredentialProvider: '',
+        aiProviderKeys: {}, // provider -> API key
+        aiProviderEndpoints: {}, // provider -> endpoint URL
+        // Per-feature provider/model choices. An empty provider or model means
+        // "use the default settings above".
+        aiTaskSettings: {
+            writing: { provider: '', model: '' },
+            workshop: { provider: '', model: '' }
+        },
         availableLocalModels: [],
         showAIQuickStart: false,
         fetchingModels: false, // Loading state for model fetching
