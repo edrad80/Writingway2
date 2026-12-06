@@ -542,6 +542,14 @@ document.addEventListener('alpine:init', () => {
             aiTaskNeedsKey(taskId) {
                 return window.AISettings.taskNeedsKey(this, taskId);
             },
+            // The context window of the model a feature runs on, when the provider
+            // publishes one this app knows: shown so the budget below makes sense.
+            // See src/modules/model-budgets.js.
+            aiTaskWindowText(taskId) {
+                if (!window.ModelBudgets || !window.AISettings) return '';
+                const resolved = window.AISettings.resolveTask(this, taskId);
+                return window.ModelBudgets.windowText(resolved.provider, resolved.model);
+            },
             async switchAIProvider(provider) {
                 await window.AISettings.switchProvider(this, provider);
             },
@@ -2353,6 +2361,11 @@ document.addEventListener('alpine:init', () => {
                     prose: info.id
                         ? `Prose prompt ${info.id} (${info.source || 'none'})`
                         : `Default prose prompt (${info.source || 'none'})`,
+                    // Where the number in the size line came from: the model's own
+                    // window, or the writer's setting. See src/modules/model-budgets.js.
+                    budget: window.ModelBudgets && prompt.budgetInfo
+                        ? window.ModelBudgets.previewText(prompt.budgetInfo)
+                        : '',
                     dropped: report && report.dropped.length
                         ? `Left out to fit the budget: ${budgets.droppedText(report)}.`
                         : '',
@@ -2444,6 +2457,29 @@ document.addEventListener('alpine:init', () => {
                 if (!size.fits) return 'over';
                 if (size.trimmed) return 'trimmed';
                 return 'ok';
+            },
+
+            // The budget a beat's prompt is sized against, and where the number came
+            // from: prose prompts belong to the writing feature, so its model is the
+            // one whose window counts. See src/modules/model-budgets.js.
+            budgetInfo() {
+                if (!window.ModelBudgets) return null;
+                return window.ModelBudgets.forTask(this, 'writing', {
+                    manual: this.promptBudget, follow: this.followModelBudget !== false
+                });
+            },
+
+            budgetLine() {
+                const info = this.budgetInfo();
+                return info ? window.ModelBudgets.lineText(info) : '';
+            },
+
+            // Whether the budget is the model's to set: while it follows a model
+            // whose window is known, the number the writer sets is not in use, so
+            // it is not on screen.
+            budgetFollowsModel() {
+                const info = this.budgetInfo();
+                return !!(info && info.follows && info.window);
             },
 
             // The budget and the trim switch change how prompts are sized, so the

@@ -5,8 +5,8 @@ const vm = require('node:vm');
 
 const sandbox = { window: {}, console: { debug() {}, warn: console.warn } };
 vm.createContext(sandbox);
-for (const file of ['src/modules/context-budget.js', 'src/generation.js', 'src/modules/beat-mentions.js',
-    'src/modules/context-panel.js', 'src/modules/story-details.js']) {
+for (const file of ['src/modules/context-budget.js', 'src/modules/model-budgets.js', 'src/generation.js',
+    'src/modules/beat-mentions.js', 'src/modules/context-panel.js', 'src/modules/story-details.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), sandbox, { filename: file });
 }
 const { buildPrompt } = sandbox.window.Generation;
@@ -129,6 +129,33 @@ async function run() {
     assert.ok(!context.includes('They fought before.'));
     assert.ok(context.includes('STORY DETAILS:\nSynopsis: A heist in the rain.\nGenre: crime\nStyle: spare'),
         'the project\'s story details go with the prompt');
+
+    // What a beat's prompt is sized against follows the context window of the
+    // model the prompt goes to, and the prompt says where that number came from
+    // (src/modules/model-budgets.js).
+    const beatApp = extra => ({
+        ...app, aiProvider: 'anthropic', aiModel: 'claude-3-5-sonnet-20241022',
+        promptBudget: 6000, followModelBudget: true,
+        resolveProsePromptInfo: async () => ({}),
+        buildContextFromPanel: async () => ({ compendiumEntries: [], sceneSummaries: [] }),
+        resolveCompendiumEntriesFromBeat: async () => [],
+        resolveSceneSummariesFromBeat: async () => [],
+        ...extra
+    });
+    const followed = await sandbox.window.Generation.buildBeatPrompt(beatApp({}), 'A beat.', '');
+    assert.equal(followed.budget.limit, 100000, 'half of the writing model\'s 200,000-token window');
+    assert.deepEqual([followed.budgetInfo.source, followed.budgetInfo.model],
+        ['model', 'claude-3-5-sonnet-20241022'], 'and the prompt says which model it followed');
+
+    const ownNumber = await sandbox.window.Generation.buildBeatPrompt(
+        beatApp({ followModelBudget: false }), 'A beat.', '');
+    assert.equal(ownNumber.budget.limit, 6000, 'the writer\'s number is used when the switch is off');
+    assert.equal(ownNumber.budgetInfo.source, 'manual');
+
+    const unknownModel = await sandbox.window.Generation.buildBeatPrompt(
+        beatApp({ aiModel: 'a-model-from-next-year' }), 'A beat.', '');
+    assert.equal(unknownModel.budget.limit, 6000, 'and when the model\'s window is not known here');
+    assert.equal(unknownModel.budgetInfo.source, 'unknown');
     // The prompt is reported part by part: every part named, in the order it is
     // sent, and joining the parts gives exactly the text the model receives.
     const { ContextBudget } = sandbox.window;

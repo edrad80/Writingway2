@@ -382,9 +382,11 @@
                     maxTokens: app.maxTokens,
                     useProviderDefaults: app.useProviderDefaults || false,
                     forceNonStreaming: app.forceNonStreaming || false,
-                    // What a prompt may run to, and whether context may be given up
-                    // to stay inside it (src/modules/context-budget.js).
+                    // What a prompt may run to, whether that follows the model's
+                    // window, and whether context may be given up to stay inside it
+                    // (src/modules/model-budgets.js, src/modules/context-budget.js).
                     promptBudget: app.promptBudget,
+                    followModelBudget: app.followModelBudget !== false,
                     trimPromptContext: app.trimPromptContext || false,
                     // What the draft feedback panel looks for, and where it looks
                     // (src/modules/draft-feedback.js).
@@ -586,6 +588,9 @@
                     app.useProviderDefaults = settings.useProviderDefaults || false;
                     app.forceNonStreaming = settings.forceNonStreaming || false;
                     app.promptBudget = Number(settings.promptBudget) > 0 ? Number(settings.promptBudget) : 6000;
+                    // Settings saved before the budget followed the model have no
+                    // switch, and follow it: that is what the app does now.
+                    app.followModelBudget = settings.followModelBudget !== false;
                     app.trimPromptContext = settings.trimPromptContext || false;
                     app.feedbackAspects = Array.isArray(settings.feedbackAspects)
                         ? settings.feedbackAspects.slice()

@@ -19,6 +19,8 @@
     <script defer src="src/modules/editor.js"></script>
     <!-- Phase 4 Refactoring: Context panel extracted -->
     <script defer src="src/modules/context-panel.js"></script>
+    <!-- What a prompt may run to: the model's context window, or the writer's number -->
+    <script defer src="src/modules/model-budgets.js"></script>
     <!-- Prompt size and what may be given up to fit the budget -->
     <script defer src="src/modules/context-budget.js"></script>
     <!-- Context a beat probably needs but does not name -->
@@ -1611,12 +1613,13 @@
                         </p>
 
                         <template x-for="task in aiTaskList()" :key="task.id">
-                            <div
+                            <div class="ai-task-row"
                                 style="margin-bottom:14px;padding:12px;background:rgba(74,158,255,0.06);border:1px solid var(--border);border-radius:8px;">
                                 <div
                                     style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
                                     <div>
-                                        <div style="font-size:13px;font-weight:600;color:var(--text-primary);"
+                                        <div class="ai-task-name"
+                                            style="font-size:13px;font-weight:600;color:var(--text-primary);"
                                             x-text="task.name"></div>
                                         <div style="font-size:11px;color:var(--text-secondary);" x-text="task.hint">
                                         </div>
@@ -1662,6 +1665,8 @@
                                     Uses <span x-text="aiTaskProvider(task.id)"></span> ·
                                     <span
                                         x-text="aiTaskSettings[task.id].model || (aiModel || 'default model')"></span>
+                                    <span x-show="aiTaskWindowText(task.id)"
+                                        x-text="'· ' + aiTaskWindowText(task.id)"></span>
                                 </p>
                                 <p style="font-size:11px;color:#ffb74d;margin:6px 0 0 0;"
                                     x-show="aiTaskNeedsKey(task.id)">
@@ -2673,6 +2678,8 @@
                     <p class="prompt-preview-size" :class="'prompt-size-' + promptPreview.tone"
                         x-text="promptPreview.size"></p>
                     <p class="prompt-preview-note" x-text="promptPreview.prose"></p>
+                    <p class="prompt-preview-note prompt-preview-budget" x-show="promptPreview.budget"
+                        x-text="promptPreview.budget"></p>
                     <p class="prompt-preview-note prompt-preview-dropped" x-show="promptPreview.dropped"
                         x-text="promptPreview.dropped"></p>
                     <p class="prompt-preview-note prompt-preview-dropped" x-show="promptPreview.tone === 'over'">
@@ -2998,13 +3005,29 @@
                                 </div>
                             </label>
 
-                            <!-- Context budget: how big a prompt may get, and whether
+                            <!-- Prompt budget: how big a prompt may get, whether that
+                                 number follows the model's context window, and whether
                                  reference material may be given up to stay inside it.
-                                 See src/modules/context-budget.js. -->
-                            <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px;"
-                                title="How many tokens a prompt may run to. Prompts over this are flagged beside the beat input. This is the app's own limit, not the model's.">
-                                PROMPT BUDGET: <span x-text="(promptBudget || 6000).toLocaleString()"></span> tokens
-                                <input type="number" x-model.number="promptBudget" min="500" max="200000" step="500"
+                                 See src/modules/model-budgets.js and
+                                 src/modules/context-budget.js. -->
+                            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:6px;">
+                                <input type="checkbox" x-model="followModelBudget" @change="onPromptBudgetChange()"
+                                    style="width:16px;height:16px;cursor:pointer;">
+                                <span style="font-size:13px;color:var(--text-primary);">
+                                    Follow the model's context window
+                                </span>
+                            </label>
+                            <p class="budget-line"
+                                style="font-size:11px;color:var(--text-secondary);margin:0 0 10px 24px;line-height:1.5;"
+                                x-text="budgetLine()"></p>
+                            <!-- The number the writer sets, shown whenever it is the
+                                 one in use: the model's window is not known, or the
+                                 switch above is off. -->
+                            <label x-show="!budgetFollowsModel()"
+                                style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px;"
+                                title="How many tokens a prompt may run to. Prompts over this are flagged beside the beat input.">
+                                PROMPT BUDGET TOKENS
+                                <input type="number" x-model.number="promptBudget" min="500" max="2000000" step="500"
                                     @change="onPromptBudgetChange()"
                                     style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
                             </label>

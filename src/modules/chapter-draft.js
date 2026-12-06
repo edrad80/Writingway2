@@ -186,7 +186,10 @@
                 setStatus(app, `Writing "${title}"… scene ${done + 1} of ${write.length} (${wordCount(perScene)} words)`);
                 const prompt = await window.Generation.buildBeatPrompt(app, beat, '', false, {
                     chapterSoFar: soFar(written),
-                    wordTarget: perScene
+                    wordTarget: perScene,
+                    // The chapter draft is its own feature, with its own provider and
+                    // model, so its prompts follow that model's window.
+                    task: 'drafting'
                 });
                 signal.throwIfAborted();
 

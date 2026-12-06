@@ -633,11 +633,12 @@
      * @param {string} content - The prose already written for this scene
      * @param {boolean} [preview] - Build the prompt as the preview panel shows it
      * @param {Object} [extra] - chapterSoFar (the chapter's prose before this
-     *  scene) and wordTarget (the words a whole scene should run to), for the
-     *  chapter draft
+     *  scene), wordTarget (the words a whole scene should run to) and task (the
+     *  feature whose model the prompt budget follows)
      * @returns {Promise<Object>} - The prompt, with `blocks` (every part of it, in
-     *  order), `budget` (the size report) and `proseInfo` (which prose prompt it
-     *  was built from)
+     *  order), `budget` (the size report), `budgetInfo` (the number it was sized
+     *  against and where that number came from) and `proseInfo` (which prose
+     *  prompt it was built from)
      */
     async function buildBeatPrompt(app, beat, content, preview = false, extra = {}) {
         const [prose, panel, entries, summaries] = await Promise.all([
@@ -647,6 +648,14 @@
         const compendium = new Map([...panel.compendiumEntries, ...entries].map(entry => [entry.id, entry]));
         // Explicit full-scene context takes precedence over a mention's summary.
         const scenes = new Map([...summaries, ...panel.sceneSummaries].map(scene => [scene.id, scene]));
+        // The budget a prompt is sized against, and where it came from: the feature
+        // whose model it is, is the one that will send it. See
+        // src/modules/model-budgets.js.
+        const budgetInfo = window.ModelBudgets
+            ? window.ModelBudgets.forTask(app, extra.task || 'writing', {
+                manual: app.promptBudget, follow: app.followModelBudget !== false
+            })
+            : { tokens: app.promptBudget, follows: false, window: null, source: 'manual' };
         const prompt = buildPrompt(beat, content, {
             povCharacter: app.povCharacter, pov: app.pov, tense: app.tense,
             prosePrompt: prose?.text, systemPrompt: prose?.systemText, preview,
@@ -658,12 +667,13 @@
             wordTarget: extra.wordTarget || 0,
             // What the writer allows a prompt to run to, and whether context may be
             // given up to stay inside it. See src/modules/context-budget.js.
-            budget: app.promptBudget,
+            budget: budgetInfo.tokens,
             trim: !!app.trimPromptContext,
             compendiumEntries: [...compendium.values()], sceneSummaries: [...scenes.values()]
         });
         // Which prose prompt it was built from, for the preview's own header.
         prompt.proseInfo = { id: prose?.id || null, source: prose?.source || 'none' };
+        prompt.budgetInfo = budgetInfo;
         return prompt;
     }
 

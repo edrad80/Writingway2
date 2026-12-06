@@ -328,6 +328,9 @@ function createAppState() {
         // What a prompt may run to before the app says so, and whether context may
         // be given up to stay inside it. See src/modules/context-budget.js.
         promptBudget: 6000,
+        // Whether the budget follows the context window of the model the prompt
+        // goes to, instead of the one number above. See src/modules/model-budgets.js.
+        followModelBudget: true,
         trimPromptContext: false,
         // The size of the prompt the current beat would send, for the line under
         // the beat input: the report from context-budget, and how to say it.

@@ -51,7 +51,7 @@ It gives you:
   A project's braindump, synopsis, genre and style sit under one heading in the Compendium panel and go out with every prose and workshop prompt, so the model knows what the story is and how it should read.
 
 - Prompt size and the context budget
-  The size of the prompt for the current beat — words and an estimated token count — is shown beside the beat input and broken down part by part before it is sent, with a budget to set and an option to give up reference material rather than the request.
+  The size of the prompt for the current beat — words and an estimated token count — is shown beside the beat input and broken down part by part before it is sent, with a budget that follows the selected model's context window and an option to give up reference material rather than the request.
 
 - Suggested for this beat
   The Context Panel reads the beat and the scene it belongs to, and offers the compendium entries and scene summaries the prompt probably wants but nobody named, one click each to include.
@@ -198,6 +198,10 @@ provider, or pointing one feature at another provider, keeps the keys you alread
 entered. A feature that needs a key it does not have says so in the settings row
 instead of quietly borrowing another provider's key, and a generation attempt
 fails with a message naming the feature and the provider.
+
+The prompt budget follows the model the feature runs on rather than one number for
+every model, so a feature pointed at a million-token model is not measured against a
+small model's limit. See [Prompt size and the context budget](#prompt-size-and-the-context-budget).
 
 Local GGUF mode has one global backend, so per-feature choices apply to API mode
 only.
@@ -565,19 +569,37 @@ text exactly as the model receives it, system prompt first. **Copy** takes the w
 The parts are split into the request — the system prompt, the scene being written, the prose prompt,
 the story details and the beat, none of which the app will ever give up — and the reference material:
 previous scenes, compendium references, and the chapter written so far. **Scene Options →
-Generation Settings** holds a **Prompt budget** (6,000 tokens by default; this is the app's own
-limit, not the model's) and **Trim context to fit the budget**. With trimming on, reference material
-is given up in that order — previous scenes first, then compendium references, then the chapter so
-far — and the preview names what was dropped. Both settings save with the rest of the AI settings and
-are never sent to the provider.
+Generation Settings** holds a **Prompt budget** and **Trim context to fit the budget**. With trimming
+on, reference material is given up in that order — previous scenes first, then compendium references,
+then the chapter so far — and the preview names what was dropped. Both settings save with the rest of
+the AI settings and are never sent to the provider.
+
+**Follow the model's context window** is on by default, so the budget is half the window of the model
+that will receive the prompt: 100,000 tokens for Claude, 64,000 for GPT-4o, 8,192 for the original
+gpt-4, 524,288 for Gemini. Half leaves room for the answer the model is asked to write and slack for
+the size estimate being rough, and it is what makes the number mean the same thing on a small model
+and on a million-token one. The writing feature's model sets a beat's budget and the drafting
+feature's model sets a chapter draft's, so a feature pointed at its own provider is measured for it.
+The line under the switch names the model in charge and what half its window comes to, and the prompt
+preview repeats it beside the size.
+
+The windows are the ones the providers publish for the models the app offers, matched on the model id,
+OpenRouter ids included since they carry the vendor's model name. A model with no window in that table
+— a local GGUF file, a NanoGPT name, a custom endpoint, anything released after the table was written
+— is not guessed at: the **Prompt budget** field is used instead and the line says so. Turning the
+switch off puts that field in charge for every model, which is what the app did before the budget
+followed anything.
 
 The count is an estimate at four characters to the token, which is why it is written as `≈`. It is
 there so a prompt that is growing gets noticed: it never stops a generation. A prompt still over the
 budget after trimming is reported as over, and the writer decides what to do about that.
 
 `tests/unit-context-budget.js` covers the estimate, the per-part report and the trim order,
-`tests/gen-buildPrompt.js` covers the parts of a built prompt and how trimming changes it, and
-`tests/ui-context-budget.js` covers the size line beside the beat and the preview panel.
+`tests/unit-model-budgets.js` covers the windows, the share of one a prompt may use and the fallback
+for a model with no known window, `tests/gen-buildPrompt.js` covers the parts of a built prompt, how
+trimming changes it and the budget it is sized against, `tests/ui-context-budget.js` covers the size
+line beside the beat and the preview panel, and `tests/ui-model-budget.js` covers the switch, each
+feature's own model, the prompt preview's budget line and the fallback.
 
 ## Suggested context for a beat
 
@@ -690,6 +712,7 @@ What is working now:
 - A chapter's own outline: its beats and scene titles, **Create scenes**, and the editable scene rows above the editor
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder
 - Prompt size and the context budget: the size line beside the beat, the part-by-part preview, and trimming the reference material to fit
+- Prompt budgets that follow the model: half the context window of the model each feature runs on, with the writer's own number for a model with no known window
 - Suggested context for a beat: the entries and scene summaries a beat probably needs, offered in the Context Panel with a reason and one click to include
 - Feedback on a draft: notes on the scene or its chapter against a checklist, each one quoting the prose, with Copy and Cancel
 - Braindump, story synopsis, genre and style, and their place in the prompt context
