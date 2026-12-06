@@ -47,6 +47,9 @@ It gives you:
 - Chapter outline sheet
   A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again.
 
+- Story details
+  A project's synopsis, genre and style sit under one heading in the Compendium panel and go out with every prose and workshop prompt, so the model knows what the story is and how it should read.
+
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
 
@@ -278,14 +281,46 @@ These appear in the backup provider selector, but are not functional yet:
 
 The Compendium is a slide-over panel with two halves, one Main Menu entry each:
 
-- **📚 Compendium** holds `characters` and `notes`.
+- **📚 Compendium** holds `characters` and `synopsis`.
 - **🌍 Worldbuilding** holds `places`, `items` and `lore`.
+
+The free-text category used to be called `notes`; it is now `synopsis`, and entries filed under the
+old name move over the first time a project's panel opens. A sheet that still says `notes` in its
+`Category` column imports into `synopsis` too.
 
 Each half lists, searches and creates only its own categories, so a place is never listed beside a
 character, and **Options → Move to** only offers the categories of the half that is open. The project
 name at the top of the sidebar toggles the half that was open last, and the two entries in the Main
 Menu switch between them. Asking for the other half, or closing the panel, while an entry has
 unsaved edits asks first, the same as leaving an entry.
+
+### Story details
+
+The Compendium half opens with a **Story details** heading holding the three things the AI should
+know about the story as a whole:
+
+| Field | What it holds | Example |
+| --- | --- | --- |
+| `Synopsis` | what the story is about | *A betting scandal in a city that never sleeps.* |
+| `Genre` | what kind of story it is | *near-future thriller* |
+| `Style` | how it should read | *close third, dry and spare* |
+
+Each field saves itself when it loses focus, onto the project's own record, so the details travel
+with a backup or an export and come back when the project is opened again. A field left empty is
+dropped from the record and left out of every prompt, and another project keeps its own.
+
+All three are sent with every prompt. Prose generation adds
+
+```text
+STORY DETAILS:
+Synopsis: A betting scandal in a city that never sleeps.
+Genre: near-future thriller
+Style: close third, dry and spare
+```
+
+to the message before the beat, and the workshop chat puts the same block at the top of the project
+context it sends. A project with no story details adds nothing, so the prompts of an older project
+are unchanged.
 
 ### Compendium CSV
 
@@ -303,7 +338,7 @@ field on the entry, so a sheet round trips instead of being flattened into one b
 | Column | Stored as |
 | --- | --- |
 | `Name` | the entry title |
-| `Category` | the category, matched against the app's list (`characters`, `places`, `items`, `lore`, `notes`) |
+| `Category` | the category, matched against the app's list (`characters`, `places`, `items`, `lore`, `synopsis`; `notes` still reads as `synopsis`) |
 | `Tags` | the tag list, separated by `;` or `|`, capped at 10 |
 | `Summary` | the short summary |
 | `Notes` | the entry body |
@@ -334,7 +369,7 @@ Each role fills a few of them:
 A new place, item or lore entry starts with the role its panel uses (`setting`, `item`, `lore`), and
 the editor shows that role's columns plus any other field the entry holds, so nothing stored is
 hidden. Changing `Role` changes the columns on screen, not the panel the entry is in; use
-**Options → Move to** for that. `notes` entries have no sheet and keep the free-text body alone.
+**Options → Move to** for that. `synopsis` entries have no sheet and keep the free-text body alone.
 
 A worldbuilding row is filed by its `Role`. A role the app does not know falls back to the columns
 the row fills (`Location` or `Sensory Description` means places, `Who owns this item` means items,
@@ -479,6 +514,7 @@ What is working now:
 - Compendium/worldbuilding
 - Character and worldbuilding CSV import and export
 - Chapter outline CSV import and export
+- Story synopsis, genre and style in the prompt context
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

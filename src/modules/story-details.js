@@ -1,0 +1,109 @@
+// Story details: the synopsis, genre and style of a project.
+//
+// They live on the project record (project.story) so they travel with a backup
+// or an export, they are edited in the Compendium panel, and they ride along
+// with every prose and workshop prompt, so the model knows what the story is
+// and how it should read.
+(function () {
+    const FIELDS = ['synopsis', 'genre', 'style'];
+    const LABELS = { synopsis: 'Synopsis', genre: 'Genre', style: 'Style' };
+
+    const text = value => String(value === undefined || value === null ? '' : value).trim();
+
+    /**
+     * The filled fields of a set of story details, trimmed.
+     * @param {Object} [values]
+     * @returns {Object} - Only the fields that hold text
+     */
+    function filled(values) {
+        const source = values || {};
+        const result = {};
+        for (const name of FIELDS) {
+            const value = text(source[name]);
+            if (value) result[name] = value;
+        }
+        return result;
+    }
+
+    /**
+     * The story details as a prompt block, or '' when the project has none yet.
+     * @param {Object} [values]
+     * @returns {string}
+     */
+    function contextText(values) {
+        const details = filled(values);
+        const lines = FIELDS.filter(name => details[name]).map(name => `${LABELS[name]}: ${details[name]}`);
+        return lines.length ? `STORY DETAILS:\n${lines.join('\n')}` : '';
+    }
+
+    const StoryDetails = {
+        FIELDS,
+        LABELS,
+        filled,
+        contextText,
+
+        /**
+         * The details the prompts should use: what the editor holds for the open
+         * project, else what the project record carries.
+         * @param {Object} app - Alpine app instance
+         * @returns {Object}
+         */
+        values(app) {
+            const project = app && app.currentProject;
+            const draft = app && app.storyDetails;
+            if (draft && project && app.storyDetailsProjectId === project.id) return filled(draft);
+            return filled((project && project.story) || {});
+        },
+
+        /**
+         * Fill the editor fields from the open project.
+         * @param {Object} app - Alpine app instance
+         */
+        load(app) {
+            if (!app) return;
+            const project = app.currentProject;
+            const saved = (project && project.story) || {};
+            app.storyDetailsProjectId = project ? project.id : '';
+            app.storyDetails = {
+                synopsis: text(saved.synopsis),
+                genre: text(saved.genre),
+                style: text(saved.style)
+            };
+            app.storySaveStatus = '';
+        },
+
+        /**
+         * Write the editor fields to the project. Empty fields are dropped, so a
+         * project without story details stays clean.
+         * @param {Object} app - Alpine app instance
+         * @returns {Promise<boolean>} - Whether the write went through
+         */
+        async save(app) {
+            const project = app && app.currentProject;
+            if (!project) return false;
+            const story = filled(app.storyDetails);
+            app.storySaveStatus = 'Saving...';
+            try {
+                const now = Date.now();
+                await db.projects.update(project.id, { story, modified: new Date(), updatedAt: now });
+                project.story = story;
+                app.storySaveStatus = 'Saved';
+                if (window.TabSync) {
+                    window.TabSync.broadcast(window.TabSync.MSG_TYPES.PROJECT_SAVED,
+                        { id: project.id, updatedAt: now });
+                }
+                return true;
+            } catch (e) {
+                console.error('Failed to save story details:', e);
+                app.storySaveStatus = 'Save failed';
+                return false;
+            }
+        }
+    };
+
+    window.StoryDetails = StoryDetails;
+
+    // Expose test helpers
+    window.__test = window.__test || {};
+    window.__test.StoryDetails = StoryDetails;
+})();

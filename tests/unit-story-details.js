@@ -1,0 +1,67 @@
+// Story details: the prompt block built from a project's synopsis, genre and style.
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+
+// The module is a browser IIFE that hangs itself off `window`, so give it one.
+function load() {
+    global.window = {};
+    require('../src/modules/story-details.js');
+    const StoryDetails = global.window.StoryDetails;
+    delete global.window;
+    return StoryDetails;
+}
+
+const story = load();
+
+test('the details become one prompt block, in a fixed order', () => {
+    assert.equal(story.contextText({ synopsis: 'A heist.', genre: 'thriller', style: 'dry' }),
+        'STORY DETAILS:\nSynopsis: A heist.\nGenre: thriller\nStyle: dry');
+    assert.equal(story.contextText({ genre: 'thriller' }), 'STORY DETAILS:\nGenre: thriller',
+        'a project with one field sends one line');
+    assert.equal(story.contextText({ synopsis: '  A heist.  ' }), 'STORY DETAILS:\nSynopsis: A heist.',
+        'the text is trimmed');
+});
+
+test('a project with no details adds nothing to a prompt', () => {
+    assert.equal(story.contextText({}), '');
+    assert.equal(story.contextText(), '');
+    assert.equal(story.contextText({ synopsis: '   ', genre: '', style: null }), '');
+});
+
+test('the fields and their labels are the ones the panel shows', () => {
+    assert.deepEqual(story.FIELDS, ['synopsis', 'genre', 'style']);
+    assert.deepEqual(story.LABELS, { synopsis: 'Synopsis', genre: 'Genre', style: 'Style' });
+    assert.deepEqual(story.filled({ synopsis: 'A heist.', genre: '   ', style: 'dry' }),
+        { synopsis: 'A heist.', style: 'dry' }, 'blank fields are dropped, the order is kept');
+    assert.deepEqual(story.filled(), {});
+});
+
+test('the prompts read the editor while it belongs to the open project', () => {
+    const app = {
+        currentProject: { id: 'p1', story: { synopsis: 'Saved.', genre: 'saved genre' } },
+        storyDetails: { synopsis: 'Typed.', genre: '', style: '' },
+        storyDetailsProjectId: 'p1'
+    };
+    assert.deepEqual(story.values(app), { synopsis: 'Typed.' },
+        'a field the author is editing is what gets sent');
+    assert.deepEqual(story.values({ ...app, storyDetailsProjectId: 'other' }),
+        { synopsis: 'Saved.', genre: 'saved genre' },
+        'a draft from another project is not used');
+    assert.deepEqual(story.values({ currentProject: { id: 'p2' } }), {},
+        'a project without details has none');
+    assert.deepEqual(story.values({}), {});
+});
+
+test('opening a project fills the editor and clears the save line', () => {
+    const project = { id: 'p1', story: { synopsis: 'Saved.', style: 'dry' } };
+    const app = { currentProject: project, storyDetails: {}, storyDetailsProjectId: '', storySaveStatus: 'Save failed' };
+    story.load(app);
+    assert.deepEqual(app.storyDetails, { synopsis: 'Saved.', genre: '', style: 'dry' });
+    assert.equal(app.storyDetailsProjectId, 'p1');
+    assert.equal(app.storySaveStatus, '');
+
+    const closed = { currentProject: null, storyDetails: app.storyDetails, storyDetailsProjectId: 'p1', storySaveStatus: 'Saved' };
+    story.load(closed);
+    assert.deepEqual(closed.storyDetails, { synopsis: '', genre: '', style: '' }, 'no project, no details');
+    assert.equal(closed.storyDetailsProjectId, '');
+});

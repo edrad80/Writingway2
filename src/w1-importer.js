@@ -246,11 +246,11 @@
                 'Characters': 'characters',
                 'Locations': 'places',
                 'Items': 'items',
-                'Placeholder': 'notes'
+                'Placeholder': 'synopsis'
             };
 
             for (const category of (compendiumData.categories || [])) {
-                const w2Category = categoryMap[category.name] || 'notes';
+                const w2Category = categoryMap[category.name] || 'synopsis';
 
                 for (const entry of (category.entries || [])) {
                     const entryId = Date.now().toString() + '-comp-' + Math.random().toString(36).slice(2, 8);

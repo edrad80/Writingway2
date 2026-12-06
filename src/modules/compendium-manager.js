@@ -32,10 +32,10 @@
     }
 
     // The panel is split in two halves, each with its own Main Menu entry:
-    // characters (with notes) on one side, worldbuilding (places, items, lore)
+    // characters and synopsis on one side, worldbuilding (places, items, lore)
     // on the other.
     const PANEL_MODES = {
-        characters: { label: 'Compendium', categories: ['characters', 'notes'] },
+        characters: { label: 'Compendium', categories: ['characters', 'synopsis'] },
         worldbuilding: { label: 'Worldbuilding', categories: ['places', 'items', 'lore'] }
     };
 
@@ -222,6 +222,33 @@
         },
 
         /**
+         * The category the app used to call `notes` is now `synopsis`, so entries
+         * filed before the rename are moved over the first time a project's panel
+         * opens. Nothing else about them changes.
+         * @param {Object} app - Alpine app instance
+         * @returns {Promise<number>} - How many entries were moved
+         */
+        async migrateSynopsisCategory(app) {
+            if (!app.currentProject) return 0;
+            try {
+                const legacy = await db.compendium
+                    .where({ projectId: app.currentProject.id, category: 'notes' })
+                    .toArray();
+                for (const entry of legacy) {
+                    await db.compendium.update(entry.id, {
+                        category: 'synopsis',
+                        modified: new Date(),
+                        updatedAt: Date.now()
+                    });
+                }
+                return legacy.length;
+            } catch (e) {
+                console.warn('Failed to move notes entries to synopsis:', e);
+                return 0;
+            }
+        },
+
+        /**
          * Internal: show the panel on one half and load that half
          * @param {Object} app - Alpine app instance
          * @param {string} mode - 'characters' or 'worldbuilding'
@@ -232,6 +259,8 @@
             app.codexPanelLabel = PANEL_MODES[key].label;
             app.codexPanelCategories = PANEL_MODES[key].categories;
             app.showCodexPanel = true;
+            // Entries filed under the old `notes` category follow the rename.
+            await this.migrateSynopsisCategory(app);
             // The open entry belongs to the half it was opened from, and a search
             // from the other half must not filter this one.
             app.currentCompEntry = null;

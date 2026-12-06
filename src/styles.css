@@ -636,9 +636,121 @@ body {
     background: var(--bg-secondary);
 }
 
-/* Split layout: entry list on the left, editor on the right */
+/* Split layout: entry list on the left, editor on the right.
+   The panel body stacks the story details above this split, so both children
+   size themselves against the panel instead of the page. */
+.slide-panel-right.compendium-panel .slide-panel-body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
 .compendium-panel-body {
     min-height: 0;
+    flex: 1;
+}
+
+/* Story details (synopsis, genre, style), above the entry list. Same look as the
+   per-column sheet fields, kept in its own classes so the two never mix up. */
+.story-details {
+    flex: 0 0 auto;
+    padding: 10px 12px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.story-details details {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: rgba(74, 158, 255, 0.04);
+    padding: 10px 12px;
+}
+
+.story-details summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    list-style: none;
+}
+
+.story-details summary::-webkit-details-marker {
+    display: none;
+}
+
+.story-details summary::before {
+    content: '▸';
+    color: var(--accent);
+}
+
+.story-details details[open] summary::before {
+    content: '▾';
+}
+
+.story-count {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-secondary);
+}
+
+.story-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 10px;
+}
+
+.story-row label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.story-row input,
+.story-row textarea {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.story-row input {
+    min-height: 34px;
+}
+
+.story-row textarea {
+    min-height: 56px;
+    resize: vertical;
+}
+
+.story-row input:focus,
+.story-row textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+/* Genre and style share a row; the synopsis keeps the whole width */
+.story-pair {
+    display: flex;
+    gap: 10px;
+}
+
+.story-pair .story-row {
+    flex: 1;
+    min-width: 0;
+}
+
+.story-save-status {
+    font-size: 11px;
+    color: var(--text-secondary);
 }
 
 /* Result line for the chapter outline import and export, under the editor header */
@@ -2632,7 +2744,21 @@ html.light-mode .backup-warning-banner,
 
     /* ---- Compendium ----
        The list is a fixed 40% inline width next to the editor. Stack them and
-       let the whole panel scroll instead. */
+       let the whole panel scroll instead, story details included. */
+    .slide-panel-right.compendium-panel .slide-panel-body {
+        display: block;
+        overflow: auto;
+    }
+
+    .story-details {
+        padding: 8px 12px;
+    }
+
+    .story-pair {
+        flex-direction: column;
+        gap: 0;
+    }
+
     .compendium-panel-body {
         flex-direction: column;
         height: auto !important;

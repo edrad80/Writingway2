@@ -295,9 +295,9 @@ run(async page => {
 
     // An entry of a category with no sheet has no sheet columns to edit.
     await openPanel(page, 'characters');
-    await page.locator(`${PANEL} .comp-category`, { hasText: 'notes' })
+    await page.locator(`${PANEL} .comp-category`, { hasText: 'synopsis' })
         .locator('button:has-text("New Entry")').click();
-    await page.waitForFunction(() => window.__test.getApp().currentCompEntry?.category === 'notes');
+    await page.waitForFunction(() => window.__test.getApp().currentCompEntry?.category === 'synopsis');
     assert.equal(await page.locator(`${PANEL} .sheet-fields`).count(), 0);
     assert.equal(await page.locator(`${PANEL} .sheet-field-row`).count(), 0);
 

@@ -28,6 +28,13 @@
             contextText = `\n\nCURRENT SCENE SO FAR:\n${sceneContext}`;
         }
 
+        // The project's story details (synopsis, genre, style), when it has any.
+        // The text is built by src/modules/story-details.js.
+        let storyText = '';
+        if (options.storyText && typeof options.storyText === 'string' && options.storyText.trim()) {
+            storyText = `\n\n${options.storyText.trim()}`;
+        }
+
         // If a prose prompt template is provided, include it before the BEAT so the model can use it.
         // When `options.preview === true` we avoid adding explicit debug markers so the preview is cleaner.
         let proseTemplateText = '';
@@ -71,7 +78,7 @@
             }
         }
 
-        let userContent = `${contextText}${proseTemplateText}`;
+        let userContent = `${contextText}${proseTemplateText}${storyText}`;
         if (compendiumText) {
             userContent += compendiumText;
         }
@@ -576,6 +583,10 @@
         return buildPrompt(beat, content, {
             povCharacter: app.povCharacter, pov: app.pov, tense: app.tense,
             prosePrompt: prose?.text, systemPrompt: prose?.systemText, preview,
+            // The story's synopsis, genre and style go with every prose prompt.
+            storyText: window.StoryDetails
+                ? window.StoryDetails.contextText(window.StoryDetails.values(app))
+                : '',
             compendiumEntries: [...compendium.values()], sceneSummaries: [...scenes.values()]
         });
     }

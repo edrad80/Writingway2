@@ -94,10 +94,19 @@
             .slice(0, 10);
     }
 
+    // Categories that have been renamed: a sheet written before the rename still
+    // lands in the right category.
+    const CATEGORY_ALIASES = { notes: 'synopsis', note: 'synopsis' };
+
     // Sheet wording for a category is often the singular or a different case.
     function normalizeCategory(value, categories = [], fallback = DEFAULT_CATEGORY) {
         const wanted = String(value || '').trim().toLowerCase();
         const known = (categories || []).map(category => String(category));
+        const alias = CATEGORY_ALIASES[wanted];
+        if (alias) {
+            const renamed = known.find(category => category.toLowerCase() === alias);
+            if (renamed) return renamed;
+        }
         if (!wanted) return known.includes(fallback) ? fallback : (known[0] || fallback);
         const exact = known.find(category => category.toLowerCase() === wanted);
         if (exact) return exact;

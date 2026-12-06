@@ -5,7 +5,8 @@ const vm = require('node:vm');
 
 const sandbox = { window: {}, console: { debug() {}, warn: console.warn } };
 vm.createContext(sandbox);
-for (const file of ['src/generation.js', 'src/modules/beat-mentions.js', 'src/modules/context-panel.js']) {
+for (const file of ['src/generation.js', 'src/modules/beat-mentions.js', 'src/modules/context-panel.js',
+    'src/modules/story-details.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), sandbox, { filename: file });
 }
 const { buildPrompt } = sandbox.window.Generation;
@@ -22,6 +23,9 @@ function checkBeat(input, expected, options = {}) {
         }
         for (const scene of options.sceneSummaries || []) {
             assert.ok(user.includes('-- ' + scene.title + ' --\n' + scene.summary + '\n'));
+        }
+        if (options.storyText) {
+            assert.ok(user.includes('\n\n' + options.storyText + '\n\n'), 'the story block is in the prompt');
         }
     }
 }
@@ -49,6 +53,11 @@ async function run() {
         ['She grabs her coat.', 'She grabs her coat.']
     ]) checkBeat(input, expected);
 
+    // A project's story details ride along, before the beat.
+    checkBeat('She grabs her coat.', 'She grabs her coat.', {
+        storyText: 'STORY DETAILS:\nGenre: crime\nStyle: spare'
+    });
+
     const foo = { id: 'foo', title: 'Foo', body: 'Foo is a knight.' };
     const bar = { id: 'bar', title: 'Bar', body: 'Bar is a mage.' };
     const scene = { id: 'battle', title: 'The First Battle', summary: 'They fought before.' };
@@ -59,7 +68,9 @@ async function run() {
     const app = {
         currentProject: { id: 'test-project' },
         beatCompendiumMap: { Foo: 'foo', Bar: 'bar' },
-        beatSceneMap: { 'The First Battle': 'battle' }
+        beatSceneMap: { 'The First Battle': 'battle' },
+        storyDetails: { synopsis: 'A heist in the rain.', genre: 'crime', style: 'spare' },
+        storyDetailsProjectId: 'test-project'
     };
     const rawBeat = 'Let @[Foo] attack @[Bar] again, as in #[The First Battle]. @[Foo] wins.';
     const resolver = sandbox.window.ContextPanel;
@@ -90,6 +101,8 @@ async function run() {
     assert.equal(context.match(/-- The First Battle --/g).length, 2);
     assert.ok(context.includes('Full manuscript context'));
     assert.ok(!context.includes('They fought before.'));
+    assert.ok(context.includes('STORY DETAILS:\nSynopsis: A heist in the rain.\nGenre: crime\nStyle: spare'),
+        'the project\'s story details go with the prompt');
     console.log('Generation.buildPrompt regression tests passed.');
 }
 

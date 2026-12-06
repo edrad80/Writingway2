@@ -163,6 +163,7 @@
             app.currentScene = null;
             app.saveStatus = 'Saved';
             app.currentProject = proj;
+            window.StoryDetails?.load(app);
             window.BackupManager?.selectProject(app, projectId);
             app.selectedProjectId = proj.id;
             // persist last opened project
@@ -283,6 +284,7 @@
 
         async closeProject(app) {
             app.currentProject = null;
+            window.StoryDetails?.load(app);
             app.showProjectsView = true;
             window.Generation.cancel(app);
             clearTimeout(app.saveTimeout);

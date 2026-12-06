@@ -1,5 +1,5 @@
 // The Compendium panel is split in two halves, one Main Menu entry each:
-// characters (with notes) on one side, worldbuilding (places, items, lore) on
+// characters and synopsis on one side, worldbuilding (places, items, lore) on
 // the other. Each half lists, searches, creates, moves and exports only its own.
 const assert = require('node:assert/strict');
 const { run, openProject } = require('./browser-fixture');
@@ -43,7 +43,8 @@ run(async page => {
 
     // Each half carries its own title, its categories and its own export.
     assert.equal(await title(page), 'Compendium');
-    assert.deepEqual(await categoryLabels(page), ['characters', 'notes'], 'the Compendium shows characters and notes');
+    assert.deepEqual(await categoryLabels(page), ['characters', 'synopsis'],
+        'the Compendium shows characters and synopsis');
     assert.equal(await buttonCount(page, 'Export Characters'), 1);
     assert.equal(await buttonCount(page, 'Export Worldbuilding'), 0,
         'the character half offers no worldbuilding export');
@@ -133,7 +134,7 @@ run(async page => {
     await modal.locator('button:has-text("Leave without saving")').click();
     await page.waitForFunction(() => window.__test.getApp().codexPanelLabel === 'Compendium');
     assert.equal(await title(page), 'Compendium');
-    assert.deepEqual(await categoryLabels(page), ['characters', 'notes']);
+    assert.deepEqual(await categoryLabels(page), ['characters', 'synopsis']);
     assert.equal(await entryCount(page), 1, 'the character half shows the character entry');
 
     console.log('Compendium and worldbuilding are separate Main Menu panels.');

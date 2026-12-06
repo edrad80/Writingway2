@@ -83,7 +83,7 @@ Each backup includes:
 - All chapters with their order
 - All scenes with their order
 - Scene content (text and word counts)
-- Compendium entries (characters, places, items, lore, notes)
+- Compendium entries (characters, places, items, lore, synopsis)
 - Custom prompts
 
 ### Storage

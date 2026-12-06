@@ -200,13 +200,21 @@ function createAppState() {
         selectedProsePromptId: '', // Selected prose prompt for generation (empty string = fallback)
         promptsPanelWidth: 700, // Default width in pixels, resizable
 
+        // ========== Story Details (synopsis, genre, style) ==========
+        // Edited in the Compendium panel and sent with every prose and workshop
+        // prompt. The saved copy lives on the project record as project.story.
+        storyDetails: { synopsis: '', genre: '', style: '' },
+        storyDetailsProjectId: '', // The project storyDetails was loaded from
+        storySaveStatus: '', // Result of the last story details save
+
         // ========== Compendium State ==========
-        compendiumCategories: ['characters', 'places', 'items', 'lore', 'notes'],
+        compendiumCategories: ['characters', 'places', 'items', 'lore', 'synopsis'],
         // The panel is split in two halves, one Main Menu entry each: characters
-        // (with notes) on one side, worldbuilding (places, items, lore) on the other.
+        // and synopsis on one side, worldbuilding (places, items, lore) on the
+        // other.
         codexPanelMode: 'characters',
         codexPanelLabel: 'Compendium',
-        codexPanelCategories: ['characters', 'notes'],
+        codexPanelCategories: ['characters', 'synopsis'],
         compendiumCounts: {},
         openCompCategories: [], // Array of open category names (supports multiple)
         compendiumLists: {}, // Object mapping category -> entries array

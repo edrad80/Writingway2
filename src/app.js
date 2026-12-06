@@ -1481,6 +1481,15 @@ document.addEventListener('alpine:init', () => {
                     if (input) input.value = '';
                 }
             },
+            // Story details (synopsis, genre, style) are edited in the Compendium
+            // panel and saved onto the project that the prompts read from
+            async saveStoryDetails() {
+                await window.StoryDetails.save(this);
+            },
+            storyDetailsCount() {
+                const filled = Object.keys(window.StoryDetails.values(this)).length;
+                return `${filled} of ${window.StoryDetails.FIELDS.length} filled`;
+            },
             // How many of the entry's sheet columns hold text
             compendiumFilledCount() {
                 const fields = (this.currentCompEntry && this.currentCompEntry.fields) || {};

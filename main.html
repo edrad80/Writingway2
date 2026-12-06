@@ -33,6 +33,7 @@
     <script defer src="src/modules/outline-csv.js"></script>
     <script defer src="src/modules/compendium-manager.js"></script>
     <script defer src="src/modules/outline-manager.js"></script>
+    <script defer src="src/modules/story-details.js"></script>
     <script defer src="src/modules/ai-settings.js"></script>
     <script defer src="src/modules/github-backup.js"></script>
     <script defer src="src/modules/filesystem-save.js"></script>
@@ -2072,7 +2073,39 @@
                 <span x-text="compendiumCsvNotice"></span>
             </div>
             <div class="slide-panel-body">
-                <div class="compendium-panel-body" style="display:flex;gap:12px;height:100%;">
+                <!-- Story details: the synopsis, genre and style of this project -->
+                <div class="story-details" x-show="codexPanelMode !== 'worldbuilding'" x-cloak>
+                    <details open>
+                        <summary>
+                            <span>Story details</span>
+                            <span class="story-count" x-text="storyDetailsCount()"></span>
+                        </summary>
+                        <p style="margin:6px 0 0;font-size:12px;color:var(--text-secondary);line-height:1.4;">
+                            Sent with every prose and workshop prompt, and saved with the project.
+                        </p>
+                        <div class="story-row">
+                            <label for="storySynopsis">Synopsis</label>
+                            <textarea id="storySynopsis" rows="3" placeholder="What the story is about"
+                                x-model="storyDetails.synopsis" @change="saveStoryDetails()"></textarea>
+                        </div>
+                        <div class="story-pair">
+                            <div class="story-row">
+                                <label for="storyGenre">Genre</label>
+                                <input id="storyGenre" type="text" placeholder="e.g. near-future thriller"
+                                    x-model="storyDetails.genre" @change="saveStoryDetails()">
+                            </div>
+                            <div class="story-row">
+                                <label for="storyStyle">Style</label>
+                                <input id="storyStyle" type="text" placeholder="e.g. close third, dry and spare"
+                                    x-model="storyDetails.style" @change="saveStoryDetails()">
+                            </div>
+                        </div>
+                        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+                            <span class="story-save-status" x-text="storySaveStatus"></span>
+                        </div>
+                    </details>
+                </div>
+                <div class="compendium-panel-body" style="display:flex;gap:12px;">
                     <div class="compendium-list" style="width:40%;overflow:auto;">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                             <strong style="color:var(--text-primary);">Categories</strong>

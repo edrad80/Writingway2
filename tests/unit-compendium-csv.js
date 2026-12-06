@@ -15,7 +15,7 @@ function load() {
 }
 
 const csv = load();
-const CATEGORIES = ['characters', 'places', 'items', 'lore', 'notes'];
+const CATEGORIES = ['characters', 'places', 'items', 'lore', 'synopsis'];
 
 // The header of the Meridian_Clearing_Characters sheet, which is the shape the
 // importer has to accept.
@@ -88,6 +88,16 @@ test('a category is matched against the app list whatever its case or number', (
     assert.equal(csv.normalizeCategory(' items ', CATEGORIES), 'items');
     assert.equal(csv.normalizeCategory('', CATEGORIES), 'characters');
     assert.equal(csv.normalizeCategory('spaceship', CATEGORIES), 'characters');
+});
+
+test('a sheet filed under the old notes category lands in synopsis', () => {
+    assert.equal(csv.normalizeCategory('Notes', CATEGORIES), 'synopsis');
+    assert.equal(csv.normalizeCategory('note', CATEGORIES), 'synopsis');
+    const { entries } = csv.csvToEntries(
+        'Name,Category,Notes\nOld note,notes,Written before the rename\n',
+        { categories: CATEGORIES, defaultCategory: 'characters' });
+    assert.equal(entries[0].category, 'synopsis', 'the renamed category holds the row');
+    assert.equal(entries[0].body, 'Written before the rename', 'and its body comes along');
 });
 
 test('the two sheets are the columns of the planning sheets', () => {
@@ -260,7 +270,7 @@ test('the editor shows the columns a worldbuilding role fills in', () => {
         ['Role', 'Other Names', 'Goals', 'History', 'Headquarters']);
     assert.equal(csv.editableFieldNames({ category: 'items', fields: {} }).length, csv.WORLD_COLUMNS.length,
         'a world entry with no Role shows the whole sheet');
-    assert.deepEqual(csv.editableFieldNames({ category: 'notes', fields: {} }), [],
+    assert.deepEqual(csv.editableFieldNames({ category: 'synopsis', fields: {} }), [],
         'a category with no sheet has no columns');
 });
 
@@ -282,7 +292,7 @@ test('a new entry starts with the role its category uses', () => {
     assert.deepEqual(csv.defaultFieldsFor('items'), { Role: 'item' });
     assert.deepEqual(csv.defaultFieldsFor('lore'), { Role: 'lore' });
     assert.deepEqual(csv.defaultFieldsFor('characters'), {}, 'the character sheet has no Role to set');
-    assert.deepEqual(csv.defaultFieldsFor('notes'), {});
+    assert.deepEqual(csv.defaultFieldsFor('notes'), {}, 'the old name still has no sheet');
 });
 
 test('roles, categories and sheets line up', () => {
@@ -292,7 +302,8 @@ test('roles, categories and sheets line up', () => {
     assert.equal(csv.categoryForRole('Protagonist'), null);
     assert.equal(csv.sheetForCategory('characters'), 'characters');
     assert.equal(csv.sheetForCategory('places'), 'world');
-    assert.equal(csv.sheetForCategory('notes'), null);
+    assert.equal(csv.sheetForCategory('synopsis'), null);
+    assert.equal(csv.sheetForCategory('notes'), null, 'a sheet written before the rename still has no sheet');
     assert.equal(csv.sheetForEntries([{ category: 'characters' }]), 'characters');
     assert.equal(csv.sheetForEntries([{ category: 'lore' }]), 'world');
     assert.equal(csv.sheetForEntries([]), 'characters');

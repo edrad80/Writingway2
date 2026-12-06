@@ -79,6 +79,13 @@ window.workshopChat = {
     async extractContext(app, message) {
         const contextParts = [];
 
+        // The story's own synopsis, genre and style come first: they frame
+        // everything else the message pulls in.
+        const storyText = window.StoryDetails
+            ? window.StoryDetails.contextText(window.StoryDetails.values(app))
+            : '';
+        if (storyText) contextParts.push(storyText);
+
         // Extract @[Title] mentions (compendium entries)
         const mentionPattern = /@\[([^\]]+)\]/g;
         const mentionMatches = [...message.matchAll(mentionPattern)];
