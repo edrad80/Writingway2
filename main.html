@@ -171,13 +171,13 @@
                                     <button
                                         @click="currentProjectCarouselIndex = (currentProjectCarouselIndex - 1 + projects.length) % projects.length"
                                         class="btn btn-secondary"
-                                        style="position:absolute;left:-60px;top:50%;transform:translateY(-50%);padding:12px 16px;font-size:20px;z-index:10;"
-                                        title="Previous project">‹</button>
+                                        style="position:absolute;left:-88px;top:50%;transform:translateY(-50%);padding:10px 12px;font-size:13px;white-space:nowrap;z-index:10;"
+                                        title="Previous project">Previous</button>
                                     <button
                                         @click="currentProjectCarouselIndex = (currentProjectCarouselIndex + 1) % projects.length"
                                         class="btn btn-secondary"
-                                        style="position:absolute;right:-60px;top:50%;transform:translateY(-50%);padding:12px 16px;font-size:20px;z-index:10;"
-                                        title="Next project">›</button>
+                                        style="position:absolute;right:-88px;top:50%;transform:translateY(-50%);padding:10px 12px;font-size:13px;white-space:nowrap;z-index:10;"
+                                        title="Next project">Next</button>
                                 </div>
                             </template>
 
@@ -193,8 +193,8 @@
                                     <!-- Card Menu Button -->
                                     <div style="position:absolute;top:8px;right:8px;padding:8px;">
                                         <button @click.stop="menuOpen = !menuOpen" class="btn btn-secondary"
-                                            style="padding:10px 16px;font-size:20px;min-width:48px;min-height:48px;"
-                                            title="Project options">⋮</button>
+                                            style="padding:10px 16px;font-size:14px;min-width:48px;min-height:48px;"
+                                            title="Project options">Options</button>
                                         <div x-show="menuOpen" x-cloak @click.away="menuOpen = false" x-transition
                                             class="action-menu" style="right:8px;left:auto;min-width:180px;">
                                             <button @click.stop="openProject(project.id); menuOpen=false">📖
@@ -280,19 +280,19 @@
                         <p>AI-Powered Creative Writing</p>
 
                         <!-- Header Actions -->
-                        <div style="position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:8px;">
-                            <button class="btn btn-secondary" @click.stop="saveProjectToDisk()"
-                                :disabled="!currentProject || filesystemSaving"
-                                :title="filesystemSaving ? 'Preparing download...' : 'Download project backup (.json)'"
-                                style="padding:6px 12px;font-size:18px;min-width:44px;"
-                                aria-label="Download project backup">
-                                <span x-show="!filesystemSaving">💾</span>
-                                <span x-show="filesystemSaving">…</span>
+                        <div style="display:flex;align-items:center;gap:8px;margin-top:12px;">
+                            <button class="btn btn-secondary" @click.stop="saveProjectToDatabase()"
+                                :disabled="!currentProject || projectSaving"
+                                :title="projectSaveError ? 'Last save failed: ' + projectSaveError : 'Save this scene to the database'"
+                                style="padding:6px 12px;font-size:14px;min-width:44px;"
+                                aria-label="Save to database">
+                                <span
+                                    x-text="({ idle: 'Save', saving: 'Saving...', saved: 'Saved', error: 'Save failed' })[projectSaveState] || 'Save'"></span>
                             </button>
 
                             <div x-data="{ mainMenuOpen: false }">
                                 <button class="btn btn-secondary" @click.stop="mainMenuOpen = !mainMenuOpen"
-                                    style="padding:6px 12px;font-size:18px;" title="Main Menu">☰</button>
+                                    style="padding:6px 12px;font-size:14px;" title="Main Menu">Main Menu</button>
                                 <div x-show="mainMenuOpen" x-cloak @click.away="mainMenuOpen = false" x-transition
                                     class="action-menu" style="right:0;left:auto;min-width:200px;">
                                     <button @click.stop="backToProjects(); mainMenuOpen=false">◄ Back to Projects</button>
@@ -305,6 +305,9 @@
                                     <div style="border-top:1px solid var(--border);margin:6px 0"></div>
                                     <button @click.stop="exportProject(); mainMenuOpen=false" :disabled="!currentProject">📦
                                         Export Current Project</button>
+                                    <button @click.stop="saveProjectToDisk(); mainMenuOpen=false"
+                                        :disabled="!currentProject || filesystemSaving">💾 Download Backup
+                                        (.json)</button>
                                     <div style="border-top:1px solid var(--border);margin:6px 0"></div>
                                     <button @click.stop="openCompendium(); mainMenuOpen=false">📚 Compendium</button>
                                     <button @click.stop="showWorkshopChat = true; mainMenuOpen=false">💬 Workshop
@@ -369,7 +372,7 @@
 
                             <div style="display:flex;align-items:center;gap:6px;">
                                 <button class="menu-button" @click.stop="openMenu = !openMenu"
-                                    title="Project menu">⋯</button>
+                                    title="Project menu">Options</button>
                                 <div x-show="openMenu" x-cloak @click.away="openMenu = false" x-transition
                                     class="action-menu">
                                     <button
@@ -427,7 +430,7 @@
                                             <button class="menu-button" 
                                                 @click.stop="chapterActionsTarget = chapter; showChapterActionsModal = true"
                                                 title="Chapter actions">
-                                                ⋯
+                                                Options
                                             </button>
                                         </div>
                                     </div>
@@ -456,7 +459,7 @@
                                                 <button class="menu-button" 
                                                     @click.stop="sceneActionsTarget = scene; showSceneActionsModal = true"
                                                     title="Scene actions">
-                                                    ⋯
+                                                    Options
                                                 </button>
                                             </div>
                                         </div>
@@ -467,24 +470,12 @@
                     </div>
 
                     <div class="sidebar-actions"
-                        style="display:flex;flex-direction:row;padding:10px;gap:8px;align-items:center;">
+                        style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;padding:10px;gap:8px;align-items:center;">
                         <button class="add-scene-btn" @click="openNewChapterModal()" aria-label="New chapter"
-                            title="New Chapter">
-                            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"
-                                    fill="currentColor" />
-                            </svg>
-                        </button>
+                            title="New Chapter">New Chapter</button>
 
                         <button class="add-scene-btn" @click="openNewSceneModal()" aria-label="New scene"
-                            title="New Scene">
-                            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                <path
-                                    d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM14 3.5L18.5 8H15a1 1 0 0 1-1-1V3.5z"
-                                    fill="currentColor" />
-                                <path d="M8 12h8v2H8v-2zm0 4h5v2H8v-2z" fill="currentColor" />
-                            </svg>
-                        </button>
+                            title="New Scene">New Scene</button>
                     </div>
                 </div>
 
@@ -513,7 +504,7 @@
                                     @click="showEmbeddedWorkshop = !showEmbeddedWorkshop; if (showEmbeddedWorkshop && (!workshopSessions || workshopSessions.length === 0)) { workshopSessions = [window.workshopChat.createNewSession($data)]; saveWorkshopSessions(); }"
                                     :style="showEmbeddedWorkshop ? 'background: rgba(76,175,80,0.2); border-color: rgba(76,175,80,0.5);' : ''"
                                     title="Toggle Workshop Chat panel">
-                                    💬
+                                    Workshop
                                 </button>
                                 <div class="editor-stats" style="white-space:nowrap;">
                                     <span x-text="`${currentSceneWords} words`"></span>
@@ -541,12 +532,12 @@
                             <span x-show="showMarkdownPreview">✏️ Edit</span>
                         </button>
 
-                        <div x-show="filesystemSaveStatus" x-cloak
+                        <div x-show="saveNotice" x-cloak
                             style="font-size:12px;font-weight:600;margin-left:8px;"
-                            :style="filesystemSaveTone === 'error'
+                            :style="saveNoticeTone === 'error'
                                 ? 'color:#ff8a80;'
-                                : (filesystemSaveTone === 'info' ? 'color:var(--text-secondary);' : 'color:#66bb6a;')">
-                            <span x-text="filesystemSaveStatus"></span>
+                                : (saveNoticeTone === 'info' ? 'color:var(--text-secondary);' : 'color:#66bb6a;')">
+                            <span x-text="saveNotice"></span>
                         </div>
 
                         <!-- Rewrite Selection Button (only visible when text is selected) -->
@@ -616,9 +607,8 @@
                                                 </div>
                                                 <div
                                                     style="font-size:12px;color:var(--text-secondary);line-height:1.4;">
-                                                    Your project is saved in your browser. Export it regularly to keep a
-                                                    backup
-                                                    on your computer.
+                                                    Your writing is saved to the database as you type. Download a backup
+                                                    regularly to keep a copy on your computer.
                                                 </div>
                                             </div>
                                         </div>
@@ -683,7 +673,7 @@
                                     </select>
                                 </div>
                                 <button class="btn btn-secondary btn-sm" @click="createWorkshopSession"
-                                    title="New Chat">+</button>
+                                    title="New Chat">New Chat</button>
                             </div>
 
                             <!-- Workshop Messages -->
@@ -719,14 +709,14 @@
                                         @click="useWorkshopContextPanel = true; showContextPanel = true"
                                         :style="useWorkshopContextPanel ? 'background: rgba(76,175,80,0.2); border-color: rgba(76,175,80,0.5);' : ''"
                                         title="Open Context Panel (used in this chat)">
-                                        📚
+                                        Context
                                     </button>
                                     <button class="btn btn-secondary btn-sm"
                                         x-show="useWorkshopContextPanel"
                                         @click="useWorkshopContextPanel = false"
                                         title="Stop using Context Panel for this chat"
                                         style="padding:4px 8px;">
-                                        ✕
+                                        Stop Using
                                     </button>
                                     <button class="btn btn-primary btn-sm"
                                         @click="window.workshopChat.sendMessage($data, workshopInput)"
@@ -813,7 +803,7 @@
                                         title="Insert special character"
                                         :disabled="!currentScene || showMarkdownPreview"
                                         style="font-size:14px;padding:6px 12px;">
-                                        ⌘
+                                        Special Characters
                                     </button>
                                     <div x-show="showSpecialChars" @click.outside="showSpecialChars = false" x-cloak
                                         style="position:absolute;left:0;bottom:100%;margin-bottom:4px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:6px;padding:8px;min-width:280px;z-index:1000;box-shadow:0 4px 12px rgba(0,0,0,0.3);">
@@ -855,28 +845,28 @@
 
                                 <button class="btn btn-secondary" @click="loadPromptHistory(); showPromptHistory = true"
                                     title="View Prompt History" aria-label="View prompt history">
-                                    🕐
+                                    Prompt History
                                 </button>
 
                                 <button class="btn btn-secondary" @click="showSceneOptions = !showSceneOptions"
                                     title="Scene options">
-                                    ⚙️
+                                    Scene Options
                                 </button>
 
                                 <button class="btn btn-secondary" @click="showContextPanel = !showContextPanel"
                                     title="Context Panel" aria-label="Toggle context panel">
-                                    📚
+                                    Context Panel
                                 </button>
 
                                 <button class="btn btn-secondary" @click="previewPrompt"
                                     :disabled="!beatInput || aiStatus !== 'ready'" title="Preview Prompt">
-                                    👁️
+                                    Preview Prompt
                                 </button>
 
                                 <button class="btn btn-secondary" @click="generateFromBeat"
                                     :disabled="!beatInput || isGenerating || generationResult || aiStatus !== 'ready'"
                                     title="Generate Text">
-                                    ✨
+                                    Generate Text
                                 </button>
                             </div>
 
@@ -1493,8 +1483,8 @@
                                     <button class="btn btn-secondary" style="font-size:11px;padding:3px 8px;"
                                         title="Refresh this feature's model list" :disabled="fetchingModels"
                                         @click="refreshTaskModels(task.id)">
-                                        <span x-show="!fetchingModels">🔄</span>
-                                        <span x-show="fetchingModels">⏳</span>
+                                        <span x-show="!fetchingModels">Refresh</span>
+                                        <span x-show="fetchingModels">Refreshing...</span>
                                     </button>
                                 </div>
 
@@ -1889,7 +1879,7 @@
                                             style="font-size:12px;color:var(--text-secondary);"
                                             x-text="(prompts.filter(p => p.category === cat) || []).length"></div>
                                         <button class="btn btn-secondary" style="padding:2px 8px;font-size:14px;"
-                                            @click.stop="createPrompt(cat)">+</button>
+                                            @click.stop="createPrompt(cat)">New Prompt</button>
                                     </div>
                                 </div>
 
@@ -1909,7 +1899,7 @@
                                                 <div class="item-actions" style="margin-left:8px;"
                                                     x-data="{ openMenu:false }">
                                                     <button class="menu-button" @click.stop="openMenu = !openMenu"
-                                                        title="More">⋯</button>
+                                                        title="More options">Options</button>
                                                     <div x-show="openMenu" x-cloak @click.away="openMenu = false"
                                                         x-transition class="action-menu">
                                                         <button @click.stop="movePromptUp(pr.id); openMenu=false">Move
@@ -2027,7 +2017,7 @@
                                             x-text="(compendiumCounts[cat] || 0)"></div>
                                         <button class="btn btn-secondary" style="padding:2px 8px;font-size:14px;"
                                             @click.stop="createCompendiumEntry(cat)"
-                                            :title="`New ${cat} entry`">+</button>
+                                            :title="`New ${cat} entry`">New Entry</button>
                                     </div>
                                 </div>
                                 <div x-show="openCompCategories.includes(cat) || compendiumSearchQuery" x-cloak style="margin-top:6px;">
@@ -2046,7 +2036,7 @@
                                                 <div class="item-actions" style="margin-left:8px;"
                                                     x-data="{ openMenu:false }">
                                                     <button class="menu-button" @click.stop="openMenu = !openMenu"
-                                                        title="More">⋯</button>
+                                                        title="More options">Options</button>
                                                     <div x-show="openMenu" x-cloak @click.away="openMenu = false"
                                                         x-transition class="action-menu">
                                                         <div class="menu-row">
@@ -2426,7 +2416,7 @@
                             <span style="font-size:24px;">🎉</span>
                             Update Available!
                         </h3>
-                        <button class="btn-icon" @click="showUpdateDialog = false">×</button>
+                        <button class="btn-icon" @click="showUpdateDialog = false" title="Close">Close</button>
                     </div>
                     <div class="modal-body">
                         <div
@@ -2909,7 +2899,7 @@
     <div class="workshop-sessions">
         <div class="workshop-sessions-header">
             <h4 style="margin:0;font-size:14px;">Conversations</h4>
-            <button class="btn btn-secondary btn-sm" @click="createWorkshopSession" title="New Chat">+</button>
+            <button class="btn btn-secondary btn-sm" @click="createWorkshopSession" title="New Chat">New Chat</button>
         </div>
 
         <!-- Session Search/Select Dropdown -->
@@ -2960,7 +2950,7 @@
                     <span x-text="session.name"
                         style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
                     <div style="position:relative;">
-                        <button class="btn-icon-sm" @click.stop="menuOpen = !menuOpen" title="Options">⋯</button>
+                        <button class="btn-icon-sm" @click.stop="menuOpen = !menuOpen" title="Options" style="font-size:12px;">Options</button>
                         <div x-show="menuOpen" @click.away="menuOpen = false" x-cloak class="action-menu"
                             style="right:0;top:100%;margin-top:4px;">
                             <button @click.stop="renameWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Rename</button>
@@ -3028,14 +3018,14 @@
                 <button class="btn btn-secondary" @click="useWorkshopContextPanel = true; showContextPanel = true"
                     :style="useWorkshopContextPanel ? 'background: rgba(76,175,80,0.2); border-color: rgba(76,175,80,0.5);' : ''"
                     title="Open Context Panel (used in this chat)">
-                    📚
+                    Context
                 </button>
                 <button class="btn btn-secondary"
                     x-show="useWorkshopContextPanel"
                     @click="useWorkshopContextPanel = false"
                     title="Stop using Context Panel for this chat"
                     style="padding:4px 8px;">
-                    ✕
+                    Stop Using
                 </button>
             </div>
             <button class="btn btn-secondary" @click="showWorkshopChat = false"
@@ -3161,7 +3151,7 @@
     <div class="workshop-context" x-show="showWorkshopContext" x-cloak>
         <div class="workshop-context-header">
             <h4 style="margin:0;font-size:14px;">Quick Reference</h4>
-            <button class="btn-icon-sm" @click="showWorkshopContext = false">×</button>
+            <button class="btn-icon-sm" @click="showWorkshopContext = false" title="Close" style="font-size:12px;">Close</button>
         </div>
         <div class="workshop-context-content">
             <p style="font-size:13px;color:var(--text-secondary);">

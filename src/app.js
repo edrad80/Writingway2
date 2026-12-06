@@ -1241,10 +1241,22 @@ document.addEventListener('alpine:init', () => {
                 if (window.FileSystemSave && typeof window.FileSystemSave.saveCurrentProject === 'function') {
                     const result = await window.FileSystemSave.saveCurrentProject(this);
                     if (!result || result.ok === false) {
-                        alert('Manual save failed: ' + ((result && result.error) || 'Unknown error'));
+                        alert('Backup download failed: ' + ((result && result.error) || 'Unknown error'));
                     }
                 } else {
                     alert('Filesystem save module is not loaded.');
+                }
+            },
+
+            // Manual save: write the current scene to the database now.
+            async saveProjectToDatabase() {
+                if (!window.Save || typeof window.Save.saveProject !== 'function') {
+                    alert('Save module is not loaded.');
+                    return;
+                }
+                const result = await window.Save.saveProject(this);
+                if (!result || result.ok === false) {
+                    alert('Save failed: ' + ((result && result.error) || 'Unknown error'));
                 }
             },
 

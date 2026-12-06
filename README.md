@@ -26,14 +26,17 @@ It gives you:
 
 ## Highlights
 
-- Local-first writing workflow
-  Your projects live in IndexedDB while you work, and can also be saved to disk as project files.
+- Autosaving drafts
+  Your work is saved to the database as you type, and projects can also be downloaded to disk as project files.
 
 - Flexible AI setup
   Use OpenRouter, Anthropic, OpenAI, Google, NanoGPT, LM Studio, custom OpenAI-compatible endpoints, or a local GGUF model via llama.cpp. Draft writing and the workshop chat can each use their own provider and model.
 
 - Interface motion
   Panels, modals, list rows and generation feedback move with short GSAP transitions that follow the system's "reduce motion" setting and stay off when GSAP is unavailable.
+
+- Named controls
+  Buttons are labelled with words instead of icon-only glyphs, so nothing depends on guessing what an icon means.
 
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
@@ -59,8 +62,8 @@ single password protects the whole app.
 - Anthropic and DeepSeek calls go through `/api/ai`, so their API keys stay on
   the server and never reach the browser.
 - Local GGUF/llama.cpp, the in-app updater, and local versioned backups are not
-  available. The disk button now downloads a project JSON backup you can
-  re-import.
+  available. Get a project JSON backup from **Main Menu → Download Backup
+  (.json)** and re-import it later.
 
 ### Deploy steps
 
@@ -213,12 +216,21 @@ Use the launcher scripts instead of opening `main.html` directly.
 
 ## Saving and backups
 
-### Manual project save
+### Saving a scene
 
-The disk button downloads a project snapshot (`.json`) from the browser. Re-import
-it from the project library with the "Import project" action. On the hosted app
-there is no writable server filesystem, so this download replaces the old
-server-side write to the `projects/` folder.
+Edits save themselves: two seconds after you stop typing, the scene text, word
+count and POV/tense settings are written to the database, and the editor header
+shows `Saved`, `Saving...`, `Unsaved` or `Save failed`. The **Save** button in the
+sidebar writes the current scene immediately, which is useful before closing the
+tab or after a `Save failed` message.
+
+### JSON project backup
+
+The JSON backup downloads a project snapshot (`.json`) from the browser. Re-import
+it from the project library with the "Import project" action. It stays in the main
+menu as **Download Backup (.json)**. On the hosted app there is no writable server
+filesystem, so this download replaces the old server-side write to the `projects/`
+folder.
 
 ### Local versioning backup
 

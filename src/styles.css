@@ -263,13 +263,8 @@ body {
 
 @media (max-width: 420px) {
     .add-scene-btn {
-        width: 40px;
-        height: 40px;
-    }
-
-    .add-scene-btn svg {
-        width: 20px;
-        height: 20px;
+        padding: 8px 10px;
+        font-size: 12px;
     }
 }
 
@@ -666,16 +661,15 @@ body {
     background: transparent;
     color: var(--text-primary);
     border: 1px solid transparent;
-    padding: 6px;
+    padding: 6px 10px;
     border-radius: 6px;
-    font-size: 14px;
+    font-size: 12px;
     line-height: 1;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    white-space: nowrap;
 }
 
 .menu-button:hover {
@@ -858,15 +852,14 @@ html.motion-gsap #loadingScreen {
 
 .add-scene-btn {
     margin: 6px;
-    padding: 8px;
-    width: 56px;
-    height: 56px;
+    padding: 10px 14px;
     background: transparent;
     color: var(--text-secondary);
     border: none;
     border-radius: 10px;
     cursor: pointer;
-    font-size: 14px;
+    font-size: 13px;
+    white-space: nowrap;
     transition: background 0.12s ease, transform 0.12s ease, opacity 0.12s ease;
     display: inline-flex;
     align-items: center;
@@ -923,23 +916,11 @@ html.motion-gsap #loadingScreen {
     z-index: 3;
 }
 
-@media (max-width: 420px) {
-    .add-scene-btn {
-        width: 48px;
-        height: 48px;
-    }
-
-    .add-scene-btn svg {
-        width: 24px;
-        height: 24px;
-    }
-}
-
-/* Make sure buttons are still usable on narrow sidebars */
+/* Keep the sidebar action buttons usable on narrow sidebars */
 @media (max-width: 420px) {
     .add-scene-btn {
         padding: 8px 10px;
-        font-size: 13px;
+        font-size: 12px;
     }
 }
 

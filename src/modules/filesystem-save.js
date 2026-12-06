@@ -1,28 +1,11 @@
 // Project download module. The hosted app has no writable local filesystem,
 // so "save to disk" becomes a JSON download the author can re-import later.
+// The database save lives in src/save-utils.js (window.Save.saveProject).
 (function () {
     const SUCCESS_MESSAGE_DURATION_MS = 2500;
 
-    function clearFilesystemSaveMessage(app) {
-        if (!app) return;
-        if (app.filesystemSaveTimeout) {
-            clearTimeout(app.filesystemSaveTimeout);
-            app.filesystemSaveTimeout = null;
-        }
-    }
-
     function setFilesystemSaveMessage(app, message, tone = 'success', durationMs = 0) {
-        if (!app) return;
-        clearFilesystemSaveMessage(app);
-        app.filesystemSaveTone = tone;
-        app.filesystemSaveStatus = message;
-
-        if (durationMs > 0) {
-            app.filesystemSaveTimeout = setTimeout(() => {
-                app.filesystemSaveStatus = '';
-                app.filesystemSaveTimeout = null;
-            }, durationMs);
-        }
+        window.Save?.setNotice(app, message, tone, durationMs);
     }
 
     async function buildProjectSnapshot(app) {
@@ -57,7 +40,7 @@
             if (canEdit && app.currentScene) {
                 const saved = await window.Save.saveScene(app);
                 if (!saved) {
-                    throw new Error(app.saveStatus || 'Scene save failed');
+                    throw new Error(app.saveError || app.saveStatus || 'Scene save failed');
                 }
             }
 

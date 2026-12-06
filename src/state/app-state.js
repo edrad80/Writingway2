@@ -125,8 +125,8 @@ function createAppState() {
         isGenerating: false,
         isSaving: false,
         saveStatus: 'Saved',
+        saveError: '',
         saveTimeout: null,
-        filesystemSaveTimeout: null,
 
         // ========== Generation Acceptance Flow ==========
         generationResult: null,
@@ -259,9 +259,16 @@ function createAppState() {
         backupList: [],
         currentProjectGistId: '',
         filesystemSaving: false,
-        filesystemSaveStatus: '',
-        filesystemSaveTone: 'success',
         lastFilesystemSavePath: '',
+        // Shared "last save" notice shown in the editor toolbar.
+        saveNotice: '',
+        saveNoticeTone: 'success',
+        saveNoticeTimeout: null,
+        // Manual save-to-database button state.
+        projectSaving: false,
+        projectSaveState: 'idle',
+        projectSaveError: '',
+        projectSaveTimeout: null,
 
         // ========== Generation Parameters ==========
         temperature: 0.8,
