@@ -89,12 +89,21 @@
             }
         }
 
-        let userContent = `${contextText}${chapterText}${proseTemplateText}${storyText}`;
-        if (compendiumText) {
-            userContent += compendiumText;
-        }
-        if (sceneSummariesText) {
-            userContent += sceneSummariesText;
+        // The parts of the prompt, in the order they are sent, each with the name
+        // the size report and the prompt preview show it by. Joining the parts
+        // gives exactly the string the model receives, so what is counted is what
+        // goes out. Only the reference material may be given up when a prompt is
+        // over its budget: the request itself is never touched.
+        const blocks = [{ role: 'system', label: 'System prompt', text: systemPrompt }];
+        for (const part of [
+            { label: 'Current scene', text: contextText },
+            { label: 'The chapter so far', text: chapterText, trimmable: true },
+            { label: 'Prose prompt', text: proseTemplateText },
+            { label: 'Story details', text: storyText },
+            { label: 'Compendium references', text: compendiumText, trimmable: true },
+            { label: 'Previous scenes', text: sceneSummariesText, trimmable: true }
+        ]) {
+            if (part.text) blocks.push({ role: 'user', ...part });
         }
 
         // Strip mention markup while preserving titles in beat instructions
@@ -111,19 +120,35 @@
         const closing = options.wordTarget > 0
             ? `Write about ${options.wordTarget} words:`
             : 'Write the next 2-3 paragraphs:';
-        userContent += `\n\nBEAT TO EXPAND:\n${cleanedBeat}\n\n${closing}`;
+        blocks.push({ role: 'user', label: 'The beat', text: `\n\nBEAT TO EXPAND:\n${cleanedBeat}\n\n${closing}` });
+
+        // The budget is only reported, and context only given up, when the module
+        // that knows how is loaded. Without it a prompt is built exactly as it was
+        // before there was a budget, which is what the module's own tests rely on.
+        const budgets = window.ContextBudget || null;
+        const wanted = Number(options.budget) > 0 ? Number(options.budget)
+            : (budgets ? budgets.DEFAULT_BUDGET : 0);
+        const sent = budgets && options.trim ? budgets.fit(blocks, wanted).blocks : blocks;
+
+        const systemText = (sent.find(block => block.role === 'system') || {}).text || '';
+        const userContent = sent.filter(block => block.role !== 'system' && block.included !== false)
+            .map(block => block.text).join('');
 
         // Return object with both messages array (for APIs) and string format (for local)
         const result = {
             messages: [
-                { role: 'system', content: systemPrompt },
+                { role: 'system', content: systemText },
                 { role: 'user', content: userContent }
             ],
+            // Every part of the prompt, in order, for the size report and the preview
+            blocks: sent,
             // Legacy string format for local models with chat template
             asString: function () {
-                return `<|im_start|>system\n${systemPrompt}<|im_end|>\n<|im_start|>user\n${userContent}<|im_end|>\n<|im_start|>assistant\n`;
+                return `<|im_start|>system\n${systemText}<|im_end|>\n<|im_start|>user\n${userContent}<|im_end|>\n<|im_start|>assistant\n`;
             }
         };
+        // How big the prompt is, part by part, against the budget.
+        if (budgets) result.budget = budgets.report(sent, wanted);
         return result;
     }
 
@@ -610,6 +635,9 @@
      * @param {Object} [extra] - chapterSoFar (the chapter's prose before this
      *  scene) and wordTarget (the words a whole scene should run to), for the
      *  chapter draft
+     * @returns {Promise<Object>} - The prompt, with `blocks` (every part of it, in
+     *  order), `budget` (the size report) and `proseInfo` (which prose prompt it
+     *  was built from)
      */
     async function buildBeatPrompt(app, beat, content, preview = false, extra = {}) {
         const [prose, panel, entries, summaries] = await Promise.all([
@@ -619,7 +647,7 @@
         const compendium = new Map([...panel.compendiumEntries, ...entries].map(entry => [entry.id, entry]));
         // Explicit full-scene context takes precedence over a mention's summary.
         const scenes = new Map([...summaries, ...panel.sceneSummaries].map(scene => [scene.id, scene]));
-        return buildPrompt(beat, content, {
+        const prompt = buildPrompt(beat, content, {
             povCharacter: app.povCharacter, pov: app.pov, tense: app.tense,
             prosePrompt: prose?.text, systemPrompt: prose?.systemText, preview,
             // The story's synopsis, genre and style go with every prose prompt.
@@ -628,8 +656,15 @@
                 : '',
             chapterSoFar: extra.chapterSoFar || '',
             wordTarget: extra.wordTarget || 0,
+            // What the writer allows a prompt to run to, and whether context may be
+            // given up to stay inside it. See src/modules/context-budget.js.
+            budget: app.promptBudget,
+            trim: !!app.trimPromptContext,
             compendiumEntries: [...compendium.values()], sceneSummaries: [...scenes.values()]
         });
+        // Which prose prompt it was built from, for the preview's own header.
+        prompt.proseInfo = { id: prose?.id || null, source: prose?.source || 'none' };
+        return prompt;
     }
 
     function clearResult(app) {

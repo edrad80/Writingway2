@@ -381,6 +381,10 @@
                     maxTokens: app.maxTokens,
                     useProviderDefaults: app.useProviderDefaults || false,
                     forceNonStreaming: app.forceNonStreaming || false,
+                    // What a prompt may run to, and whether context may be given up
+                    // to stay inside it (src/modules/context-budget.js).
+                    promptBudget: app.promptBudget,
+                    trimPromptContext: app.trimPromptContext || false,
                     tasks: app.aiTaskSettings,
                     providerEndpoints: providerEndpoints,
                     // Keys are only kept on this browser when the user asked for that
@@ -576,6 +580,8 @@
                     app.maxTokens = settings.maxTokens || 300;
                     app.useProviderDefaults = settings.useProviderDefaults || false;
                     app.forceNonStreaming = settings.forceNonStreaming || false;
+                    app.promptBudget = Number(settings.promptBudget) > 0 ? Number(settings.promptBudget) : 6000;
+                    app.trimPromptContext = settings.trimPromptContext || false;
 
                     // Restore per-feature choices, keeping defaults for anything absent
                     const tasks = {};

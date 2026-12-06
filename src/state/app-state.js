@@ -21,6 +21,11 @@ function createAppState() {
         showPromptsPanel: false,
         showPromptHistory: false,
         promptHistoryList: [],
+        // The prompt that will be sent for the current beat, part by part, and how
+        // big it is. See src/modules/context-budget.js.
+        showPromptPreview: false,
+        promptPreview: null,
+        promptPreviewCopied: false,
         showCodexPanel: false,
         showSpecialChars: false,
         showNewProjectModal: false,
@@ -313,6 +318,16 @@ function createAppState() {
         maxTokens: 300,
         useProviderDefaults: false, // Don't send temperature/maxTokens, let provider use their defaults
         forceNonStreaming: false, // Force non-streaming mode for models that don't support it
+        // What a prompt may run to before the app says so, and whether context may
+        // be given up to stay inside it. See src/modules/context-budget.js.
+        promptBudget: 6000,
+        trimPromptContext: false,
+        // The size of the prompt the current beat would send, for the line under
+        // the beat input: the report from context-budget, and how to say it.
+        promptSize: null,
+        promptSizeText: '',
+        promptSizeBusy: false,
+        promptSizeTimer: null,
 
         // ========== Available Models Per Provider ==========
         providerModels: {

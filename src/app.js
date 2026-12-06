@@ -206,6 +206,9 @@ document.addEventListener('alpine:init', () => {
                         this.showNewSceneModal = false;
                         this.showNewChapterModal = false;
                         this.showSummaryPanel = false;
+                        // The prompt preview closes through its own path, which
+                        // forgets the prompt it was holding.
+                        this.closePromptPreview();
                         // stop propagation so nested handlers don't re-open
                         e.preventDefault();
                         e.stopPropagation();
@@ -1320,6 +1323,9 @@ document.addEventListener('alpine:init', () => {
             },
 
             saveContextPanel() {
+                // The prompt for the current beat is built from what the panel
+                // holds, so its size is measured again whenever the panel changes.
+                this.schedulePromptSize();
                 if (!this.currentProject) return;
                 try {
                     const key = `writingway:contextPanel:${this.currentProject.id}`;
@@ -1977,6 +1983,9 @@ document.addEventListener('alpine:init', () => {
 
             async loadScene(sceneId) {
                 await window.SceneManager.loadScene(this, sceneId);
+                // Another scene is another prompt, so whatever beat is in the box
+                // is measured against the scene now on screen.
+                this.schedulePromptSize();
             },
 
             async moveSceneToChapter(sceneId, targetChapterId) {
@@ -2249,6 +2258,8 @@ document.addEventListener('alpine:init', () => {
             // Beat quick-search handlers: detect @tokens (compendium) and #tokens (scenes)
             async onBeatInput(e) {
                 await window.BeatMentions.onBeatInput(this, e);
+                // The beat is part of the prompt, so the size line follows it.
+                this.schedulePromptSize();
             },
 
             async handleSceneSearch(query) {
@@ -2279,8 +2290,10 @@ document.addEventListener('alpine:init', () => {
 
 
 
-            // Temporary: build and show the exact prompt that will be sent to the LLM.
-            // This honors POV, tense, selected prose prompt, and includes scene context.
+            // Show the exact prompt that will be sent to the LLM for the current
+            // beat: how big it is, what each part of it costs, and the text itself.
+            // This honors POV, tense, selected prose prompt, and scene context, so
+            // what the writer reads here is what goes out.
             async previewPrompt() {
                 if (!this.beatInput) {
                     alert('No beat provided to preview.');
@@ -2291,85 +2304,142 @@ document.addEventListener('alpine:init', () => {
                     const prompt = await window.Generation.buildBeatPrompt(
                         this, this.beatInput, this.currentScene?.content || '', true
                     );
-
-                    // Create a simple overlay showing the prompt in a read-only textarea so the user can inspect/copy it.
-                    const overlay = document.createElement('div');
-                    overlay.style.position = 'fixed';
-                    overlay.style.left = '0';
-                    overlay.style.top = '0';
-                    overlay.style.right = '0';
-                    overlay.style.bottom = '0';
-                    overlay.style.background = 'rgba(0,0,0,0.6)';
-                    overlay.style.zIndex = 99999;
-                    overlay.style.display = 'flex';
-                    overlay.style.alignItems = 'center';
-                    overlay.style.justifyContent = 'center';
-
-                    const box = document.createElement('div');
-                    box.style.width = '80%';
-                    box.style.maxWidth = '900px';
-                    box.style.maxHeight = '80%';
-                    box.style.background = 'var(--bg-primary)';
-                    box.style.color = 'var(--text-primary)';
-                    box.style.padding = '12px';
-                    box.style.borderRadius = '8px';
-                    box.style.overflow = 'auto';
-                    box.style.boxShadow = '0 8px 24px rgba(0,0,0,0.5)';
-
-                    // Header showing which prompt id/source was resolved (helps debug why fallback used)
-                    const header = document.createElement('div');
-                    header.style.fontSize = '13px';
-                    header.style.color = 'var(--text-secondary)';
-                    header.style.marginBottom = '8px';
-                    const resolvedId = (proseInfo && proseInfo.id) ? proseInfo.id : '(none)';
-                    const resolvedSource = (proseInfo && proseInfo.source) ? proseInfo.source : 'none';
-                    header.textContent = `Resolved prose prompt: ${resolvedId} (${resolvedSource})`;
-
-                    const ta = document.createElement('textarea');
-                    ta.readOnly = true;
-                    ta.style.width = '100%';
-                    ta.style.height = '60vh';
-                    ta.style.whiteSpace = 'pre-wrap';
-                    ta.style.fontFamily = 'monospace';
-                    ta.style.fontSize = '13px';
-                    ta.value = typeof prompt === 'string' ? prompt : JSON.stringify(prompt, null, 2);
-
-                    const controls = document.createElement('div');
-                    controls.style.display = 'flex';
-                    controls.style.justifyContent = 'flex-end';
-                    controls.style.marginTop = '8px';
-
-                    const close = document.createElement('button');
-                    close.textContent = 'Close';
-                    close.className = 'btn btn-primary';
-                    close.onclick = () => { overlay.remove(); };
-
-                    const copy = document.createElement('button');
-                    copy.textContent = 'Copy';
-                    copy.className = 'btn btn-secondary';
-                    copy.style.marginRight = '8px';
-                    copy.onclick = () => {
-                        try {
-                            ta.select();
-                            document.execCommand('copy');
-                        } catch (e) { /* ignore */ }
-                        copy.textContent = 'Copied';
-                        setTimeout(() => { copy.textContent = 'Copy'; }, 1200);
-                    };
-
-                    controls.appendChild(copy);
-                    controls.appendChild(close);
-
-                    box.appendChild(header);
-                    box.appendChild(ta);
-                    box.appendChild(controls);
-                    overlay.appendChild(box);
-                    document.body.appendChild(overlay);
-
+                    this.promptPreview = this.readPromptPreview(prompt);
+                    this.promptPreviewCopied = false;
+                    this.showPromptPreview = true;
                 } catch (e) {
                     console.error('previewPrompt error', e);
                     alert('Failed to build preview prompt: ' + (e && e.message ? e.message : e));
                 }
+            },
+
+            closePromptPreview() {
+                this.showPromptPreview = false;
+                this.promptPreview = null;
+                this.promptPreviewCopied = false;
+            },
+
+            // The preview panel's own copy of a prompt: the size line, a row per
+            // part, and the text as the model receives it.
+            readPromptPreview(prompt) {
+                const budgets = window.ContextBudget || null;
+                const report = budgets ? (prompt.budget || budgets.report(prompt.blocks)) : null;
+                const info = prompt.proseInfo || {};
+                const rows = report ? report.blocks.map(block => ({
+                    label: block.label,
+                    kind: block.trimmable ? 'reference' : 'request',
+                    state: block.included ? 'sent' : 'left out',
+                    words: block.words.toLocaleString('en-US'),
+                    tokens: block.tokens.toLocaleString('en-US'),
+                    share: `${Math.round(block.share * 100)}%`
+                })) : [];
+                return {
+                    tone: !report ? 'ok' : (!report.fits ? 'over' : (report.trimmed ? 'trimmed' : 'ok')),
+                    size: report ? budgets.summaryText(report) : '',
+                    rows,
+                    total: report ? `${report.tokens.toLocaleString('en-US')} tokens` : '',
+                    limit: report ? `${report.limit.toLocaleString('en-US')} tokens` : '',
+                    prose: info.id
+                        ? `Prose prompt ${info.id} (${info.source || 'none'})`
+                        : `Default prose prompt (${info.source || 'none'})`,
+                    dropped: report && report.dropped.length
+                        ? `Left out to fit the budget: ${budgets.droppedText(report)}.`
+                        : '',
+                    text: (prompt.messages || [])
+                        .map(message => `${message.role === 'system' ? 'SYSTEM' : 'USER'}:\n${message.content}`)
+                        .join('\n\n')
+                };
+            },
+
+            // Copy the prompt the panel is showing, falling back to a hidden
+            // textarea where the clipboard API is unavailable.
+            async copyPromptPreview() {
+                const text = (this.promptPreview && this.promptPreview.text) || '';
+                if (!text) return;
+                let copied = false;
+                try {
+                    await navigator.clipboard.writeText(text);
+                    copied = true;
+                } catch (e) {
+                    copied = false;
+                }
+                if (!copied) {
+                    const holder = document.createElement('textarea');
+                    holder.value = text;
+                    holder.style.position = 'fixed';
+                    holder.style.opacity = '0';
+                    document.body.appendChild(holder);
+                    holder.select();
+                    try {
+                        copied = document.execCommand('copy');
+                    } catch (e) {
+                        copied = false;
+                    }
+                    holder.remove();
+                }
+                this.promptPreviewCopied = copied;
+                setTimeout(() => { this.promptPreviewCopied = false; }, 1400);
+            },
+
+            // The line beside the beat input: how big this beat's prompt is.
+            // Measuring builds the same prompt the button sends, so it waits for
+            // the writer to stop typing, and is skipped while one is being written.
+            schedulePromptSize() {
+                clearTimeout(this.promptSizeTimer);
+                this.promptSizeTimer = null;
+                if (!this.beatInput || !this.currentScene || this.aiStatus !== 'ready'
+                    || this.isGenerating || this.chapterDraftBusy) {
+                    this.promptSize = null;
+                    this.promptSizeText = '';
+                    this.promptSizeBusy = false;
+                    return;
+                }
+                this.promptSizeBusy = true;
+                this.promptSizeTimer = setTimeout(() => { this.measurePromptSize(); }, 600);
+            },
+
+            async measurePromptSize() {
+                this.promptSizeTimer = null;
+                const beat = this.beatInput;
+                if (!beat || !this.currentScene || !window.Generation) {
+                    this.promptSize = null;
+                    this.promptSizeText = '';
+                    this.promptSizeBusy = false;
+                    return;
+                }
+                try {
+                    const prompt = await window.Generation.buildBeatPrompt(
+                        this, beat, this.currentScene.content || '', true
+                    );
+                    // The writer may have typed on while this ran; their next
+                    // keystroke schedules its own measurement.
+                    if (this.beatInput !== beat) return;
+                    this.promptSize = prompt.budget || null;
+                    this.promptSizeText = prompt.budget && window.ContextBudget
+                        ? window.ContextBudget.summaryText(prompt.budget) : '';
+                } catch (e) {
+                    console.warn('Could not measure the prompt:', e);
+                    this.promptSize = null;
+                    this.promptSizeText = '';
+                } finally {
+                    this.promptSizeBusy = false;
+                }
+            },
+
+            // Whether the size line warns: over the budget, or trimmed to fit it.
+            promptSizeTone() {
+                const size = this.promptSize;
+                if (!size) return 'ok';
+                if (!size.fits) return 'over';
+                if (size.trimmed) return 'trimmed';
+                return 'ok';
+            },
+
+            // The budget and the trim switch change how prompts are sized, so the
+            // settings are saved and the current beat measured again.
+            onPromptBudgetChange() {
+                this.saveGenerationParams();
+                this.schedulePromptSize();
             },
 
             // Resolve the prose prompt content by id: check in-memory prompts then fall back to DB read.

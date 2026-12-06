@@ -19,6 +19,8 @@
     <script defer src="src/modules/editor.js"></script>
     <!-- Phase 4 Refactoring: Context panel extracted -->
     <script defer src="src/modules/context-panel.js"></script>
+    <!-- Prompt size and what may be given up to fit the budget -->
+    <script defer src="src/modules/context-budget.js"></script>
     <script defer src="src/generation.js"></script>
     <script defer src="src/prompts.js"></script>
     <script defer src="src/ai.js"></script>
@@ -867,6 +869,18 @@
                                     </template>
                                 </div>
                             </div>
+                        </div>
+
+                        <!-- How big the prompt for this beat is, and what it costs
+                             (see src/modules/context-budget.js) -->
+                        <div class="beat-size-row" x-show="beatInput && (promptSizeBusy || promptSizeText)" x-cloak>
+                            <span class="beat-size" :class="'prompt-size-' + promptSizeTone()"
+                                x-text="promptSizeBusy ? 'Measuring the prompt…' : promptSizeText"></span>
+                            <button type="button" class="beat-size-details"
+                                x-show="!promptSizeBusy && promptSizeText" @click="previewPrompt()">Details</button>
+                            <span class="beat-size-hint" x-show="!promptSizeBusy && promptSizeTone() === 'over'">
+                                Over the budget. Turn on trimming in Scene Options, or shorten the beat.
+                            </span>
                         </div>
 
                         <div class="beat-controls"
@@ -2635,6 +2649,73 @@
             </div>
         </template>
 
+        <!-- Prompt Preview Modal: the exact prompt the current beat would send,
+             part by part, with what it costs and what had to be given up -->
+        <template x-if="showPromptPreview && promptPreview">
+            <div class="modal-overlay" @click.self="closePromptPreview()">
+                <div class="modal prompt-preview-modal">
+                    <div class="modal-header"
+                        style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                        <h3 style="margin:0;">The prompt for this beat</h3>
+                        <button class="btn btn-secondary" @click="closePromptPreview()">Close</button>
+                    </div>
+
+                    <p class="prompt-preview-size" :class="'prompt-size-' + promptPreview.tone"
+                        x-text="promptPreview.size"></p>
+                    <p class="prompt-preview-note" x-text="promptPreview.prose"></p>
+                    <p class="prompt-preview-note prompt-preview-dropped" x-show="promptPreview.dropped"
+                        x-text="promptPreview.dropped"></p>
+                    <p class="prompt-preview-note prompt-preview-dropped" x-show="promptPreview.tone === 'over'">
+                        This is over the budget. Turn on "Trim context to fit the budget" in Scene Options to give up
+                        reference material, raise the budget, or write a shorter beat.
+                    </p>
+
+                    <table class="prompt-preview-table" x-show="promptPreview.rows.length">
+                        <thead>
+                            <tr>
+                                <th style="text-align:left;">Part</th>
+                                <th>Kind</th>
+                                <th>Words</th>
+                                <th>≈Tokens</th>
+                                <th>Share</th>
+                                <th>State</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="row in promptPreview.rows" :key="row.label">
+                                <tr :class="{ 'prompt-preview-row-dropped': row.state !== 'sent' }">
+                                    <td style="text-align:left;" x-text="row.label"></td>
+                                    <td x-text="row.kind"></td>
+                                    <td x-text="row.words"></td>
+                                    <td x-text="row.tokens"></td>
+                                    <td x-text="row.share"></td>
+                                    <td x-text="row.state"></td>
+                                </tr>
+                            </template>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td style="text-align:left;">Prompt sent</td>
+                                <td></td>
+                                <td></td>
+                                <td x-text="promptPreview.total"></td>
+                                <td></td>
+                                <td>budget <span x-text="promptPreview.limit"></span></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+
+                    <pre class="prompt-preview-text" x-text="promptPreview.text"></pre>
+
+                    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+                        <button class="btn btn-secondary" @click="copyPromptPreview()"
+                            x-text="promptPreviewCopied ? 'Copied' : 'Copy'"></button>
+                        <button class="btn btn-primary" @click="closePromptPreview()">Close</button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
         <!-- Update Available Dialog -->
         <template x-if="showUpdateDialog && updateAvailable">
             <div class="modal-overlay" @click.self="showUpdateDialog = false" style="z-index:10000;">
@@ -2904,6 +2985,30 @@
                                     <span>Very Long</span>
                                 </div>
                             </label>
+
+                            <!-- Context budget: how big a prompt may get, and whether
+                                 reference material may be given up to stay inside it.
+                                 See src/modules/context-budget.js. -->
+                            <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px;"
+                                title="How many tokens a prompt may run to. Prompts over this are flagged beside the beat input. This is the app's own limit, not the model's.">
+                                PROMPT BUDGET: <span x-text="(promptBudget || 6000).toLocaleString()"></span> tokens
+                                <input type="number" x-model.number="promptBudget" min="500" max="200000" step="500"
+                                    @change="onPromptBudgetChange()"
+                                    style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                            </label>
+
+                            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:6px;">
+                                <input type="checkbox" x-model="trimPromptContext" @change="onPromptBudgetChange()"
+                                    style="width:16px;height:16px;cursor:pointer;">
+                                <span style="font-size:13px;color:var(--text-primary);">
+                                    Trim context to fit the budget
+                                </span>
+                            </label>
+                            <p style="font-size:11px;color:var(--text-secondary);margin:0 0 12px 24px;">
+                                Drops reference material in this order: previous scenes, compendium references, then
+                                the chapter so far. Your beat, the current scene and the story details are never
+                                dropped.
+                            </p>
 
                             <!-- Quick link to full AI Settings -->
                             <button class="btn btn-secondary" @click="showSceneOptions = false; showAISettings = true"

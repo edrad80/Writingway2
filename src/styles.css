@@ -979,6 +979,138 @@ body {
     color: var(--danger, #ef4444);
 }
 
+/* How big the prompt for the current beat is, beside the beat input */
+.beat-size-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.beat-size {
+    color: var(--text-secondary);
+}
+
+.beat-size.prompt-size-over {
+    color: var(--danger, #ef4444);
+    font-weight: 600;
+}
+
+.beat-size.prompt-size-trimmed {
+    color: var(--warning, #ffb74d);
+}
+
+.beat-size-details {
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.beat-size-details:hover {
+    border-color: var(--accent);
+    color: var(--text-primary);
+}
+
+.beat-size-hint {
+    color: var(--warning, #ffb74d);
+}
+
+/* The prompt preview: what each part of the prompt costs, and the text itself */
+.prompt-preview-modal {
+    width: 90%;
+    max-width: 900px;
+    max-height: 86vh;
+    overflow-y: auto;
+}
+
+.prompt-preview-size {
+    margin: 0 0 4px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.prompt-preview-size.prompt-size-over {
+    color: var(--danger, #ef4444);
+}
+
+.prompt-preview-size.prompt-size-trimmed {
+    color: var(--warning, #ffb74d);
+}
+
+.prompt-preview-note {
+    margin: 0 0 6px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+}
+
+.prompt-preview-dropped {
+    color: var(--warning, #ffb74d);
+}
+
+.prompt-preview-table {
+    width: 100%;
+    margin: 10px 0;
+    border-collapse: collapse;
+    font-size: 11px;
+}
+
+.prompt-preview-table th,
+.prompt-preview-table td {
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    white-space: nowrap;
+}
+
+.prompt-preview-table th {
+    color: var(--text-secondary);
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.prompt-preview-table th:first-child,
+.prompt-preview-table td:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Parts the budget dropped: still listed, so their cost is visible */
+.prompt-preview-row-dropped td {
+    color: var(--text-tertiary);
+    font-style: italic;
+}
+
+.prompt-preview-table tfoot td {
+    border-bottom: none;
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+.prompt-preview-text {
+    margin: 0;
+    padding: 10px;
+    max-height: 34vh;
+    overflow: auto;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 /* The chapter's scenes, just above the prose: a title and a beat per row */
 .chapter-scene-strip {
     flex: 0 0 auto;

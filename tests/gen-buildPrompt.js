@@ -5,8 +5,8 @@ const vm = require('node:vm');
 
 const sandbox = { window: {}, console: { debug() {}, warn: console.warn } };
 vm.createContext(sandbox);
-for (const file of ['src/generation.js', 'src/modules/beat-mentions.js', 'src/modules/context-panel.js',
-    'src/modules/story-details.js']) {
+for (const file of ['src/modules/context-budget.js', 'src/generation.js', 'src/modules/beat-mentions.js',
+    'src/modules/context-panel.js', 'src/modules/story-details.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), sandbox, { filename: file });
 }
 const { buildPrompt } = sandbox.window.Generation;
@@ -129,6 +129,71 @@ async function run() {
     assert.ok(!context.includes('They fought before.'));
     assert.ok(context.includes('STORY DETAILS:\nSynopsis: A heist in the rain.\nGenre: crime\nStyle: spare'),
         'the project\'s story details go with the prompt');
+    // The prompt is reported part by part: every part named, in the order it is
+    // sent, and joining the parts gives exactly the text the model receives.
+    const { ContextBudget } = sandbox.window;
+    const broken = buildPrompt('Let @[Foo] attack @[Bar].', 'Alice sat by the window.', {
+        povCharacter: 'Alice', pov: '1st person', tense: 'present',
+        compendiumEntries, sceneSummaries, storyText: 'STORY DETAILS:\nGenre: crime',
+        chapterSoFar: 'The bell rang at midnight.', wordTarget: 500
+    });
+    assert.deepEqual(Array.from(broken.blocks, block => block.label), [
+        'System prompt', 'Current scene', 'The chapter so far', 'Story details',
+        'Compendium references', 'Previous scenes', 'The beat'
+    ], 'the parts are named and ordered as they are sent');
+    assert.equal(broken.blocks[0].role, 'system');
+    assert.ok(broken.blocks.slice(1).every(block => block.role === 'user'));
+    assert.equal(broken.blocks.map(block => block.text).join(''),
+        broken.messages[0].content + broken.messages[1].content,
+        'the parts add up to the prompt');
+    assert.equal(broken.budget.tokens, broken.budget.blocks.reduce((total, block) => total + block.tokens, 0),
+        'the report counts what is sent');
+    assert.equal(broken.budget.fits, true);
+    assert.equal(broken.budget.trimmed, false);
+    assert.equal(broken.budget.limit, ContextBudget.DEFAULT_BUDGET, 'and sizes it against the default budget');
+    assert.equal(broken.budget.words, ContextBudget.report(broken.blocks).words);
+
+    // Over the budget with trimming on, reference material is given up, in order,
+    // and the request itself is left alone.
+    const longChapter = Array(1000).fill('The bell rang at midnight.').join(' ');
+    const options = {
+        povCharacter: 'Alice', pov: '1st person', tense: 'present',
+        compendiumEntries, sceneSummaries, storyText: 'STORY DETAILS:\nGenre: crime',
+        chapterSoFar: longChapter
+    };
+    const over = buildPrompt('She grabs her coat.', 'Alice sat by the window.', {
+        ...options, budget: 2000, trim: false
+    });
+    assert.ok(over.messages[1].content.includes(longChapter), 'nothing is given up with trimming off');
+    assert.equal(over.budget.trimmed, false);
+    assert.equal(over.budget.fits, false, 'but the prompt is reported over the budget');
+    assert.equal(over.budget.rawTokens, over.budget.tokens);
+
+    const trimmed = buildPrompt('She grabs her coat.', 'Alice sat by the window.', {
+        ...options, budget: 200, trim: true
+    });
+    assert.deepEqual(trimmed.budget.dropped, ContextBudget.TRIM_ORDER,
+        'the reference material goes in the documented order');
+    assert.equal(trimmed.budget.trimmed, true);
+    assert.equal(trimmed.budget.fits, true);
+    assert.ok(trimmed.budget.tokens < over.budget.tokens, 'which brings the prompt under the budget');
+    const sent = trimmed.messages[1].content;
+    assert.ok(!sent.includes(longChapter), 'the chapter so far is gone');
+    assert.ok(!sent.includes('They fought before.'), 'and so is the previous scene');
+    assert.ok(!sent.includes('-- Foo --'), 'and the compendium reference');
+    assert.ok(sent.includes('Alice sat by the window.'), 'the scene the writer is in stays');
+    assert.ok(sent.includes('STORY DETAILS:\nGenre: crime'), 'the story details stay');
+    assert.ok(sent.endsWith('\n\nBEAT TO EXPAND:\nShe grabs her coat.\n\nWrite the next 2-3 paragraphs:'),
+        'and the beat is still the last thing sent');
+    assert.ok(trimmed.messages[0].content.includes('1st person'), 'the system prompt is never touched');
+    assert.equal(trimmed.blocks.filter(block => block.included === false).length, 3,
+        'the parts that were given up are marked as not sent');
+    assert.equal(trimmed.budget.rawTokens, over.budget.rawTokens, 'the cost before trimming is still reported');
+
+    // A budget the writer set rides along with the prompt.
+    const small = buildPrompt('A beat.', '', { budget: 1200 });
+    assert.equal(small.budget.limit, 1200);
+
     console.log('Generation.buildPrompt regression tests passed.');
 }
 

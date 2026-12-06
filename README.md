@@ -50,6 +50,9 @@ It gives you:
 - Story details
   A project's braindump, synopsis, genre and style sit under one heading in the Compendium panel and go out with every prose and workshop prompt, so the model knows what the story is and how it should read.
 
+- Prompt size and the context budget
+  The size of the prompt for the current beat — words and an estimated token count — is shown beside the beat input and broken down part by part before it is sent, with a budget to set and an option to give up reference material rather than the request.
+
 - Story bible generation
   Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted.
 
@@ -541,6 +544,34 @@ Menu entries, the beat-to-scene import, the update in place and the chapter outl
 `tests/unit-chapter-draft.js` and `tests/ui-chapter-draft.js` cover the plan of a chapter draft, the
 prompts it sends and the scene-by-scene write.
 
+## Prompt size and the context budget
+
+A prompt is assembled from the scene, the story details, the references the beat pulls in and the
+beat itself, and the app says how big it is before it goes out. Once the writer stops typing, a line
+under the beat input gives the size of the prompt that beat would send — `≈8,400 tokens · 7,100
+words` — and **Preview Prompt** opens the same prompt in full.
+
+The preview panel shows the size against the budget, a row per part of the prompt with what it costs
+in words, its estimated tokens and its share of the whole, which prose prompt was resolved, and the
+text exactly as the model receives it, system prompt first. **Copy** takes the whole prompt.
+
+The parts are split into the request — the system prompt, the scene being written, the prose prompt,
+the story details and the beat, none of which the app will ever give up — and the reference material:
+previous scenes, compendium references, and the chapter written so far. **Scene Options →
+Generation Settings** holds a **Prompt budget** (6,000 tokens by default; this is the app's own
+limit, not the model's) and **Trim context to fit the budget**. With trimming on, reference material
+is given up in that order — previous scenes first, then compendium references, then the chapter so
+far — and the preview names what was dropped. Both settings save with the rest of the AI settings and
+are never sent to the provider.
+
+The count is an estimate at four characters to the token, which is why it is written as `≈`. It is
+there so a prompt that is growing gets noticed: it never stops a generation. A prompt still over the
+budget after trimming is reported as over, and the writer decides what to do about that.
+
+`tests/unit-context-budget.js` covers the estimate, the per-part report and the trim order,
+`tests/gen-buildPrompt.js` covers the parts of a built prompt and how trimming changes it, and
+`tests/ui-context-budget.js` covers the size line beside the beat and the preview panel.
+
 ## Updates
 
 Writingway checks the latest commit on GitHub's `main` branch. If an update is available, download it from the app and restart with `start.bat` or `start.sh`. The launcher validates the staged archive and can restore the previous app files if installation fails or is interrupted. Project files, backup folders, and models are outside the update's install paths.
@@ -592,6 +623,7 @@ What is working now:
 - Chapter outline CSV import and export
 - A chapter's own outline: its beats and scene titles, **Create scenes**, and the editable scene rows above the editor
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder
+- Prompt size and the context budget: the size line beside the beat, the part-by-part preview, and trimming the reference material to fit
 - Braindump, story synopsis, genre and style, and their place in the prompt context
 - Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them
 - AI provider configuration
