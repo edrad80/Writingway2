@@ -1125,7 +1125,10 @@ document.addEventListener('alpine:init', () => {
 
             // Open project from carousel (used in landing page)
             async openProject(projectId) {
-                if (await this.selectProject(projectId)) this.showProjectsView = false;
+                if (await this.selectProject(projectId)) {
+                    this.showProjectsView = false;
+                    this.mobileSidebarOpen = false;
+                }
             },
 
             // Navigate back to projects carousel

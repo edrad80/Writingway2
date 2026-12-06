@@ -135,8 +135,8 @@
         </div>
         <!-- Projects Landing Page -->
         <template x-if="showProjectsView && !showModelLoading">
-            <div
-                style="min-height:100vh;background:linear-gradient(135deg, #1a1f2e 0%, #2d1b3d 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;position:relative;">
+            <div class="projects-view"
+                style="min-height:100vh;background:linear-gradient(135deg, #1a1f2e 0%, #2d1b3d 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:clamp(20px,5vw,40px) 20px;position:relative;">
                 <!-- Header with Settings -->
                 <div style="position:absolute;top:20px;right:20px;">
                     <button class="btn btn-secondary" @click="showAISettings = true" style="padding:8px 16px;"
@@ -144,9 +144,9 @@
                 </div>
 
                 <!-- Title -->
-                <div style="text-align:center;margin-bottom:40px;">
-                    <div style="font-size:64px;margin-bottom:16px;">✍️</div>
-                    <h1 style="margin:0 0 8px 0;color:#4a9eff;font-size:42px;font-weight:700;">Writingway 2</h1>
+                <div style="text-align:center;margin-bottom:clamp(20px,5vw,40px);">
+                    <div style="font-size:clamp(40px,12vw,64px);margin-bottom:16px;">✍️</div>
+                    <h1 style="margin:0 0 8px 0;color:#4a9eff;font-size:clamp(26px,8vw,42px);font-weight:700;">Writingway 2</h1>
                     <p style="color:rgba(255,255,255,0.6);font-size:16px;margin:0;">Select a project to begin writing
                     </p>
                 </div>
@@ -165,22 +165,6 @@
 
                     <template x-if="projects.length > 0">
                         <div>
-                            <!-- Navigation Arrows -->
-                            <template x-if="projects.length > 1">
-                                <div>
-                                    <button
-                                        @click="currentProjectCarouselIndex = (currentProjectCarouselIndex - 1 + projects.length) % projects.length"
-                                        class="btn btn-secondary"
-                                        style="position:absolute;left:-88px;top:50%;transform:translateY(-50%);padding:10px 12px;font-size:13px;white-space:nowrap;z-index:10;"
-                                        title="Previous project">Previous</button>
-                                    <button
-                                        @click="currentProjectCarouselIndex = (currentProjectCarouselIndex + 1) % projects.length"
-                                        class="btn btn-secondary"
-                                        style="position:absolute;right:-88px;top:50%;transform:translateY(-50%);padding:10px 12px;font-size:13px;white-space:nowrap;z-index:10;"
-                                        title="Next project">Next</button>
-                                </div>
-                            </template>
-
                             <!-- Project Card -->
                             <template x-for="(project, index) in projects" :key="project.id">
                                 <div x-show="index === currentProjectCarouselIndex"
@@ -188,7 +172,7 @@
                                     x-transition:enter-start="opacity-0 transform scale-95"
                                     x-transition:enter-end="opacity-100 transform scale-100"
                                     x-data="{ menuOpen: false }"
-                                    style="background:rgba(0,0,0,0.4);border:2px solid rgba(74,158,255,0.3);border-radius:16px;padding:40px;position:relative;backdrop-filter:blur(10px);">
+                                    style="background:rgba(0,0,0,0.4);border:2px solid rgba(74,158,255,0.3);border-radius:16px;padding:clamp(18px,6vw,40px);position:relative;backdrop-filter:blur(10px);">
 
                                     <!-- Card Menu Button -->
                                     <div style="position:absolute;top:8px;right:8px;padding:8px;">
@@ -236,7 +220,7 @@
                                             </template>
                                         </div>
 
-                                        <h2 style="margin:0 0 16px 0;color:#fff;font-size:32px;font-weight:700;"
+                                        <h2 style="margin:0 0 16px 0;color:#fff;font-size:clamp(22px,6vw,32px);font-weight:700;"
                                             x-text="project.name"></h2>
                                         <p style="color:rgba(255,255,255,0.6);font-size:14px;margin:0;">
                                             <span
@@ -255,12 +239,27 @@
                                     <span x-text="(currentProjectCarouselIndex + 1) + ' / ' + projects.length"></span>
                                 </div>
                             </template>
+
+                            <!-- Navigation Arrows (beside the card on desktop, below it on phones) -->
+                            <template x-if="projects.length > 1">
+                                <div class="project-carousel-nav">
+                                    <button
+                                        @click="currentProjectCarouselIndex = (currentProjectCarouselIndex - 1 + projects.length) % projects.length"
+                                        class="btn btn-secondary project-carousel-btn project-carousel-prev"
+                                        title="Previous project">Previous</button>
+                                    <button
+                                        @click="currentProjectCarouselIndex = (currentProjectCarouselIndex + 1) % projects.length"
+                                        class="btn btn-secondary project-carousel-btn project-carousel-next"
+                                        title="Next project">Next</button>
+                                </div>
+                            </template>
                         </div>
                     </template>
                 </div>
 
                 <!-- New Project Button -->
-                <div style="margin-top:40px;display:flex;gap:16px;align-items:center;justify-content:center;">
+                <div class="projects-actions"
+                    style="margin-top:40px;display:flex;gap:16px;align-items:center;justify-content:center;">
                     <button class="btn btn-primary" @click="showNewProjectModal = true"
                         style="padding:12px 24px;font-size:16px;">➕ New Project</button>
                     <button class="btn btn-secondary" @click="showW1ImportModal = true"
@@ -272,7 +271,7 @@
 
         <!-- Main App -->
         <template x-if="currentProject && !showModelLoading && !showProjectsView">
-            <div class="app-container">
+            <div class="app-container" :class="{ 'sidebar-open': mobileSidebarOpen }">
                 <!-- Sidebar -->
                 <div class="sidebar">
                     <div class="sidebar-header" style="position:relative;">
@@ -281,6 +280,9 @@
 
                         <!-- Header Actions -->
                         <div style="display:flex;align-items:center;gap:8px;margin-top:12px;">
+                            <button class="btn btn-secondary mobile-only" @click="mobileSidebarOpen = false"
+                                title="Close the scene list" aria-label="Close the scene list">Close</button>
+
                             <button class="btn btn-secondary" @click.stop="saveProjectToDatabase()"
                                 :disabled="!currentProject || projectSaving"
                                 :title="projectSaveError ? 'Last save failed: ' + projectSaveError : 'Save this scene to the database'"
@@ -440,7 +442,7 @@
                                     <template x-for="scene in (chapter.scenes || []).filter(s => !sceneSearchQuery || s.title.toLowerCase().includes(sceneSearchQuery.toLowerCase()))" :key="scene.id">
                                         <div class="scene-item"
                                             :class="{ 'active': currentScene && currentScene.id === scene.id }"
-                                            @click="loadScene(scene.id)"
+                                            @click="loadScene(scene.id); mobileSidebarOpen = false"
                                             :title="`${scene.title}${scene.povCharacter ? ' (POV: ' + scene.povCharacter + ')' : ''}\n${scene.summary ? (scene.summaryStale ? 'Summary outdated' : 'Has summary') : 'No summary yet'}`"
                                             :aria-label="`${scene.title}: ${scene.summary ? (scene.summaryStale ? 'Summary outdated' : 'Has summary') : 'No summary yet'}`"
                                             style="display:flex;justify-content:space-between;align-items:center;">
@@ -479,6 +481,9 @@
                     </div>
                 </div>
 
+                <!-- Tap-out backdrop for the mobile sidebar drawer -->
+                <div class="sidebar-backdrop" @click="mobileSidebarOpen = false" aria-hidden="true"></div>
+
                 <!-- Main Content Area (wrapper for banner + editor) -->
                 <div class="main-content-area">
                     <!-- Auto-Backup Warning Banner (non-dismissable) -->
@@ -496,10 +501,16 @@
                         beatPanelHeight = Math.max(150, Math.min(600, newHeight));
                     }">
                     <div class="editor-header">
-                        <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
-                            <div class="editor-title" x-text="currentScene ? currentScene.title : 'No scene selected'">
+                        <div class="editor-header-row"
+                            style="display:flex;justify-content:space-between;align-items:center;width:100%;">
+                            <div class="editor-header-left" style="display:flex;align-items:center;gap:10px;">
+                                <button class="btn btn-secondary mobile-only" @click="mobileSidebarOpen = true"
+                                    title="Show the chapter and scene list"
+                                    aria-label="Show the chapter and scene list">Scenes</button>
+                                <div class="editor-title"
+                                    x-text="currentScene ? currentScene.title : 'No scene selected'"></div>
                             </div>
-                            <div style="display:flex;align-items:center;gap:12px;">
+                            <div class="editor-header-actions" style="display:flex;align-items:center;gap:12px;">
                                 <button class="btn btn-secondary"
                                     @click="showEmbeddedWorkshop = !showEmbeddedWorkshop; if (showEmbeddedWorkshop && (!workshopSessions || workshopSessions.length === 0)) { workshopSessions = [window.workshopChat.createNewSession($data)]; saveWorkshopSessions(); }"
                                     :style="showEmbeddedWorkshop ? 'background: rgba(76,175,80,0.2); border-color: rgba(76,175,80,0.5);' : ''"
@@ -517,7 +528,7 @@
 
                     <!-- Formatting Toolbar (compact dropdown) -->
                     <div x-show="currentScene" x-cloak x-data="{ formatMenuOpen: false }"
-                        style="padding:8px 30px;background:var(--bg-secondary);border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;">
+                        style="padding:clamp(6px,2vw,8px) clamp(12px,4vw,30px);background:var(--bg-secondary);border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                         <span style="font-size:12px;color:var(--text-secondary);">Format:</span>
                         <button @click="formatMenuOpen = !formatMenuOpen" class="btn btn-secondary"
                             style="position:relative;">

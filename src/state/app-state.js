@@ -44,6 +44,9 @@ function createAppState() {
         showProjectsView: false,
         currentProjectCarouselIndex: 0,
 
+        // ========== Responsive Layout ==========
+        mobileSidebarOpen: false, // Off-canvas chapter/scene drawer on phone widths
+
         // ========== Writingway 1 Import ==========
         showW1ImportModal: false,
         w1ImportInProgress: false,

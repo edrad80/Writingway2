@@ -2223,3 +2223,318 @@ html.light-mode .backup-warning-banner,
     transition: all 0.2s;
     font-weight: 500;
 }
+/* ========================================
+   Mobile Layout (phone widths)
+   The app is a two-column desktop grid. Below 768px the sidebar becomes an
+   off-canvas drawer and the remaining panels get phone-sized spacing. Nothing
+   outside the media queries changes desktop rendering.
+   ======================================== */
+
+/* Inert above the mobile breakpoint; see the media query below */
+.mobile-only,
+.sidebar-backdrop {
+    display: none;
+}
+
+/* Project carousel arrows: outside the card on desktop, a row under it on phones */
+.project-carousel-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 10px 12px;
+    font-size: 13px;
+    white-space: nowrap;
+    z-index: 10;
+}
+
+.project-carousel-prev {
+    left: -88px;
+}
+
+.project-carousel-next {
+    right: -88px;
+}
+
+@media (max-width: 768px) {
+
+    /* Dynamic viewport units - browser chrome would otherwise clip the bottom */
+    body,
+    .app-container,
+    .main-content-area,
+    .editor-container {
+        height: 100vh;
+        height: 100dvh;
+    }
+
+    .mobile-only {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Side panels carry their own desktop widths (the AI settings panel is
+       600px inline), which run off the side of a phone. */
+    .slide-panel-right {
+        width: 92vw !important;
+        min-width: 0;
+        max-width: 100vw;
+    }
+
+    /* ---- Sidebar: off-canvas drawer ---- */
+    .app-container {
+        display: block;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .sidebar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(86vw, 340px);
+        z-index: 60;
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+        box-shadow: 6px 0 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .app-container.sidebar-open .sidebar {
+        transform: translateX(0);
+    }
+
+    .sidebar-backdrop {
+        position: absolute;
+        inset: 0;
+        z-index: 55;
+        background: rgba(0, 0, 0, 0.55);
+    }
+
+    .app-container.sidebar-open .sidebar-backdrop {
+        display: block;
+    }
+
+    .sidebar-header {
+        padding: 14px 12px;
+    }
+
+    .sidebar-header h1 {
+        font-size: 20px;
+    }
+
+    /* ---- Editor header ---- */
+    .editor-header {
+        padding: 8px 12px;
+        gap: 8px;
+    }
+
+    .editor-header-row {
+        flex-wrap: wrap;
+        row-gap: 6px;
+    }
+
+    .editor-header-left {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .editor-title {
+        font-size: 15px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .editor-header-actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        row-gap: 4px;
+    }
+
+    .editor-stats {
+        gap: 8px;
+        font-size: 11px;
+    }
+
+    .save-indicator {
+        padding: 3px 8px;
+    }
+
+    .editor-textarea {
+        padding: 18px 14px;
+        font-size: 16px;
+        line-height: 1.75;
+    }
+
+    /* ---- Beat panel ----
+       The drag handle writes an inline height (280px by default). On a phone the
+       panel sizes to its content instead, capped so the editor keeps a share. */
+    .beat-panel {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: 55dvh !important;
+        padding: 12px;
+    }
+
+    .beat-separator {
+        display: none;
+    }
+
+    .beat-panel h3 {
+        font-size: 11px;
+        margin-bottom: 6px;
+    }
+
+    .beat-input {
+        padding: 10px;
+    }
+
+    .beat-panel .btn {
+        padding: 8px 12px;
+        font-size: 13px;
+    }
+
+    /* ---- Embedded workshop: full-width overlay instead of a squeeze pane ---- */
+    .workshop-splitter {
+        display: none;
+    }
+
+    .embedded-workshop-panel {
+        position: absolute;
+        inset: 0;
+        /* The percentage width comes from an inline style, so this needs the flag */
+        width: 100% !important;
+        min-width: 0;
+        z-index: 20;
+    }
+
+    .embedded-workshop-header,
+    .embedded-workshop-input-area {
+        padding: 10px 12px;
+    }
+
+    /* ---- Workshop chat modal: sessions above the chat, full screen ---- */
+    .modal-overlay .workshop-chat-container {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr);
+        width: 100vw;
+        max-width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        border-radius: 0;
+    }
+
+    .modal-overlay .workshop-sessions {
+        max-height: 34dvh;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .modal-overlay .workshop-chat-main {
+        height: 100%;
+    }
+
+    .workshop-chat-header {
+        padding: 10px 12px;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    /* ---- Dialogs ---- */
+    .modal {
+        width: 94%;
+        max-width: none;
+        padding: 18px;
+        max-height: 88dvh;
+        overflow-y: auto;
+    }
+
+    .modal-buttons {
+        flex-wrap: wrap;
+    }
+
+    .modal-buttons .btn {
+        flex: 1 1 auto;
+    }
+
+    /* ---- Forms ----
+       iOS Safari zooms the page when a control smaller than 16px takes focus,
+       which throws the fixed-height layout off. */
+    input,
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
+    /* ---- Project library ----
+       This view carries its own inline layout, so these need the flag. It is
+       taller than a phone screen and body clips overflow, so let it scroll. */
+    .projects-view {
+        height: 100dvh !important;
+        min-height: 0 !important;
+        justify-content: flex-start !important;
+        overflow-y: auto !important;
+        padding-top: 76px !important;
+        padding-bottom: 28px !important;
+    }
+
+    .project-carousel-nav {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 14px;
+    }
+
+    .project-carousel-btn {
+        position: static;
+        top: auto;
+        left: auto;
+        right: auto;
+        transform: none;
+    }
+
+    /* The pair of create buttons is just wider than a phone at desktop sizing.
+       The top margin also clears the carousel arrows, which are positioned
+       out of the flow just above this row. */
+    .projects-actions {
+        flex-wrap: wrap;
+        margin-top: 56px !important;
+        gap: 12px !important;
+    }
+
+    .projects-actions .btn {
+        padding: 10px 16px !important;
+        font-size: 15px !important;
+    }
+}
+
+/* The carousel arrows sit outside the card, which runs off-screen once the
+   card has no side room left. Inset them until the mobile rules above apply. */
+@media (max-width: 1000px) {
+    .project-carousel-prev {
+        left: 4px;
+    }
+
+    .project-carousel-next {
+        right: 4px;
+    }
+}
+
+@media (max-width: 768px) and (orientation: landscape) {
+    /* A landscape phone has no room for the editor and a content-height beat
+       panel at once, so cap it and let the panel scroll. */
+    .beat-panel {
+        max-height: 45dvh !important;
+        overflow-y: auto !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar {
+        transition: none;
+    }
+}

@@ -38,6 +38,9 @@ It gives you:
 - Named controls
   Buttons are labelled with words instead of icon-only glyphs, so nothing depends on guessing what an icon means.
 
+- Phone layout
+  On a phone the sidebar becomes an off-canvas drawer opened from a **Scenes** button, and the editor, beat panel and workshop get the full screen width instead of a squeezed column.
+
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
 
@@ -187,6 +190,18 @@ The layer is optional. It stays off when GSAP is missing, when the operating sys
 reduced motion, and when it is switched off at runtime with `window.Motion.setEnabled(false)`.
 In all of those cases the app falls back to its own CSS transitions. Rows that already exist
 are never re-animated, so filtering or reordering a list does not replay the entrance.
+
+### Phone layout
+
+Below 768px the sidebar becomes an off-canvas drawer. The editor header grows a **Scenes**
+button, the drawer slides in over the writing area with a tap-out backdrop, and choosing a scene
+closes it. The writing area also takes the full screen width instead of being squeezed beside a
+300px column, the editor and beat panel use phone-sized padding, and the beat panel sizes to its
+content so none of its controls are cut off. The embedded workshop and the workshop chat modal
+fill the screen (sessions above the chat), the project library stacks with its carousel arrows
+under the card, and form controls render at 16px so iOS Safari does not zoom the page when one
+takes focus. Nothing outside that breakpoint changes; `tests/ui-mobile.js` covers the phone
+layout, the drawer, and that the desktop layout is untouched.
 
 ### Local GGUF Model
 
