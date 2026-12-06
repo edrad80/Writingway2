@@ -6,7 +6,8 @@ run(async page => {
         database: typeof db,
         tables: db.tables.length,
         archive: typeof JSZip,
+        motion: typeof (window.gsap && window.gsap.to),
         appReady: window.__test.getApp().appReady
-    })), { database: 'object', tables: 9, archive: 'function', appReady: true });
+    })), { database: 'object', tables: 9, archive: 'function', motion: 'function', appReady: true });
     console.log('Offline assets and application startup passed.');
 });

@@ -56,7 +56,8 @@ document.addEventListener('alpine:init', () => {
             hideLoadingScreen() {
                 try {
                     const screen = document.getElementById('loadingScreen');
-                    if (screen) {
+                    // The motion layer fades the screen out with GSAP when it is active.
+                    if (screen && !(window.Motion && window.Motion.hideLoadingScreen(screen))) {
                         screen.style.opacity = '0';
                         setTimeout(() => {
                             screen.style.display = 'none';

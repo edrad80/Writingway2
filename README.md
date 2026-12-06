@@ -32,6 +32,9 @@ It gives you:
 - Flexible AI setup
   Use OpenRouter, Anthropic, OpenAI, Google, NanoGPT, LM Studio, custom OpenAI-compatible endpoints, or a local GGUF model via llama.cpp. Draft writing and the workshop chat can each use their own provider and model.
 
+- Interface motion
+  Panels, modals, list rows and generation feedback move with short GSAP transitions that follow the system's "reduce motion" setting and stay off when GSAP is unavailable.
+
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
 
@@ -169,6 +172,18 @@ fails with a message naming the feature and the provider.
 
 Local GGUF mode has one global backend, so per-feature choices apply to API mode
 only.
+
+### Interface motion
+
+Side panels slide, modals fade in, list rows arrive in a short stagger, and the generation
+preview and generated-text highlight ease in. These transitions run on GSAP, vendored in
+`src/vendor/gsap.min.js` so the app keeps working offline. `src/motion.js` drives them and
+watches the Alpine bindings (`x-show`, `x-if`, `:class`) instead of wrapping each component.
+
+The layer is optional. It stays off when GSAP is missing, when the operating system asks for
+reduced motion, and when it is switched off at runtime with `window.Motion.setEnabled(false)`.
+In all of those cases the app falls back to its own CSS transitions. Rows that already exist
+are never re-animated, so filtering or reordering a list does not replay the entrance.
 
 ### Local GGUF Model
 

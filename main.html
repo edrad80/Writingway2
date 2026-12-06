@@ -7,6 +7,8 @@
     <title>Writingway 2.0</title>
     <!-- Note: This file should be named main.html and opened via start.bat -->
     <script src="src/vendor/jszip.min.js"></script>
+    <!-- UI motion; vendored locally so the app keeps working offline (see src/vendor/gsap.LICENSE.md) -->
+    <script defer src="src/vendor/gsap.min.js"></script>
     <!-- Phase 1 Refactoring: Database and test helpers extracted -->
     <script defer src="src/db.js"></script>
     <script defer src="src/test-helpers.js"></script>
@@ -38,6 +40,8 @@
     <script defer src="src/tts.js"></script>
     <script defer src="src/w1-importer.js"></script>
     <script defer src="src/app.js"></script>
+    <!-- UI motion layer (GSAP); inert without GSAP or when reduced motion is requested -->
+    <script defer src="src/motion.js"></script>
     <script defer src="src/compendium.js"></script>
     <!-- Local vendor Alpine (use a real alpine.min.js here for offline runs) -->
     <script defer src="src/vendor/alpine.min.js"></script>
@@ -885,9 +889,9 @@
 
                             <div x-show="isGenerating" x-cloak>
                                 <button class="btn btn-secondary" @click="cancelGeneration">Stop generation</button>
-                                <p x-show="generationPreview" style="white-space:pre-wrap" x-text="generationPreview"></p>
+                                <p class="generation-preview" x-show="generationPreview" style="white-space:pre-wrap" x-text="generationPreview"></p>
                             </div>
-                            <p x-show="generationError" x-cloak role="alert" x-text="generationError"></p>
+                            <p class="generation-error" x-show="generationError" x-cloak role="alert" x-text="generationError"></p>
 
                             <!-- Generation actions (accept/retry/discard) -->
                             <div x-show="generationResult && !isGenerating" x-cloak style="display:flex;gap:8px;justify-content:flex-end;">

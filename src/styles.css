@@ -748,6 +748,16 @@ body {
     transform: translateX(0);
 }
 
+/*
+ * While the GSAP motion layer is active (see src/motion.js) the JS owns these transitions,
+ * so the CSS ones are switched off to keep the two from fighting each other. The class is only
+ * added when the layer can actually run, so the CSS transition remains the fallback.
+ */
+html.motion-gsap .slide-panel-right,
+html.motion-gsap #loadingScreen {
+    transition: none;
+}
+
 /* Make the Compendium slide visually pop: subtle accent border, header accent, and shadow */
 .slide-panel-right.compendium-panel {
     border-left: 1px solid rgba(74, 158, 255, 0.12);
