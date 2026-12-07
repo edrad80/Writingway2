@@ -89,6 +89,17 @@ test('an answer with no prose says which way it went wrong', async () => {
 
     const nothing = load(async () => stream(['data:[DONE]\n\n']));
     await assert.rejects(nothing('beat', () => {}, api), /model sent nothing back/);
+
+    // A refusal is the model answering the request, and the app says so rather
+    // than blaming the length: Anthropic reports it as stop_reason "refusal" with
+    // no content at all.
+    const refused = load(async () => stream([
+        'event: message_start\ndata: {"type":"message_start","message":{"content":[]}}\n\n' +
+        'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"refusal"}}\n\n' +
+        'event: message_stop\ndata: {"type":"message_stop"}\n\n'
+    ]));
+    await assert.rejects(refused('beat', () => {}, { ...api, aiProvider: 'anthropic', aiApiKey: 'k' }),
+        /refused this request/);
 });
 
 // A provider that refuses a request writes why in a shape of its own, and the

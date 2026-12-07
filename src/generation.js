@@ -676,6 +676,14 @@
     // the writer can act on the difference: the first two want more Max Length, or
     // a model that answers rather than reasons.
     function noProseMessage(provider, thinking, finishReason) {
+        // A refusal is the model's own answer to the request rather than a length it
+        // ran into: Anthropic reports stop_reason "refusal" with no content at all,
+        // and then it is the request, or the model, that has to change.
+        if (finishReason === 'refusal') {
+            return 'The model returned no prose: it refused this request rather than writing it. ' +
+                `(${provider} stopped with "refusal" and sent no text, so it is the prompt or the model ` +
+                'that has to change.)';
+        }
         const why = thinking
             ? 'the answer was thinking alone, and it was still thinking when it stopped'
             : (finishReason === 'max_tokens' || finishReason === 'length')
