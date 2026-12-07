@@ -1,7 +1,8 @@
-// Story bible: the Generate buttons in the Story details section, from the
-// braindump to the synopsis, the cast, the world and the outline. The AI is
-// stubbed, so the test covers what the app sends, what it does with the answer,
-// and what it leaves alone when the answer is unusable.
+// Story bible: the Generate buttons, from the braindump to the synopsis, the cast,
+// the world and the outline. The notes live on the story bible page; each part of
+// the story is built on the page that holds it, so the test opens the page of the
+// step it drives. The AI is stubbed, so the test covers what the app sends, what it
+// does with the answer, and what it leaves alone when the answer is unusable.
 const assert = require('node:assert/strict');
 const { run, openProject } = require('./browser-fixture');
 
@@ -11,6 +12,14 @@ const BUTTONS = '.story-generate-steps .story-generate-button';
 const STEP_IMPORTS = '.story-generate-steps .story-import-button';
 const CANCEL = '.story-status-row .btn';
 const BRAINDUMP = '#storyBraindump';
+
+// Which page carries the step that builds each part of the story
+const PAGE_OF = { characters: 'cast', worldbuilding: 'worldbuilding', outline: 'outline' };
+const LABEL_OF = {
+    characters: 'Generate characters',
+    worldbuilding: 'Generate worldbuilding',
+    outline: 'Generate outline'
+};
 
 const BRAINDUMP_TEXT = 'A harbour town, a bell that rings for the drowned, and a woman who was there.';
 const SYNOPSIS_TEXT = 'Mira Vance must ring the bell for a man the town believes drowned, ' +
@@ -147,7 +156,7 @@ const chaptersAndScenes = (page, projectId) => page.evaluate(async id => {
         }));
 }, projectId);
 
-async function openCompendium(page, mode = 'characters') {
+async function openCompendium(page, mode = 'story') {
     await page.evaluate(async wanted => {
         const app = window.__test.getApp();
         app.showCodexPanel = false;
@@ -157,46 +166,77 @@ async function openCompendium(page, mode = 'characters') {
         window.__test.getApp().codexPanelMode === wanted, mode);
 }
 
+// The Generate button of one part of the story, on the page that holds it
+async function generateButton(page, step) {
+    await openCompendium(page, PAGE_OF[step]);
+    return page.locator(`${BUTTONS}:text-is("${LABEL_OF[step]}")`);
+}
+
+// Build one part of the story: open its page and press its Generate button
+async function build(page, step) {
+    const button = await generateButton(page, step);
+    await button.click();
+}
+
 run(async page => {
     const { project } = await openProject(page);
     await openCompendium(page);
     await page.waitForSelector(`${PANEL} .story-details`, { state: 'visible' });
 
-    // The three later steps are stacked down the page, one card each, and every
-    // card offers the import of the sheet that step writes as well as Generate.
-    assert.deepEqual(await page.locator(BUTTONS).allTextContents(),
-        ['Generate characters', 'Generate worldbuilding', 'Generate outline'],
-        'the three later steps are stacked, characters first');
-    assert.deepEqual(await page.locator(STEP_IMPORTS).allTextContents(),
-        ['Import characters', 'Import worldbuilding', 'Import outline'],
-        'each step imports its own sheet');
-    assert.deepEqual(await page.locator('.story-generate-steps .story-step-what strong').allTextContents(),
-        ['Characters', 'Worldbuilding', 'Outline'], 'and each step says what it builds');
-    assert.equal(await page.locator('.story-step .story-generate-button').count(), 3,
-        'the Generate button sits inside its step');
+    // The story bible is the notes and nothing else: no step, no list.
+    assert.equal(await page.locator(`${PANEL} .story-generate-steps:visible`).count(), 0,
+        'the story bible page holds the notes alone');
+    assert.equal(await page.locator(`${PANEL} .compendium-panel-body`).isVisible(), false,
+        'and no entry list');
+    assert.equal(await page.locator('.story-details textarea').count(), 4,
+        'the braindump, the synopsis, the style examples and the banned words are the notes');
+    assert.equal(await page.locator('.story-details input').count(), 2, 'with the genre and the style');
     assert.equal((await page.locator('.story-label-row .story-generate-button').textContent()).trim(), 'Generate',
         'the synopsis has its own Generate button');
-    assert.equal(await page.locator(BUTTONS).first().isDisabled(), true,
+
+    // Each part of the story is built on the page that holds it, one step each,
+    // and the step that writes a sheet carries its Import.
+    await openCompendium(page, 'cast');
+    assert.deepEqual(await page.locator('.story-generate-steps .story-step-what strong:visible').allTextContents(),
+        ['Characters'], 'the cast page builds the cast');
+    assert.deepEqual(await page.locator(`${STEP_IMPORTS}:visible`).allTextContents(), ['Import characters'],
+        'and imports the character sheet');
+    const idleCast = await generateButton(page, 'characters');
+    assert.equal(await idleCast.isDisabled(), true,
         'nothing can be built before the notes are written');
-    assert.match(await page.locator(BUTTONS).first().getAttribute('title'), /braindump or a synopsis/,
+    assert.match(await idleCast.getAttribute('title'), /braindump or a synopsis/,
         'and the button says what it is waiting for');
+    await openCompendium(page, 'worldbuilding');
+    assert.deepEqual(await page.locator('.story-generate-steps .story-step-what strong:visible').allTextContents(),
+        ['Worldbuilding'], 'the worldbuilding page builds the world');
+    assert.equal(await (await generateButton(page, 'worldbuilding')).isDisabled(), true);
+    await openCompendium(page, 'outline');
+    assert.deepEqual(await page.locator('.story-generate-steps .story-step-what strong:visible').allTextContents(),
+        ['Outline'], 'the outline page builds the outline');
+    assert.equal(await (await generateButton(page, 'outline')).isDisabled(), true);
+    // A project with no outline rows says where they come from.
+    assert.equal(await page.locator('.outline-page-row').count(), 0, 'and holds no rows yet');
+    await page.waitForSelector(`${PANEL} .outline-page-empty`, { state: 'visible' });
 
     // The braindump, then the genre, wake the steps up.
+    await openCompendium(page, 'story');
     await page.fill(BRAINDUMP, BRAINDUMP_TEXT);
     await page.locator(BRAINDUMP).blur();
     await page.fill('#storyGenre', 'literary mystery');
     await page.locator('#storyGenre').blur();
     await page.waitForFunction(() => window.__test.getApp().storySaveStatus === 'Saved');
     assert.equal(await page.locator('.story-details .story-count').textContent(), '2 of 6 filled');
-    assert.equal(await page.locator(BUTTONS).first().isDisabled(), false);
-    assert.match(await page.locator(BUTTONS).first().getAttribute('title'), /Compendium/,
+    const castButton = await generateButton(page, 'characters');
+    assert.equal(await castButton.isDisabled(), false);
+    assert.match(await castButton.getAttribute('title'), /Compendium/,
         'a live button says what it does');
-    assert.equal(await page.locator(BUTTONS).nth(2).isDisabled(), false,
+    assert.equal(await (await generateButton(page, 'outline')).isDisabled(), false,
         'an outline can be built from a braindump alone');
 
     await stubAnswers(page, ANSWERS);
 
     // Synopsis: the answer lands in the field and on the project.
+    await openCompendium(page, 'story');
     await page.locator('.story-label-row .story-generate-button').click();
     assert.equal(await waitForStatus(page, 'Synopsis written'), 'Synopsis written');
     assert.equal(await page.locator('#storySynopsis').inputValue(), SYNOPSIS_TEXT);
@@ -206,7 +246,7 @@ run(async page => {
 
     // Characters: confirmed first, then added as character entries.
     await answerConfirm(page);
-    await page.locator(BUTTONS).nth(0).click();
+    await build(page, 'characters');
     assert.equal(await waitForStatus(page, 'Added 2 entries'),
         'Added 2 entries (2 new) to the Compendium');
     assert.equal(await confirmMessage(page),
@@ -222,7 +262,7 @@ run(async page => {
         'the new entries are listed in the half that is open');
 
     // Worldbuilding: filed by Category, listed in the other half.
-    await page.locator(BUTTONS).nth(1).click();
+    await build(page, 'worldbuilding');
     assert.equal(await waitForStatus(page, 'Added 3 entries'), 'Added 3 entries (3 new) to Worldbuilding');
     const world = (await entriesOf(page, project.id)).filter(entry => entry.category !== 'characters');
     assert.deepEqual(world.map(entry => [entry.category, entry.title]), [
@@ -237,8 +277,7 @@ run(async page => {
         'the generated entries are listed in the Worldbuilding half');
 
     // Outline: chapters with their fields, one scene per beat.
-    await openCompendium(page, 'characters');
-    await page.locator(BUTTONS).nth(2).click();
+    await build(page, 'outline');
     assert.equal(await waitForStatus(page, 'Added 2 chapters'),
         'Added 2 chapters (2 new, 0 updated) and 5 new scenes');
     assert.equal(await page.locator('.outline-notice span').textContent(),
@@ -269,6 +308,25 @@ run(async page => {
     assert.deepEqual(await page.evaluate(() => window.__test.getApp().chapters.map(c => c.title)),
         ['First chapter', '1 - Twelve Accounts', '2 - The Number on the Whiteboard'],
         'the open project picks the new chapters up');
+
+    // The outline page is the outline the project holds: one editable row per
+    // chapter, each in the sheet's own text, and a save writes the edit back.
+    assert.deepEqual(await page.locator('.outline-page-row-name').allTextContents(),
+        ['1 - Twelve Accounts', '2 - The Number on the Whiteboard'],
+        'the outline page lists the rows the project holds');
+    assert.equal(await page.locator('.outline-page-row-text').count(), 2, 'one box of text each');
+    const rowText = await page.locator('.outline-page-row-text').first().inputValue();
+    assert.match(rowText, /^Goal and obstacle: /, 'the row opens with its own columns');
+    assert.match(rowText, /Beats: Open on the bet, already live/, 'and carries its beats');
+    await page.locator('.outline-page-row-text').first()
+        .fill(rowText.replace('Clara counts the accounts twice', 'Clara counts the accounts three times'));
+    await page.locator('.outline-page-row').first().locator('button:text-is("Save")').click();
+    await page.waitForFunction(() =>
+        (window.__test.getApp().outlinePanelStatus || '').includes('Saved'));
+    const keptRow = await page.evaluate(() => window.__test.getApp().outlineRows()[0]);
+    assert.ok(keptRow.beats.includes('Clara counts the accounts three times'),
+        'the edit is the row\'s beat');
+    assert.equal(keptRow.name, '1 - Twelve Accounts', 'and the row keeps the name a chapter links to');
 
     // What the app asked for: the notes above each step, and what is already on
     // file, so a second run does not write the same cast twice.
@@ -327,8 +385,8 @@ run(async page => {
     assert.ok(passage.indexOf('THE STORY BIBLE') < passage.indexOf('BEAT TO EXPAND:'),
         'and the bible is read before the beat itself');
 
-    // The rest of the story bible steps are driven from the page again.
-    await page.evaluate(async () => { await window.__test.getApp().openCompendium('characters'); });
+    // The rest of the story bible steps are driven from their pages again.
+    await openCompendium(page, 'story');
     await page.waitForFunction(() => window.__test.getApp().showCodexPanel);
 
     // The other prompts carry the bible too: a read of the draft is against the
@@ -355,7 +413,7 @@ run(async page => {
 
     // Running characters again updates the same two entries.
     await answerConfirm(page);
-    await page.locator(BUTTONS).nth(0).click();
+    await build(page, 'characters');
     assert.equal(await waitForStatus(page, 'Added 2 entries (0 new, 2 updated)'),
         'Added 2 entries (0 new, 2 updated) to the Compendium');
     assert.equal(await confirmMessage(page),
@@ -365,7 +423,7 @@ run(async page => {
 
     // Declining the confirmation leaves the project alone.
     await answerConfirm(page, false);
-    await page.locator(BUTTONS).nth(0).click();
+    await build(page, 'characters');
     assert.equal(await waitForStatus(page, 'Nothing was added'), 'Nothing was added');
     assert.deepEqual((await entriesOf(page, project.id)).filter(entry => entry.category === 'characters')
         .map(entry => entry.title), ['Mira Vance', 'Thorne']);
@@ -373,7 +431,7 @@ run(async page => {
     // An answer that cannot be read says so, and adds nothing.
     await answerConfirm(page);
     await stubAnswers(page, [{ match: 'Write the main cast', text: 'I am afraid I cannot help with that.' }]);
-    await page.locator(BUTTONS).nth(0).click();
+    await build(page, 'characters');
     const failure = await waitForStatus(page, 'The answer held no characters');
     assert.match(failure, /Try again, or ask a bigger model/);
     assert.deepEqual((await entriesOf(page, project.id)).filter(entry => entry.category === 'characters')
@@ -387,7 +445,7 @@ run(async page => {
             signal.addEventListener('abort', stop);
         });
     });
-    await page.locator(BUTTONS).nth(1).click();
+    await build(page, 'worldbuilding');
     await waitForStatus(page, 'Generating the worldbuilding');
     // The line reports progress, and Cancel is offered, while it runs.
     await waitForShown(page, STATUS, true);
@@ -407,9 +465,10 @@ run(async page => {
         return created.id;
     });
     await page.waitForFunction(id => window.__test.getApp().currentProject?.id === id, other);
-    await openCompendium(page);
-    assert.equal(await page.locator(BUTTONS).first().isDisabled(), true);
-    assert.match(await page.locator(BUTTONS).first().getAttribute('title'), /braindump or a synopsis/);
+    await openCompendium(page, 'story');
+    const emptyCast = await generateButton(page, 'characters');
+    assert.equal(await emptyCast.isDisabled(), true);
+    assert.match(await emptyCast.getAttribute('title'), /braindump or a synopsis/);
     assert.equal((await entriesOf(page, other)).length, 0, 'and it was left alone');
 
     console.log('Story bible generation: the synopsis, the cast, the world and the outline passed.');

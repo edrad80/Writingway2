@@ -116,18 +116,18 @@ run(async page => {
     }
     assert.equal(await sidewaysScroll(page), PHONE.width, 'the project library should not scroll sideways');
 
-    // The story bible page fills the window; on a phone it stacks, and the
-    // character sheet fields stay inside the page.
+    // The cast page fills the window; on a phone it stacks, and the character
+    // sheet fields stay inside the page.
     await page.evaluate(async () => {
         const app = window.__test.getApp();
         await window.__test.seedCompendium(app.currentProject.id, [{
             category: 'characters', title: 'Clara Vance', fields: { Personality: 'Guarded and precise' }
         }]);
-        await app.openCompendium();
+        await app.openCompendium('cast');
     });
     await page.waitForSelector('#compendium-panel.open');
-    await page.click('#compendium-panel .comp-category');
-    await page.click('#compendium-panel .comp-entry-title');
+    await page.click('#compendium-panel .comp-category:visible');
+    await page.click('#compendium-panel .comp-entry-title:visible');
     await page.waitForSelector('#compendium-panel .sheet-fields');
     const panel = await box(page, '#compendium-panel');
     const list = await box(page, '#compendium-panel .compendium-list');

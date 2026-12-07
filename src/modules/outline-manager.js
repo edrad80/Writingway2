@@ -212,6 +212,10 @@
         } catch (error) {
             console.warn('Failed to keep the project outline:', error);
         }
+        // The Outline page shows these rows, so it reads them again as they change.
+        if (window.OutlineManager && typeof window.OutlineManager.syncPage === 'function') {
+            window.OutlineManager.syncPage(app);
+        }
         return rows;
     }
 
@@ -388,6 +392,77 @@
                     tone: 'error'
                 };
             }
+        },
+
+        /**
+         * One row of the outline as the Outline page shows it: the block its fields
+         * and its beats make, which is the text an outline sheet carries, so the
+         * page edits what the sheet imports.
+         * @param {Object} row - A row the project holds
+         * @returns {string}
+         */
+        pageText(row) {
+            if (!row || !window.OutlineCsv) return '';
+            return window.OutlineCsv.buildOutlineBlock(row.fields || {}, row.beats || []);
+        },
+
+        /**
+         * Fill the Outline page's drafts from the rows the project holds. Called
+         * when the page opens and whenever the rows change, so what the page shows
+         * is the outline the project has.
+         * @param {Object} app - Alpine app instance
+         * @returns {Object} - id -> text
+         */
+        syncPage(app) {
+            if (!app) return {};
+            const drafts = {};
+            for (const row of ((app.currentProject && app.currentProject.outline) || [])) {
+                drafts[row.id] = this.pageText(row);
+            }
+            app.outlineDrafts = drafts;
+            return drafts;
+        },
+
+        /**
+         * Open the Outline page: the rows the project holds, ready to be edited.
+         * @param {Object} app - Alpine app instance
+         */
+        loadPage(app) {
+            app.outlinePanelStatus = '';
+            app.outlinePanelTone = '';
+            return this.syncPage(app);
+        },
+
+        /**
+         * Take one row's text back from the Outline page. The text is read with the
+         * parser an outline sheet goes through, so its labels and its clauses are
+         * the row's fields and its beats again. The row keeps its name: that is what
+         * a chapter links to, and it is edited as the row's title, not as text.
+         * @param {Object} app - Alpine app instance
+         * @param {string} rowId - The row being edited
+         * @param {string} text - What the page holds for it
+         * @returns {Promise<{message: string, tone: string}>}
+         */
+        async updateRowFromText(app, rowId, text) {
+            if (!app || !app.currentProject || !window.OutlineCsv) return { message: '', tone: '' };
+            const rows = app.currentProject.outline || [];
+            const at = rows.findIndex(row => row.id === rowId);
+            if (at === -1) return { message: 'That row is not in the outline any more', tone: 'error' };
+            const source = String(text === undefined || text === null ? '' : text).trim();
+            if (!source) return { message: 'Write the row out before saving it', tone: 'error' };
+            const { fields, beats } = window.OutlineCsv.parseOutlineBlock(source);
+            if (!Object.keys(fields).length && !beats.length) {
+                return {
+                    message: 'Nothing in that text reads as an outline row: check the labels, such as "Beats:"',
+                    tone: 'error'
+                };
+            }
+            const titles = (rows[at].sceneTitles || []);
+            const kept = rows.map((row, index) => (index === at
+                ? { ...row, fields, beats, sceneTitles: titles.length === beats.length ? titles : [] }
+                : row));
+            const saved = await saveRows(app, kept);
+            return { message: `Saved "${saved[at].name}"`, tone: 'success' };
         },
 
         /**

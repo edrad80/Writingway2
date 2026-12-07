@@ -1,5 +1,6 @@
-// The chapter outline sheet through the Main Menu: the export, the import that
-// turns every beat into a scene, and the chapter outline fields in the summary panel.
+// The chapter outline sheet through the Outline page: the export, the import that
+// turns every beat into a scene, the outline's own rows, and the chapter outline
+// fields in the summary panel.
 const assert = require('node:assert/strict');
 const { readFileSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -7,6 +8,7 @@ const { join } = require('node:path');
 const { run, openProject } = require('./browser-fixture');
 
 const MENU = '.action-menu';
+const PANEL = '#compendium-panel';
 const NOTICE = '.outline-notice span';
 const FILE_INPUT = '#outlineCsvInput';
 
@@ -80,27 +82,45 @@ async function openMainMenu(page) {
     return menu;
 }
 
-async function clickMenu(page, label) {
-    await (await openMainMenu(page)).locator(`button:has-text("${label}")`).click();
+// The Outline page is the page that keeps the sheet: it is the only place the
+// outline is imported and exported now, so both go through it, and it is closed
+// again before the test reads the editor.
+async function openOutlinePage(page) {
+    await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        app.showCodexPanel = false;
+        await app.openCompendium('outline');
+    });
+    await page.waitForFunction(() => window.__test.getApp().codexPanelMode === 'outline');
+}
+
+async function closeOutlinePage(page) {
+    await page.evaluate(() => window.CompendiumManager.closeCompendium(window.__test.getApp()));
+    await page.waitForFunction(() => !window.__test.getApp().showCodexPanel);
 }
 
 async function exportOutline(page) {
+    await openOutlinePage(page);
     const [download] = await Promise.all([
         page.waitForEvent('download'),
-        clickMenu(page, 'Export Outline')
+        page.locator(`${PANEL} button:text-is("Export Outline")`).click()
     ]);
-    return { name: download.suggestedFilename(), text: readFileSync(await download.path(), 'utf8') };
+    const file = { name: download.suggestedFilename(), text: readFileSync(await download.path(), 'utf8') };
+    await closeOutlinePage(page);
+    return file;
 }
 
 const parseRows = (page, text) => page.evaluate(value => window.CsvFormat.parseCsv(value).rows, text);
 
 // Collect the wording of the import confirmation instead of accepting it blindly.
 async function importOutline(page, file, accept = true) {
+    await openOutlinePage(page);
     await page.evaluate(choice => {
         window.__confirmMessage = '';
         window.confirm = message => { window.__confirmMessage = message; return choice; };
     }, accept);
     await page.locator(FILE_INPUT).setInputFiles(file);
+    await closeOutlinePage(page);
 }
 
 const confirmMessage = page => page.evaluate(() => window.__confirmMessage);
@@ -146,11 +166,23 @@ run(async page => {
         ['Chapter 2: The Number on the Whiteboard', CHAPTER_TWO]
     ]);
 
-    // The Main Menu carries the outline next to the other project files.
+    // The outline sheet lives on the Outline page now, import and export both,
+    // and the Main Menu carries none of it.
     const menu = await openMainMenu(page);
     const entries = (await menu.locator('button').allTextContents()).map(text => text.replace(/\s+/g, ' ').trim());
-    assert.ok(entries.some(text => text.includes('Export Outline (CSV)')), `no export entry, saw ${entries.join(' | ')}`);
-    assert.ok(entries.some(text => text.includes('Import Outline (CSV)')), `no import entry, saw ${entries.join(' | ')}`);
+    assert.ok(entries.some(text => text.includes('Outline')), `no outline entry, saw ${entries.join(' | ')}`);
+    assert.ok(!entries.some(text => text.includes('(CSV)')),
+        `the Main Menu should carry neither outline sheet entry, saw ${entries.join(' | ')}`);
+    await page.locator('button[title="Main Menu"]').click();
+    await menu.waitFor({ state: 'hidden' });
+
+    await openOutlinePage(page);
+    assert.equal(await page.locator(`${PANEL} button:text-is("Export Outline")`).count(), 1,
+        'the Outline page exports the sheet');
+    assert.equal(await page.locator(`${PANEL} button:text-is("Import Outline")`).count(), 1,
+        'and imports it');
+    assert.equal(await page.locator(FILE_INPUT).count(), 1, 'with the one input both share');
+    await closeOutlinePage(page);
 
     // Exporting the seeded chapter describes its scenes in both sheet columns.
     const columns = await page.evaluate(() => window.OutlineCsv.COLUMNS);

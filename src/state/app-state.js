@@ -230,10 +230,17 @@ function createAppState() {
         // The panel is split in two halves, one Main Menu entry each: characters
         // and synopsis on one side, worldbuilding (places, items, lore) on the
         // other. Each half opens as a page of its own, with its own address.
-        codexPanelMode: 'characters',
+        codexPanelMode: 'story',
         codexPanelLabel: 'Story Bible',
+        codexPanelWhat: 'The notes every prompt carries: the braindump, the synopsis, the genre and the style.',
+        // The outline page: the project's outline rows, each as its own editable
+        // text (src/modules/outline-manager.js).
+        outlineDrafts: {},
+        outlinePanelStatus: '',
+        outlinePanelTone: '',
+        outlinePanelBusy: '', // The row being saved, or '' when nothing is
         codexPagePushed: false, // True while the app is the one that put the page in the address
-        codexPanelCategories: ['characters', 'synopsis'],
+        codexPanelCategories: ['synopsis'],
         compendiumCounts: {},
         openCompCategories: [], // Array of open category names (supports multiple)
         compendiumLists: {}, // Object mapping category -> entries array

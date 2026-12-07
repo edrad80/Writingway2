@@ -31,24 +31,48 @@
         };
     }
 
-    // The panel is split in two halves, each with its own Main Menu entry:
-    // characters and synopsis on one side, worldbuilding (places, items, lore)
-    // on the other. Each half opens as a page of its own, so it carries a page
-    // name as well as a label.
+    // Each Main Menu entry opens a page of its own: the story notes, the cast, the
+    // worldbuilding and the outline. The cast and the worldbuilding pages carry
+    // the entry lists; the notes and the outline are the page alone.
     const PANEL_MODES = {
-        characters: { label: 'Story Bible', hash: '#story-bible', categories: ['characters', 'synopsis'] },
-        worldbuilding: { label: 'Worldbuilding', hash: '#worldbuilding', categories: ['places', 'items', 'lore'] }
+        story: {
+            label: 'Story Bible',
+            hash: '#story-bible',
+            // The page itself is the notes. Notes an import filed as synopsis
+            // entries are the writer's own, so the page lists them when the
+            // project holds any and shows nothing but the notes when it does not.
+            categories: ['synopsis'],
+            what: 'The notes every prompt carries: the braindump, the synopsis, the genre and the style.'
+        },
+        cast: {
+            label: 'Cast',
+            hash: '#cast',
+            categories: ['characters'],
+            what: 'The people this story has settled, and what each of them wants.'
+        },
+        worldbuilding: {
+            label: 'Worldbuilding',
+            hash: '#worldbuilding',
+            categories: ['places', 'items', 'lore'],
+            what: 'Every place, item and piece of lore this story has settled.'
+        },
+        outline: {
+            label: 'Outline',
+            hash: '#outline',
+            categories: [],
+            what: 'The chapters of the book as the outline holds them. Every chapter\'s text is editable here.'
+        }
     };
 
-    // An unknown mode falls back to the character half.
+    // An unknown mode falls back to the story notes.
     function panelMode(mode) {
-        return Object.prototype.hasOwnProperty.call(PANEL_MODES, mode) ? mode : 'characters';
+        return Object.prototype.hasOwnProperty.call(PANEL_MODES, mode) ? mode : 'story';
     }
 
     /**
-     * The half a page address asks for.
+     * The page address asks for, by its hash.
      * @param {string} [hash] - The address to read, the window's by default
-     * @returns {string|null} - 'characters', 'worldbuilding', or null for neither
+     * @returns {string|null} - 'story', 'cast', 'worldbuilding', 'outline', or null
      */
     function pageModeFromAddress(hash) {
         const wanted = String(hash === undefined ? window.location.hash : hash || '').toLowerCase();
@@ -317,6 +341,7 @@
             const key = panelMode(mode);
             app.codexPanelMode = key;
             app.codexPanelLabel = PANEL_MODES[key].label;
+            app.codexPanelWhat = PANEL_MODES[key].what;
             app.codexPanelCategories = PANEL_MODES[key].categories;
             app.showCodexPanel = true;
             // The page it is open on goes in the address, so Back leaves it.
@@ -336,6 +361,11 @@
             // Load the entries of any category of this half that is expanded.
             for (const cat of app.openCompCategories) {
                 if (PANEL_MODES[key].categories.includes(cat)) await this.refreshCategoryList(app, cat);
+            }
+            // The outline page shows the rows the project's outline holds, so it
+            // reads them when the page opens (src/modules/outline-manager.js).
+            if (key === 'outline' && window.OutlineManager && typeof window.OutlineManager.loadPage === 'function') {
+                window.OutlineManager.loadPage(app);
             }
         },
 

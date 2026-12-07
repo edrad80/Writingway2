@@ -60,15 +60,22 @@ async function exportCsv(page, button) {
     return { name: download.suggestedFilename(), text: readFileSync(await download.path(), 'utf8') };
 }
 
-// The two sheets live in the two halves of the panel (characters, worldbuilding),
-// and each half offers the export of its own sheet.
+// The two sheets live on the two pages that carry an entry list (the cast, the
+// worldbuilding), and each page offers the export of its own sheet.
 async function openPanel(page, mode) {
     await page.evaluate(async wanted => {
         const app = window.__test.getApp();
-        if (!app.showCodexPanel || app.codexPanelMode !== wanted) await app.openCompendium(wanted);
+        app.showCodexPanel = false;
+        await app.openCompendium(wanted);
     }, mode);
     await page.waitForFunction(wanted => window.__test.getApp().codexPanelMode === wanted, mode);
 }
+
+// Every page of the four is in the DOM at once, hidden behind x-show, so the
+// entry counts look at the page that is on screen.
+const shownEntries = (page, count) => page.waitForFunction(wanted =>
+    [...document.querySelectorAll('#compendium-panel .comp-entry')]
+        .filter(element => element.getBoundingClientRect().height > 0).length === wanted, count);
 
 // The compendium field inputs are Alpine-bound, so poll the database rather than
 // waiting on a page-side promise (a returned promise is truthy and resolves at once).
@@ -89,12 +96,13 @@ run(async page => {
     await page.waitForSelector(`${PANEL}.open`);
 
     // Exporting a sheet with nothing in it says so instead of writing an empty file.
+    await openPanel(page, 'cast');
     await page.locator(EXPORT_CHARACTERS).click();
     assert.equal(await waitForNotice(page, 'No character entries to export yet'), 'No character entries to export yet');
     await openPanel(page, 'worldbuilding');
     await page.locator(EXPORT_WORLD).click();
     assert.equal(await waitForNotice(page, 'No worldbuilding entries to export yet'), 'No worldbuilding entries to export yet');
-    await openPanel(page, 'characters');
+    await openPanel(page, 'cast');
 
     // A character written straight to the database, as an earlier import would have.
     const [clara] = await page.evaluate(async projectId => window.__test.seedCompendium(projectId, [{
@@ -214,10 +222,10 @@ run(async page => {
     await search.fill('counts the exits');
     const characterList = page.locator(`${PANEL} .comp-category`, { hasText: 'characters' })
         .locator('xpath=following-sibling::div');
-    await page.waitForFunction(() => document.querySelectorAll('#compendium-panel .comp-entry').length === 1);
+    await shownEntries(page, 1);
     assert.equal(await characterList.locator('.comp-entry-title').textContent(), 'Nadia Cross');
     await search.fill('');
-    await page.waitForFunction(() => document.querySelectorAll('#compendium-panel .comp-entry').length === 2);
+    await shownEntries(page, 2);
 
     // ---- The worldbuilding sheet: places, items and lore, in the other half ----
     await openPanel(page, 'worldbuilding');
@@ -316,9 +324,13 @@ run(async page => {
         db.compendium.where('projectId').equals(projectId).count(), project.id), before);
     await page.evaluate(() => { window.confirm = window.__confirm; });
 
-    // An entry of a category with no sheet has no sheet columns to edit.
-    await openPanel(page, 'characters');
-    await page.locator(`${PANEL} .comp-category`, { hasText: 'synopsis' })
+    // An entry of a category with no sheet has no sheet columns to edit. The
+    // synopsis entries are the one category the notes page lists, so the entry is
+    // seeded first: the page shows the notes alone until the project holds one.
+    await page.evaluate(async projectId => window.__test.seedCompendium(projectId,
+        [{ category: 'synopsis', title: 'A note of the old kind', body: 'Kept.' }]), project.id);
+    await openPanel(page, 'story');
+    await page.locator(`${PANEL} .comp-category:visible`, { hasText: 'synopsis' })
         .locator('button:has-text("New Entry")').click();
     await page.waitForFunction(() => window.__test.getApp().currentCompEntry?.category === 'synopsis');
     assert.equal(await page.locator(`${PANEL} .sheet-fields`).count(), 0);

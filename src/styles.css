@@ -874,6 +874,110 @@ body {
     color: var(--danger, #ef4444);
 }
 
+/* A build step on the page it fills: the block reads as the page's own heading
+   rather than the tail of the story bible's notes */
+.panel-build {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+    margin-bottom: 12px;
+}
+
+/* The Outline page: one row of the project's outline per chapter, each row's text
+   in a box of its own, saved back into the outline */
+.outline-page {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.outline-page-what {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.outline-page-empty {
+    margin: 0;
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    background: var(--bg-secondary);
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+}
+
+.outline-page-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.outline-page-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.outline-page-row-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.outline-page-row-name {
+    font-size: 14px;
+    color: var(--text-primary);
+}
+
+.outline-page-row-meta {
+    flex: 1;
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.outline-page-row-head .btn {
+    padding: 3px 12px;
+    font-size: 12px;
+}
+
+.outline-page-row-text {
+    width: 100%;
+    min-height: 190px;
+    padding: 10px;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-primary);
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    resize: vertical;
+}
+
+.outline-page-status {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    color: var(--text-secondary);
+}
+
+.outline-page-status.story-status-success {
+    color: var(--success, #4caf50);
+}
+
+.outline-page-status.story-status-error {
+    color: var(--danger, #ef4444);
+}
+
 /* Result line for the chapter outline import and export, under the editor header */
 .outline-notice {
     display: flex;

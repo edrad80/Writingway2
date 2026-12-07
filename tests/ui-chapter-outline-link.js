@@ -35,7 +35,28 @@ const outlineFile = (name, rows) => {
 // The import and the delete both ask before they write; answer them here rather
 // than through a dialog.
 const answerYes = page => page.evaluate(() => { window.confirm = () => true; });
-const importOutline = (page, file) => page.locator(FILE_INPUT).setInputFiles(file);
+
+// An outline sheet is imported on the Outline page, which is closed again before
+// the test works in the editor.
+async function openOutlinePage(page) {
+    await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        app.showCodexPanel = false;
+        await app.openCompendium('outline');
+    });
+    await page.waitForFunction(() => window.__test.getApp().codexPanelMode === 'outline');
+}
+
+async function closeOutlinePage(page) {
+    await page.evaluate(() => window.CompendiumManager.closeCompendium(window.__test.getApp()));
+    await page.waitForFunction(() => !window.__test.getApp().showCodexPanel);
+}
+
+async function importOutline(page, file) {
+    await openOutlinePage(page);
+    await page.locator(FILE_INPUT).setInputFiles(file);
+    await closeOutlinePage(page);
+}
 
 // An import says what it did when it is done, which is the signal that its writes
 // have landed: the chapter's scenes arrive over the wire, scene by scene.

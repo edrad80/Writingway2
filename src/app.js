@@ -1955,6 +1955,15 @@ document.addEventListener('alpine:init', () => {
             async openCompendium(mode) {
                 await window.CompendiumManager.openCompendium(this, mode);
             },
+            // Whether the page carries the entry list. The pages that are a list of
+            // entries always do; the story bible is the notes, and lists only the
+            // synopsis entries an import filed under the writer's own notes.
+            codexPanelShowsEntries() {
+                const categories = this.codexPanelCategories || [];
+                if (!categories.length) return false;
+                if (this.codexPanelMode !== 'story') return true;
+                return categories.some(cat => (this.compendiumCounts[cat] || 0) > 0);
+            },
             // The story bible pages are pages of their own: the address says which
             // one is open, so a link or a reload comes back to it and Back leaves
             // it. Called on load, after a project opens, and whenever the address
@@ -2062,6 +2071,19 @@ document.addEventListener('alpine:init', () => {
                     await window.OutlineManager.importOutline(this, file);
                 } finally {
                     if (input) input.value = '';
+                }
+            },
+            // The Outline page: one row of the project's outline, written back from
+            // the text the page holds for it
+            async saveOutlineRow(rowId) {
+                this.outlinePanelBusy = rowId;
+                try {
+                    const { message, tone } = await window.OutlineManager.updateRowFromText(
+                        this, rowId, this.outlineDrafts[rowId]);
+                    this.outlinePanelStatus = message;
+                    this.outlinePanelTone = tone;
+                } finally {
+                    this.outlinePanelBusy = '';
                 }
             },
             // Story details (synopsis, genre, style) are edited in the Compendium

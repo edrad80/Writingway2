@@ -48,10 +48,10 @@ It gives you:
   On a phone the sidebar becomes an off-canvas drawer opened from a **Scenes** button, and the editor, the chapter's scene strip and the workshop get the full screen width instead of a squeezed column.
 
 - Compendium CSV
-  Compendium characters and worldbuilding (places, items and lore) can be exported to a CSV sheet and imported back, one column per field, so a spreadsheet and the app stay in step. **Story Bible** and **Worldbuilding** are separate pages, one Main Menu entry each, and each hands a sheet to the step that writes it.
+  Compendium characters and worldbuilding (places, items and lore) can be exported to a CSV sheet and imported back, one column per field, so a spreadsheet and the app stay in step. **Cast**, **Worldbuilding** and **Outline** are pages of their own, one Main Menu entry each, and each carries the sheet it writes.
 
-- The Story Bible page
-  The compendium opens as a page of its own now: it fills the window with the editor behind it, from the two Main Menu entries that used to be the panel's halves. Each half has its own address, so it can be linked, reloaded, and left again with Back.
+- Four pages of the story
+  **Story Bible**, **Cast**, **Worldbuilding** and **Outline** open as pages of their own: each fills the window with the editor behind it, and each has its own address, so it can be linked, reloaded, and left again with Back. The Story Bible is the notes every prompt carries, and nothing else. The cast, the world and the outline are built on the pages that hold them.
 
 - Chapter outline sheet
   A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Generate scenes** plans the chapter's scenes from the story bible, and the scenes sit above the editor as rows that edit and save each scene's title and beat. Under them, **Generate Chapter** writes the chapter's prose from its scenes in order, one scene at a time. The outline's rows are kept on the project, so a chapter can be linked to the row it was written from and the next import of that sheet updates it by the link rather than by its title (see [Linking a chapter to a row of the outline](#linking-a-chapter-to-a-row-of-the-outline)). A sheet can also be loaded into the outline alone, its rows kept for that linking and no chapter added, from **Load an outline sheet** in the same dialog.
@@ -350,32 +350,39 @@ These appear in the backup provider selector, but are not functional yet:
 - OneDrive
 - Google Drive
 
-## The Story Bible and worldbuilding
+## The story pages: the notes, the cast, the world and the outline
 
-The compendium opens as a page of its own: it fills the window, with the editor still behind it, and
-the page has its own address. It has two halves, one Main Menu entry each:
+The story opens as pages of its own: each fills the window, with the editor still behind it, and each
+has its own address. There are four, one Main Menu entry each:
 
-- **📖 Story Bible** holds `characters` and `synopsis`.
+- **📖 Story Bible** is the notes every prompt carries: the braindump, the synopsis, the genre and the
+  style. It holds no list and no step.
+- **🧑 Cast** holds `characters`.
 - **🌍 Worldbuilding** holds `places`, `items` and `lore`.
+- **🗺️ Outline** holds the outline's rows, each one editable as the text an outline sheet writes for
+  it, and the import and export of that sheet.
 
-The address says which half is open — `#story-bible` or `#worldbuilding` — so a link or a reload
-comes back to that half, and Back leaves the page for the editor. Because the page covers the window,
-the way back is Back, the **Back to the editor** button in the page header, or the project name at the
-top of the sidebar, which toggles the half that was open last. Moving between the two halves changes
-the page already in the address rather than adding a second one, so Back always leaves the page.
+The address says which page is open — `#story-bible`, `#cast`, `#worldbuilding` or `#outline` — so a
+link or a reload comes back to that page, and Back leaves it for the editor. Because the page covers
+the window, the way back is Back, the **Back to the editor** button in the page header, or the project
+name at the top of the sidebar, which toggles the page that was open last. Moving between pages
+changes the page already in the address rather than adding a second one, so Back always leaves for the
+editor.
 
-Each half lists, searches and creates only its own categories, so a place is never listed beside a
-character, and **Options → Move to** only offers the categories of the half that is open. Asking for
-the other half, or closing the page, while an entry has unsaved edits asks first, the same as leaving
-an entry.
+The pages that list entries — the cast and the worldbuilding — list, search and create only their own
+categories, so a place is never listed beside a character, and **Options → Move to** only offers the
+categories of the page that is open. Asking for another page, or closing the open one, while an entry
+has unsaved edits asks first, the same as leaving an entry.
 
 The free-text category used to be called `notes`; it is now `synopsis`, and entries filed under the
 old name move over the first time a project's page opens. A sheet that still says `notes` in its
-`Category` column imports into `synopsis` too.
+`Category` column imports into `synopsis` too. Those entries are the writer's own notes, so the Story
+Bible lists them under the notes field — and only when the project holds one, so a project that never
+imported them shows the notes and nothing else.
 
 ### Story details
 
-The Story Bible half opens with a **Story details** heading holding what the AI should know about the
+The Story Bible page is the **Story details** heading and holds what the AI should know about the
 story as a whole:
 
 | Field | What it holds | Example |
@@ -414,32 +421,35 @@ details adds nothing, so the prompts of an older project are unchanged.
 
 ### Building the story from the notes
 
-Every field can be built from the ones above it, the way a Story Bible is worked through, and taken
-back in from a spreadsheet. Under the notes the steps stack in the order the story is built, one card
-each:
+Every part of the story can be built from the notes, the way a Story Bible is worked through, and
+taken back in from a spreadsheet. Each part is built on the page that holds it, from a step at the
+top of that page:
 
-- **Generate**, beside `Synopsis`, reads the braindump, genre and style and writes the synopsis back
-  into its own field. It asks first when it would replace a synopsis that is already there.
-- **Generate characters**, **Generate worldbuilding** and **Generate outline**, one per card, read
-  everything above them and add what comes back: the cast and the world as Compendium entries, the
-  outline as chapters with their outline fields and one scene per beat. Every scene carries the beat
-  it plays, so such a chapter opens with the outline it was built from, **Generate scenes** plans
-  its scenes from the story bible after the beats are edited, and **Generate Chapter** writes the chapter from those scenes.
-- **Import characters**, **Import worldbuilding** and **Import outline** sit beside those buttons and
-  read the sheet that step writes (see [Compendium CSV](#compendium-csv)). The Worldbuilding half has
-  no steps of its own, so its page header carries **Import Worldbuilding** instead. A sheet handed to
-  a step that does not write it is handed straight back with a word about where it belongs, rather
-  than filed under the wrong categories.
+- **Generate**, beside `Synopsis` on the Story Bible page, reads the braindump, genre and style and
+  writes the synopsis back into its own field. It asks first when it would replace a synopsis that is
+  already there.
+- **Generate characters** on the Cast page, and **Generate worldbuilding** on the Worldbuilding page,
+  read everything above them and add what comes back: the cast and the world as Compendium entries.
+  **Generate outline** on the Outline page adds the outline as chapters with their outline fields and
+  one scene per beat. Every scene carries the beat it plays, so such a chapter opens with the outline
+  it was built from, **Generate scenes** plans its scenes from the story bible after the beats are
+  edited, and **Generate Chapter** writes the chapter from those scenes.
+- **Import characters** sits beside **Generate characters**, and **Import Worldbuilding** in the
+  worldbuilding page header (that page has no steps), and both read the sheet that page writes (see
+  [Compendium CSV](#compendium-csv)). The outline sheet is imported and exported from the Outline
+  page, which is where the outline is edited. A sheet handed to a step that does not write it is
+  handed straight back with a word about where it belongs, rather than filed under the wrong
+  categories.
 
 A step only runs once the notes it reads are written. Until then its button is disabled and says
 what is missing (`Write a braindump or a synopsis first`). A step that has already run can be run
 again: the cast and the world are sent with the prompt, and an answer that names an entry already on
 file in the same category updates that entry instead of adding a second one. Worldbuilding is filed
-by the `Role` it is given, so a place, an item and a piece of lore land in the right half.
+by the `Role` it is given, so a place, an item and a piece of lore land in the right page.
 
 Nothing is deleted, and every step asks before it adds anything. **Cancel** stops a generation that
-is still running, and the line under the buttons says what is happening: what was added, that
-nothing was added, or why the answer could not be read.
+is still running, and the line under the step says what is happening: what was added, that nothing
+was added, or why the answer could not be read. The line is on whichever page the step is on.
 
 ### The story bible in every passage
 
@@ -477,7 +487,8 @@ dropped first.
 `tests/unit-story-bible.js` covers the block: the cast, the world, a chapter's plan, a caller that
 wants the settled facts without a plan, an entry with nothing but a name, and a project with no bible
 at all. `tests/gen-buildPrompt.js` covers where it sits in a prompt and that a prompt over its budget
-gives up everything else first, `tests/ui-story-bible.js` covers it riding with the chapter draft's
+gives up everything else first, `tests/ui-story-bible.js` covers the steps on the pages that hold
+them, the outline page's rows and their saving, and the bible riding with the chapter draft's
 prompt, a read of a draft and a workshop message, `tests/ui-chapter-draft.js` covers every scene of a chapter
 draft, `tests/ui-rewrite.js` covers the rewrite, `tests/ui-draft-feedback.js` covers the notes, and
 `tests/unit-scene-planner.js` covers the prompt that plans a chapter's scenes.
@@ -486,14 +497,13 @@ draft, `tests/ui-rewrite.js` covers the rewrite, `tests/ui-draft-feedback.js` co
 
 The Compendium exchanges entries with spreadsheets. Each page offers:
 
-- **Export Characters** on the Story Bible page downloads every entry of the `characters` category as
+- **Export Characters** on the Cast page downloads every entry of the `characters` category as
   `<project> characters.csv`.
 - **Export Worldbuilding** on the worldbuilding page downloads every `places`, `items` and `lore`
   entry as `<project> worldbuilding.csv`, in one table.
-- **Import characters** takes that character sheet in again at the Characters step, and **Import
-  outline** an outline sheet at the Outline step. The Worldbuilding half imports with **Import
-  Worldbuilding** in its own header, since it has no steps. A step that is handed the other sheet says
-  so and imports nothing.
+- **Import characters** takes that character sheet in again at the Characters step on the Cast page.
+  The worldbuilding page imports with **Import Worldbuilding** in its own header, since it has no
+  step. A step that is handed the other sheet says so and imports nothing.
 
 Both sheets have the same shape: one row per entry, one column per field. Each column is its own text
 field on the entry, so a sheet round trips instead of being flattened into one block of prose.
@@ -550,16 +560,24 @@ standard columns and offered in the editor, so extra columns survive a round tri
 `tests/unit-compendium-csv.js` covers both formats and the mapping,
 `tests/ui-compendium-csv.js` covers the buttons, the field editor, the step imports (a sheet for the
 wrong step included) and the import merge, and
-`tests/ui-compendium-panels.js` covers the two Main Menu entries and the page: its address, Back, the
-categories each half shows, the stacked steps and their imports, and the guard when the address names
-the other half with an edit still open.
+`tests/ui-compendium-panels.js` covers the four Main Menu entries and the pages: their addresses,
+Back, the categories each page shows, the step each page carries, the outline's own rows, and the
+guard when the address names another page with an edit still open.
 
 ## Chapter outline sheet
 
-The chapter outline lives in the Main Menu, next to the other project files:
+The chapter outline is imported and exported on the **Outline** page, which is also where the outline
+itself is edited:
 
-- **📤 Export Outline (CSV)** downloads every chapter of the project as `<project> outline.csv`.
-- **📥 Import Outline (CSV)** reads that sheet back, one row per chapter.
+- **📤 Export Outline** downloads every chapter of the project as `<project> outline.csv`.
+- **📥 Import Outline** reads that sheet back, one row per chapter.
+
+Above the buttons the page lists the rows the project's outline holds: one row per chapter, under the
+row's own name, with the text an outline sheet writes for it in a box of its own. **Save** reads that
+text back with the same parser an outline sheet goes through, so the row's columns and its beats are
+edited where the sheet is edited. A row keeps its name, because the name is what a chapter links to
+and is edited as the row's heading rather than as text. The rows the page lists are also the rows a
+chapter is linked to from its own **Options** dialog.
 
 The sheet has the shape Sudowrite's outline export uses, so a Sudowrite outline imports as it is and
 this app's export opens as one.
@@ -641,8 +659,10 @@ The app asks first and says what it will do. Nothing is ever deleted:
 The result is shown above the editor, as `Imported 2 chapters (2 new, 0 updated) and 9 new scenes` or
 `Exported 3 chapters (11 scenes)`, with a **Dismiss** button to clear it.
 
-An import also leaves the outline's rows on the project, one per row of the sheet, so a chapter can be
-linked to the row it was written from rather than being matched by its name.
+An import and a generated outline both leave the outline's rows on the project, one per row of the
+sheet, so a chapter can be linked to the row it was written from rather than being matched by its
+name. Those rows are what the **Outline** page lists, each one editable as the text an outline sheet
+writes for it.
 
 ### Linking a chapter to a row of the outline
 
@@ -664,9 +684,8 @@ re-imported against the same outline.
 **Load an outline sheet** sits under the picker and takes the writer's own sheet straight into the
 outline: its rows are kept for the chapters to be linked to, and nothing else is written — no chapter
 and no scene — so a manuscript that is already under way is not given a second copy of every chapter by
-the import that fills the list. Use **Import Outline** in the Main Menu (or **Import outline** in the
-Story Bible's Outline step) when the chapters themselves are wanted from the sheet: that path makes one
-chapter per row and one scene per beat.
+the import that fills the list. Use **Import Outline** on the Outline page when the chapters themselves
+are wanted from the sheet: that path makes one chapter per row and one scene per beat.
 
 The row gives the chapter its plan — the sheet's fields, its beats and the scene titles the sheet names —
 and the link is kept on the chapter. A chapter that holds no scenes of its own takes the row's beats as
@@ -760,8 +779,8 @@ own provider and model, under **Chapter draft** in **AI Configuration → Model 
 
 `tests/unit-outline-csv.js` covers the block in both directions, the scene titles and the POV reading,
 and `tests/unit-outline-manager.js` covers the scene plan and the id a row's name makes.
-`tests/ui-outline-csv.js` covers the two Main Menu entries, the beat-to-scene import, the update in
-place and the chapter outline fields; `tests/ui-chapter-outline-link.js` covers linking a chapter to a
+`tests/ui-outline-csv.js` covers the Outline page's export and import, the beat-to-scene import, the
+update in place and the chapter outline fields; `tests/ui-chapter-outline-link.js` covers linking a chapter to a
 kept row of the outline, the plan that row gives it, the beats that become a chapter's scenes, and the
 import that finds a chapter by its link after it is renamed.
 `tests/ui-chapter-scenes.js` covers planning the scenes from the bible, the editable rows, the chapter's
@@ -1164,11 +1183,11 @@ npm run test
 What is working now:
 
 - Writing and scene management
-- Compendium/worldbuilding, each half opened as a page of its own with an address that Back leaves
+- Compendium/worldbuilding, opened as pages of its own from the Main Menu: **Story Bible** (the notes every prompt carries), **Cast**, **Worldbuilding** and **Outline**, each with an address that Back leaves
 - Character and worldbuilding CSV import and export, imported at the step that writes each sheet
-- Chapter outline CSV import and export
+- Chapter outline CSV import and export from the Outline page, where the outline's rows are also listed and edited as the text an outline sheet writes for them
 - A chapter's own outline: its beats and scene titles, **Generate scenes** planning the chapter's scenes from the story bible, the scenes listed in the panel with an editable title and beat, and the editable scene rows above the editor
-- A chapter linked to a row of the project's kept outline: **Link to this chapter's outline** and **Link to the preceding chapter's outline** beside the full list of rows in the chapter's Options dialog, a row built from the chapter for every chapter the kept rows do not cover so the list is the whole book, the row's fields and beats giving the chapter its plan, a chapter with no scenes taking the row's beats as its scenes, and an outline import that finds the chapter by its link after it has been renamed
+- A chapter linked to a row of the project's kept outline: **Link to this chapter's outline** and **Link to the preceding chapter's outline** beside the full list of rows in the chapter's Options dialog, where the list is the rows the project really holds and never a row read off a chapter, the row's fields and beats giving the chapter its plan, a chapter with no scenes taking the row's beats as its scenes, **Load an outline sheet** keeping a sheet's rows alone for that linking, and an outline import that finds the chapter by its link after it has been renamed
 - Opening a chapter from its name in the sidebar: the chapter's scenes and its own text with no scene open, and the open scene's editor in place of the chapter's text, so the same prose is never in two boxes at once
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text as each scene lands
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing

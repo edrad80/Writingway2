@@ -34,10 +34,10 @@ const workshopPrompt = page => page.evaluate(async () => {
     return messages.map(message => message.content).join('\n');
 });
 
-// Always end with the panel open on the wanted half, its lists loaded. The panel
-// is closed first: asking for the other half of an open panel hands the switch to
-// the unsaved-changes guard, which returns before the half has loaded.
-async function openCompendium(page, mode = 'characters') {
+// Always end with the page open on the wanted one, its lists loaded. The panel
+// is closed first: asking for the other page of an open panel hands the switch to
+// the unsaved-changes guard, which returns before the page has loaded.
+async function openCompendium(page, mode = 'story') {
     await page.evaluate(async wanted => {
         const app = window.__test.getApp();
         app.showCodexPanel = false;
@@ -66,17 +66,18 @@ const BANNED = 'very, suddenly';
 run(async page => {
     const { project } = await openProject(page);
 
-    // The Story Bible page carries the story details, above the entry list.
+    // The story bible page is the story details: the notes every prompt carries,
+    // and nothing else for a project that holds no notes of its own.
     await openCompendium(page);
     await page.waitForSelector(`${PANEL} .story-details`, { state: 'visible' });
     assert.deepEqual(await page.locator('.story-details .story-row label').allTextContents(),
         ['Braindump', 'Synopsis', 'Genre', 'Style', 'Style examples', 'Avoid these words'],
         'the six options sit under one heading');
     assert.equal(await countLabel(page), '0 of 6 filled');
-    assert.deepEqual(await page.locator(`${PANEL} .comp-category-label`).allTextContents(),
-        ['characters', 'synopsis'], 'the notes category is now synopsis');
+    assert.equal(await page.locator(`${PANEL} .comp-category-label:visible`).count(), 0,
+        'a project holding no notes of the old kind shows the notes alone');
     assert.deepEqual(await page.evaluate(() => window.__test.getApp().compendiumCategories),
-        ['characters', 'places', 'items', 'lore', 'synopsis'], 'and the app list names it once');
+        ['characters', 'places', 'items', 'lore', 'synopsis'], 'and the app list names the synopsis once');
     assert.equal(await savedStory(page, project.id), null, 'a new project carries no story details');
     assert.ok(!(await prosePrompt(page)).includes('STORY DETAILS'), 'so its prompts have no story block');
 
@@ -135,10 +136,10 @@ run(async page => {
     assert.ok(proseWithoutGenre.includes('Style: close third, dry and spare'));
     await setStory(page, { genre: 'near-future thriller' });
 
-    // The worldbuilding half has no story details.
+    // The worldbuilding page has no story details.
     await openCompendium(page, 'worldbuilding');
     assert.equal(await page.locator('.story-details').isVisible(), false,
-        'the story details belong to the characters half');
+        'the story details belong to the notes page alone');
 
     // Closing and reopening the project brings the saved details back.
     await page.evaluate(async () => { await window.__test.getApp().backToProjects(); });
@@ -164,7 +165,9 @@ run(async page => {
     assert.ok(!(await prosePrompt(page)).includes('STORY DETAILS'),
         'and the other project\'s prompts are untouched');
 
-    // An entry filed under the old category moves over when the panel opens.
+    // An entry filed under the old category moves over when the page opens, and
+    // the notes the old app filed are listed beside the notes field, so a writer
+    // who imported them still reaches them.
     await page.evaluate(async () => {
         await db.compendium.add({
             id: `legacy-${Date.now()}`, projectId: window.__test.getApp().currentProject.id,
@@ -181,13 +184,19 @@ run(async page => {
     assert.deepEqual(renamed.categories, ['synopsis'], 'the old notes entry is filed as synopsis');
     assert.equal(renamed.counts.synopsis, 1, 'and the synopsis category counts it');
     assert.equal(renamed.counts.notes, undefined, 'nothing is left under notes');
+    // The list follows the counts onto the page, a tick after the counts land.
+    await page.waitForFunction(() =>
+        [...document.querySelectorAll('#compendium-panel .comp-category-label')]
+            .filter(element => element.getBoundingClientRect().height > 0).length === 1);
+    assert.deepEqual(await page.locator(`${PANEL} .comp-category-label:visible`).allTextContents(),
+        ['synopsis'], 'the notes page lists them once the project holds one');
 
     // The entry is listed and editable under the new category.
-    await page.locator(`${PANEL} .comp-category`, { hasText: 'synopsis' }).click();
+    await page.locator(`${PANEL} .comp-category:visible`, { hasText: 'synopsis' }).click();
     await page.waitForFunction(() => (window.__test.getApp().compendiumLists.synopsis || []).length === 1);
-    assert.deepEqual(await page.locator(`${PANEL} .comp-entry-title`).allTextContents(),
+    assert.deepEqual(await page.locator(`${PANEL} .comp-entry-title:visible`).allTextContents(),
         ['Kept from before the rename'], 'the entry is listed under synopsis');
-    await page.locator(`${PANEL} .comp-entry-title`).click();
+    await page.locator(`${PANEL} .comp-entry-title:visible`).click();
     await page.waitForFunction(() => window.__test.getApp().currentCompEntry?.title === 'Kept from before the rename');
     assert.equal(await page.locator(`${PANEL} .comp-editor-body`).inputValue(), 'Still here.',
         'and its body is still editable');
