@@ -8,6 +8,13 @@
     // different things from the same model: prose wants room to surprise, while a
     // read of the draft wants the same answer twice. A feature can be given a
     // temperature of its own in AI Settings; this is what it uses until then.
+    //
+    // `think: false` asks the provider not to have the model reason before it
+    // answers. The scene plan is the step that needs it: its answer is a short
+    // piece of JSON, and the model's thinking shares one request with it. A model
+    // that thinks first spends that request on thinking, and the JSON arrives
+    // half-written or not at all. See NO_THINKING in src/generation.js for how
+    // each provider is asked.
     const AI_TASKS = [
         {
             id: 'writing', name: 'Draft writing', temperature: 0.9,
@@ -18,7 +25,7 @@
             hint: 'Writing a whole chapter from its scenes'
         },
         {
-            id: 'scenes', name: 'Scene planning', temperature: 0.4,
+            id: 'scenes', name: 'Scene planning', temperature: 0.4, think: false,
             hint: 'Breaking a chapter into the scenes it is written as'
         },
         {
@@ -225,6 +232,17 @@
     }
 
     /**
+     * Whether a feature's model should reason before it answers. Only a feature
+     * that says otherwise is asked not to; see the note on AI_TASKS.
+     * @param {string} [taskId]
+     * @returns {boolean}
+     */
+    function taskThinking(taskId) {
+        const task = AI_TASKS.find(item => item.id === taskId);
+        return !task || task.think !== false;
+    }
+
+    /**
      * Resolve the provider, model and credentials a feature should use.
      * Local GGUF mode runs one global backend, so per-feature choices apply to
      * API mode only.
@@ -236,13 +254,14 @@
         const defaultProvider = (app && app.aiProvider) || 'anthropic';
         const task = taskConfig(app, taskId);
         const temperature = taskTemperature(app, task, taskId);
+        const thinking = taskThinking(taskId);
 
         if (mode === 'local') {
             return {
                 mode, task: taskId || null, provider: defaultProvider, apiKey: '',
                 model: (app && app.aiModel) || '',
                 endpoint: (app && app.aiEndpoint) || defaultEndpoint('local'),
-                temperature, keyless: true, missingKey: false
+                temperature, thinking, keyless: true, missingKey: false
             };
         }
 
@@ -261,6 +280,7 @@
             apiKey,
             endpoint: providerEndpoint(app, provider),
             temperature,
+            thinking,
             keyless,
             // Reported so callers can fail with a message naming the feature and
             // the provider that is missing a key. A hosted provider is keyless in
@@ -421,6 +441,9 @@
 
         /** The temperature a feature is asked at (see taskTemperature above) */
         taskTemperature,
+
+        /** Whether a feature's model reasons first (see taskThinking above) */
+        taskThinking,
 
         /** The provider a feature uses: its own choice, or the default provider */
         effectiveProvider,

@@ -65,6 +65,37 @@ test('a bare list of scenes reads too, and anything that is not a scene is left 
     assert.deepEqual(scenes, [{ title: 'One', beat: 'a' }]);
 });
 
+test('a list of titles alone reads as scenes, and so does a scene written as text', () => {
+    assert.deepEqual(planner.readScenes('["The bell rings", "The letter"]'), [
+        { title: 'The bell rings', beat: '' },
+        { title: 'The letter', beat: '' }
+    ]);
+    assert.deepEqual(planner.readScenes(JSON.stringify({
+        scenes: [
+            { title: 'The bell rings', text: 'She counts the accounts twice.' },
+            { title: 'The letter', description: 'The seal is already broken.' }
+        ]
+    })), [
+        { title: 'The bell rings', beat: 'She counts the accounts twice.' },
+        { title: 'The letter', beat: 'The seal is already broken.' }
+    ]);
+});
+
+test('an answer cut before its closing bracket still reads the scenes it finished', () => {
+    // The shape a stream leaves behind when the model's room runs out mid-answer:
+    // the last object never closes, and the ones before it are whole.
+    const scenes = planner.readScenes('{"scenes": [{"title": "The bell rings", "beat": "She counts ' +
+        'the accounts twice."}, {"title": "The letter", "beat": "The seal is already');
+    assert.deepEqual(scenes, [{ title: 'The bell rings', beat: 'She counts the accounts twice.' }]);
+});
+
+test('scenes read out of prose the model wrote around them', () => {
+    const scenes = planner.readScenes('Here are the scenes:\n' + JSON.stringify({
+        scenes: [{ title: 'The bell rings', beat: 'She counts the accounts twice.' }]
+    }) + '\nTell me if you want them shorter.');
+    assert.deepEqual(scenes, [{ title: 'The bell rings', beat: 'She counts the accounts twice.' }]);
+});
+
 test('junk in place of an answer plans nothing rather than a scene', () => {
     assert.deepEqual(planner.readScenes('I cannot help with that.'), []);
     assert.deepEqual(planner.readScenes(''), []);
@@ -96,6 +127,19 @@ test('the prompt carries the story bible, the chapter before it and the chapter\
     assert.match(user, /THE CHAPTER'S PLAN:/);
     assert.match(user, /Goal and obstacle: She wants the ledger to balance\./);
     assert.match(user, /Break "The bell rings" into the scenes it is written as\./);
+});
+
+test('the shape is asked for again after the question, as the last thing read', async () => {
+    win.StoryBible = { promptText: async () => '' };
+    const chapter = { id: 'c1', projectId: 'p1', title: 'The bell rings', scenes: [] };
+
+    const prompt = await planner.buildPrompt({ chapters: [] }, chapter, {});
+    const shape = win.Instructions.SCENES_SHAPE;
+    const user = prompt[prompt.length - 1].content;
+
+    assert.ok(user.endsWith(shape), 'the answer\'s shape closes the message');
+    assert.equal(user.split(shape).length - 1, 1, 'and is asked for once there');
+    assert.match(prompt[0].content, /JSON alone/, 'the rules still say what the answer is');
 });
 
 test('the chapter before this one is carried as its summary and the tail of its prose', async () => {
@@ -241,6 +285,56 @@ test('a plan that is turned down writes nothing at all', async () => {
     assert.equal(streamed, false, 'nothing is asked for');
     assert.deepEqual(deleted, []);
     assert.equal(app.chapterScenesBusy, false);
+});
+
+test('an answer that names no scene says which way it failed', async () => {
+    stubDb();
+    const warn = console.warn;
+    const failed = console.error;
+    // The failure path keeps the answer and the reason in the console, which is
+    // what a report of this ends up needing; the test says its own lines instead.
+    console.warn = () => {};
+    console.error = () => {};
+    // The three answers that hold no scenes want three different things done
+    // about them, so the writer is told which one they got.
+    const cases = [
+        ['{"scenes": []}', 'stop', /found nothing in this chapter to plan/],
+        ['{"scenes": [{"title": "The bell rings", "beat": "She counts the accounts', 'length',
+            /ran out of room before it named the scenes/],
+        ['I cannot plan this chapter without more detail.', 'stop',
+            /answered with notes rather than scenes/]
+    ];
+    try {
+        for (const [answer, finishReason, expected] of cases) {
+            win.Save = { flush: async () => true };
+            win.Generation = {
+                streamGeneration: async (prompt, onToken) => {
+                    onToken(answer);
+                    return { finishReason };
+                }
+            };
+            win.OutlineManager = {
+                landScenes: async () => ({ added: 0, changed: 0, nextOrder: 0 }),
+                settle: async () => { },
+                setNotice: () => { }
+            };
+            const chapter = { id: 'c1', projectId: 'p1', title: 'First chapter', fields: {}, scenes: [] };
+            const app = {
+                instanceKey: {}, currentProject: { id: 'p1' }, aiStatus: 'ready',
+                chapters: [chapter], chapterScenesBusy: false, scenePlanStatus: '', scenePlanTone: ''
+            };
+
+            const message = await planner.run(app, chapter);
+
+            assert.equal(message, '', 'a plan that reads no scenes lands none');
+            assert.match(app.scenePlanStatus, expected, `for the answer ${JSON.stringify(answer)}`);
+            assert.equal(app.scenePlanTone, 'error');
+            assert.equal(app.chapterScenesBusy, false, 'the button comes back');
+        }
+    } finally {
+        console.warn = warn;
+        console.error = failed;
+    }
 });
 
 test('with no key the button says so rather than failing quietly', async () => {

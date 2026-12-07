@@ -225,6 +225,11 @@ Features can each use their own provider and model instead of the default:
 - **Scene planning** — planning the scenes a chapter is written as
 - **Workshop chat** — replies in the workshop chat
 - **Draft feedback** — notes on a scene or chapter against a checklist
+- **Summaries** — scene and chapter summaries
+
+Each feature also asks at the temperature it recommends, and one of them asks for something more:
+**Scene planning** is asked for the answer without the model's thinking first, because its answer is a
+short piece of JSON that shares one request with that thinking. See **Planning a chapter's scenes**.
 
 Set them in **AI Configuration → Model per feature**, or pick them inline: the
 writing picker sits in the scene options panel under Generation Settings, and the
@@ -1000,19 +1005,32 @@ A run reads the story bible — the cast, the world and this chapter's own plan 
 it, whose summary and closing prose go in, so the first scene of a sequel chapter starts where the last
 one left off. The beats are left out when a plan is written again: on a regeneration those beats are the
 previous run's own answer, and handing them back would return the same scenes. The answer is read as
-JSON, promised as `{"scenes": [{"title": ..., "beat": ...}]}` and read loosely, so a model that answers
-with the list alone, or pads it with prose, is still read for the scenes it has; one answer may make at
-most 24.
+JSON, promised as `{"scenes": [{"title": ..., "beat": ...}]}` and read loosely: a model that answers with
+the list alone, with a list of titles, with a scene written as `text` or a `description`, or with prose
+around the JSON is still read for the scenes it has. An answer cut off mid-list — the model's room
+running out, a connection closing — still yields every scene object it finished, and one answer may make
+at most 24. The shape is asked for twice, once in the rules and once after the question, because the last
+thing a model reads is what its answer tends to look like.
+
+When an answer holds no scenes at all, the line under the button names which way it failed — the model
+found nothing in the chapter to plan, ran out of room before it named the scenes, or answered with notes
+rather than scenes — and the answer itself is kept in the browser console, since that is the one thing a
+report of this needs.
 
 Each scene then sits in the chapter panel's list and in the strip above the editor as a row with an
 editable title and an editable beat, saved onto the scene, and a **Delete** for a scene the plan should
 not have made. The scenes use the **Scene planning** provider and model, at a temperature of 0.4: a plan
-wants less surprise than prose.
+wants less surprise than prose. That step is also asked for without the model's thinking first, because
+the plan is a short piece of JSON sharing one request with the model's reasoning, and the hosted app has
+a minute to answer in: a model that thinks first spends that minute thinking and the JSON arrives
+half-written or not at all (see `NO_THINKING` in `src/generation.js`).
 
-`tests/unit-scene-planner.js` covers the prompt, the scenes read out of an answer in either shape, the
-cap on how many one answer may make, what a regeneration leaves out, and the replace that asks first;
-`tests/ui-chapter-scenes.js` covers the button, the plan landing on the chapter, the editable rows, the
-chapter's own text and a row that drops its scene.
+`tests/unit-scene-planner.js` covers the prompt, the shape asked for after the question, the scenes read
+out of an answer in any of its shapes, the scenes salvaged from an answer cut short, the cap on how many
+one answer may make, the message for each way an answer holds none, what a regeneration leaves out, and
+the replace that asks first; `tests/unit-ai-tasks.js` covers the scene plan's own temperature and its
+request asking for the answer without the thinking; `tests/ui-chapter-scenes.js` covers the button, the
+plan landing on the chapter, the editable rows, the chapter's own text and a row that drops its scene.
 
 ## Updates
 

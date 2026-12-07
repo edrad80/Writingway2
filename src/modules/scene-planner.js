@@ -19,8 +19,11 @@
     // How much of the chapter before this one is carried, from its end: what the
     // next chapter follows on from is where the last one left the story.
     const BEFORE_TAIL = 1500;
-    // Room for the JSON alone: a chapter's scenes are a few hundred words of it.
-    const MAX_TOKENS = 1500;
+    // Room for the JSON alone. This step is asked for without the model's thinking
+    // first (see AI_TASKS in src/modules/ai-settings.js), so the whole of this is
+    // the answer: a chapter's scenes are a few hundred words of JSON, and a long
+    // chapter's are more.
+    const MAX_TOKENS = 2000;
 
     let statusTimer = null;
     const active = new WeakMap();
@@ -118,6 +121,11 @@
             ? instr().scenesAsk(text(chapter.title) || 'this chapter')
             : `Break "${text(chapter.title) || 'this chapter'}" into the scenes it is written as.`;
         parts.push(ask);
+        // The shape again, after the question: the rules the model read first are a
+        // long way back by the time it answers, and the last thing it reads is what
+        // its answer tends to look like.
+        const shape = instr().SCENES_SHAPE;
+        if (shape) parts.push(shape);
         return [
             { role: 'system', content: system },
             { role: 'user', content: parts.join('\n\n') }
@@ -128,6 +136,47 @@
     function leadWords(beat) {
         const words = text(beat).replace(/\s+/g, ' ').split(' ');
         return words.slice(0, 6).join(' ').replace(/[,.;:]+$/, '');
+    }
+
+    // One entry of an answer read as a scene: the object the prompt asks for, or
+    // the bare string a model sometimes writes in its place. Anything that names
+    // neither a title nor a beat is not a scene and is left out.
+    function sceneFrom(item) {
+        if (typeof item === 'string') {
+            const title = text(item);
+            return title ? { title, beat: '' } : null;
+        }
+        if (!item || typeof item !== 'object') return null;
+        const beat = text(item.beat || item.summary || item.scene || item.text || item.description);
+        const said = text(item.title || item.name) || leadWords(beat);
+        if (!said) return null;
+        return { title: said, beat };
+    }
+
+    // Every complete `{...}` in a piece of text, innermost first. This is how a
+    // half-written answer is read: a stream can be cut before the closing bracket
+    // (the provider's connection, the token budget), and each scene object that
+    // did finish is still a scene the writer asked for.
+    function objectsIn(source) {
+        const pieces = [];
+        const starts = [];
+        let quoted = false;
+        let escaped = false;
+        for (let index = 0; index < source.length; index++) {
+            const character = source[index];
+            if (quoted) {
+                if (escaped) escaped = false;
+                else if (character === '\\') escaped = true;
+                else if (character === '"') quoted = false;
+                continue;
+            }
+            if (character === '"') quoted = true;
+            else if (character === '{') starts.push(index);
+            else if (character === '}' && starts.length) {
+                pieces.push(source.slice(starts.pop(), index + 1));
+            }
+        }
+        return pieces;
     }
 
     /**
@@ -159,16 +208,45 @@
         }
         const list = Array.isArray(parsed) ? parsed
             : (parsed && Array.isArray(parsed.scenes) ? parsed.scenes : null);
-        if (!list) return [];
         const scenes = [];
-        for (const item of list) {
-            const beat = text(item && (item.beat || item.summary || item.scene));
-            const title = text(item && (item.title || item.name)) || leadWords(beat);
-            if (!title && !beat) continue;
-            scenes.push({ title: title || leadWords(beat), beat });
+        for (const item of list || []) {
+            const scene = sceneFrom(item);
+            if (scene) scenes.push(scene);
+            if (scenes.length >= MAX_SCENES) break;
+        }
+        if (scenes.length) return scenes;
+        // The answer held no JSON that read as a whole: the model wrote prose
+        // around it, or the answer was cut before the closing bracket. The scene
+        // objects it did finish are read one by one.
+        for (const piece of objectsIn(raw)) {
+            let item = null;
+            try {
+                item = JSON.parse(piece);
+            } catch (error) {
+                continue;
+            }
+            const scene = sceneFrom(item);
+            if (scene) scenes.push(scene);
             if (scenes.length >= MAX_SCENES) break;
         }
         return scenes;
+    }
+
+    // Why an answer held no scenes, in words the writer can act on: the three
+    // ways it happens want different things done about them.
+    function noScenesMessage(answer, finishReason) {
+        const said = String(answer || '');
+        if (/"scenes"\s*:\s*\[\s*\]/.test(said)) {
+            return 'The model found nothing in this chapter to plan. Give the chapter a plan, ' +
+                'then try again.';
+        }
+        const opened = (said.match(/{/g) || []).length;
+        const closed = (said.match(/}/g) || []).length;
+        if (finishReason === 'length' || opened > closed) {
+            return 'The model ran out of room before it named the scenes. Try again, or pick a ' +
+                'model for Scene planning that answers without thinking first, in AI Settings.';
+        }
+        return 'The model answered with notes rather than scenes. Try again.';
     }
 
     // The scenes a chapter held, dropped with the prose written in them: a
@@ -224,14 +302,17 @@
             const prompt = await buildPrompt(app, chapter, fields, held.length > 0);
             setStatus(app, `Deciding the scenes of "${title}"…`);
             let answer = '';
-            await window.Generation.streamGeneration(prompt, token => {
+            const result = await window.Generation.streamGeneration(prompt, token => {
                 answer += token;
             }, app, { signal, task: 'scenes', maxTokens: MAX_TOKENS });
             signal.throwIfAborted();
 
             const planned = readScenes(answer);
             if (!planned.length) {
-                throw new Error('The model did not answer with scenes. Try again.');
+                // What the model did answer is what says why this failed, and a
+                // writer who reports it needs the answer to hand.
+                console.warn('Scene planning read no scenes from the answer:', answer);
+                throw new Error(noScenesMessage(answer, result && result.finishReason));
             }
             if (held.length) await dropScenes(app, chapter, held);
 

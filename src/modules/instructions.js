@@ -108,6 +108,9 @@
                 'tense, saying who is in it, what they want and what changes by the end of it.',
             'Put the scenes in the order the chapter tells them, so each one sets up the next, and ' +
                 'so the last one leaves the chapter\'s question open rather than answering it.',
+            'Answer with the scenes in every case, however little the plan says: where the bible ' +
+                'and the plan leave a gap, invent what the chapter needs to turn. Never answer ' +
+                'with an empty list, a question, an apology or a note about the plan.',
             'Answer with the JSON alone. The app reads it line by line: anything else you write ' +
                 'becomes a scene that is not one.'
         ],

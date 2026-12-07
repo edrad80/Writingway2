@@ -8,6 +8,17 @@
     // two files load in does not matter.
     const instr = () => window.Instructions || {};
 
+    // How a provider is asked to answer without reasoning first, for the steps
+    // that ask for it (see the feature's own `think: false` in AI_TASKS,
+    // src/modules/ai-settings.js). The step whose answer is a short piece of JSON
+    // is the reason this exists: the thinking and the answer share one request,
+    // the hosted app has a minute to answer in, and a model that thinks first
+    // spends that minute thinking, so the JSON arrives half-written or not at all.
+    // A provider not listed here is sent nothing and thinks as it always did.
+    const NO_THINKING = {
+        deepseek: { reasoning_effort: 'none' }
+    };
+
     // How a point of view narrows what the model may show, written as the rule the
     // model acts on rather than as the label the menu shows. A label on its own
     // ("close third") leaves the model to guess, and the guess is usually a looser,
@@ -239,6 +250,7 @@
             model: app?.aiModel || '',
             endpoint: app?.aiEndpoint || 'http://localhost:8080',
             temperature: Number(app?.temperature) || 0.8,
+            thinking: true,
             missingKey: false
         };
     }
@@ -270,6 +282,10 @@
         const aiModel = resolved.model;
         const aiEndpoint = resolved.endpoint;
         const useProviderDefaults = app?.useProviderDefaults || false;
+        // Whether this step wants the model to reason before it answers. The
+        // feature's own setting decides (see AI_TASKS); an absent one thinks as
+        // it always did.
+        const thinkFirst = resolved.thinking !== false;
         // Each feature asks at its own temperature: prose wants room to surprise,
         // a read of the draft wants the same answer twice. See AI_TASKS in
         // src/modules/ai-settings.js.
@@ -303,7 +319,7 @@
         if (aiMode === 'api') {
             // API Mode - use configured provider with messages
             if (resolved.missingKey) throw new Error(noKeyMessage(resolved));
-            return await streamGenerationAPI(messages || promptStr, onToken, aiProvider, aiApiKey, aiModel, aiEndpoint, temperature, maxTokens, app, useProviderDefaults, signal);
+            return await streamGenerationAPI(messages || promptStr, onToken, aiProvider, aiApiKey, aiModel, aiEndpoint, temperature, maxTokens, app, useProviderDefaults, thinkFirst, signal);
         } else {
             // Local Mode - use llama-server with string prompt
             return await streamGenerationLocal(promptStr, onToken, aiEndpoint, temperature, maxTokens, useProviderDefaults, signal);
@@ -351,7 +367,7 @@
         return readResponse(response, 'local', onToken, signal);
     }
 
-    async function streamGenerationAPI(prompt, onToken, provider, apiKey, model, customEndpoint, temperature, maxTokens, app, useProviderDefaults, signal) {
+    async function streamGenerationAPI(prompt, onToken, provider, apiKey, model, customEndpoint, temperature, maxTokens, app, useProviderDefaults, thinkFirst, signal) {
         // API Mode - construct request based on provider
         let url, headers, body;
 
@@ -532,6 +548,12 @@
                 body.temperature = temp;
                 body.max_tokens = maxTok;
             }
+        }
+
+        // A step that wants the answer rather than the model's thinking first
+        // says so, where the provider offers a way to (see NO_THINKING above).
+        if (thinkFirst === false && NO_THINKING[provider]) {
+            Object.assign(body, NO_THINKING[provider]);
         }
 
         // Hosted deployments route keyed providers through the server so the

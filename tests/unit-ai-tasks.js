@@ -326,3 +326,35 @@ test('the temperature a step asks at is the temperature in the request', async (
     assert.equal(JSON.parse(calls[1].request.body).temperature, 0.3,
         'and a read of the draft at its own, which is steadier');
 });
+
+test('the scene plan is asked for without the model thinking first', async () => {
+    const calls = [];
+    const { window, makeApp } = loadApp(async (url, request) => {
+        calls.push({ url, request });
+        return {
+            ok: true,
+            headers: { get: () => 'application/json' },
+            json: async () => ({ choices: [{ message: { content: 'ok' } }] })
+        };
+    });
+    const state = makeApp({
+        aiProviderKeys: { deepseek: 'deepseek-key' },
+        aiTaskSettings: {
+            scenes: { provider: 'deepseek', model: 'deepseek-v4-pro' },
+            writing: { provider: 'deepseek', model: 'deepseek-v4-pro' },
+            workshop: { provider: '', model: '' }
+        }
+    });
+
+    await window.Generation.streamGeneration('plan the scenes', () => {}, state, { task: 'scenes' });
+    await window.Generation.streamGeneration('write the passage', () => {}, state, { task: 'writing' });
+
+    // The plan's answer is a short piece of JSON and it shares its request with the
+    // model's thinking, so the step that asks for it asks for the answer alone.
+    assert.equal(JSON.parse(calls[0].request.body).reasoning_effort, 'none');
+    assert.equal(window.AISettings.resolveTask(state, 'scenes').thinking, false);
+    assert.equal(window.AISettings.taskThinking('scenes'), false);
+    // A step that writes prose is left to think as it did.
+    assert.equal('reasoning_effort' in JSON.parse(calls[1].request.body), false);
+    assert.equal(window.AISettings.taskThinking('writing'), true);
+});
