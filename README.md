@@ -38,6 +38,9 @@ It gives you:
 - Named controls
   Buttons are labelled with words instead of icon-only glyphs, so nothing depends on guessing what an icon means.
 
+- One row of actions
+  The beat panel leads with **Generate Text**, **Brainstorm** and **Preview Prompt** in a single row, so the action the writer came for is never crowded off the panel. Special Characters, Prompt History, Scene Options and the Context Panel wait behind **More actions**, and the line under them says what the panel is waiting for and offers **AI Settings** when no key is set.
+
 - Phone layout
   On a phone the sidebar becomes an off-canvas drawer opened from a **Scenes** button, and the editor, beat panel and workshop get the full screen width instead of a squeezed column.
 
@@ -638,9 +641,19 @@ and the beat it plays, and both are saved onto the scene, with the strip showing
 *Save failed*. Editing a beat there updates the matching line of the chapter's outline, and the prose
 already written in a scene is never touched.
 
+### The outline, the scenes, then the draft
+
+The panel is laid out in the order the work is done, as two numbered steps. **1**, under the outline,
+is **Create scenes**. The scenes that outline has made are listed beneath it, each with an editable
+title and an editable line for what happens in it, saved onto the scene as soon as it is changed: the
+beats can be read back and corrected where they are, rather than only in the strip above the editor.
+**2** holds **Draft** and its **Cancel**, and its line says what the draft will write before it is
+pressed. A chapter with no beats yet explains what the first step is waiting for instead of leaving a
+dead button.
+
 ### Drafting the chapter from its scenes
 
-**Draft**, beside **Create scenes** in the Chapter outline panel, writes the prose of a chapter from
+**Draft**, in the second step of the Chapter outline panel, writes the prose of a chapter from
 its scenes, one scene at a time. Each scene supplies the beat it plays — its own summary, or its title
 when it has none — so the scenes stay the source of the prose and the outline stays what it was.
 
@@ -1046,8 +1059,9 @@ What is working now:
 - Compendium/worldbuilding, each half opened as a page of its own with an address that Back leaves
 - Character and worldbuilding CSV import and export, imported at the step that writes each sheet
 - Chapter outline CSV import and export
-- A chapter's own outline: its beats and scene titles, **Create scenes**, and the editable scene rows above the editor
+- A chapter's own outline: its beats and scene titles, **Create scenes**, the scenes the outline made listed in the panel with an editable title and beat, and the editable scene rows above the editor
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder
+- Actions that say what they are doing: the beat panel leads with one row of buttons, its line names the key that is missing and links to AI Settings, and a click that cannot start says why in the panel rather than doing nothing
 - Prose prompts that say what to do: the point of view written out as its rule, the writer's own voice read from the scene, six rules for the passage, and the rules restated immediately before the beat
 - The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the brainstorm, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
 - A workshop chat prompt that talks like a story consultant rather than a supportive assistant, and a labelled block of story material that is reference rather than a request

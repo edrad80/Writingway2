@@ -14,7 +14,15 @@
             const hostedProviders = (window.AISettings && window.AISettings.HOSTED_PROVIDERS) || ['anthropic', 'deepseek'];
             const hostedKeyless = !!(app.runtimeInfo && app.runtimeInfo.hosted) &&
                 hostedProviders.includes(provider);
-            const noKeyRequired = provider === 'lmstudio' || hostedKeyless;
+            // A keyless provider is ready only when the server that holds the key
+            // has one. The runtime reports the keys it was given
+            // (api/runtime-info.js), so a deployment with none says so here
+            // instead of reporting "AI Ready" and failing on the first request.
+            const serverKeyMissing = hostedKeyless &&
+                !!(window.AISettings && window.AISettings.serverKeyMissing) &&
+                window.AISettings.serverKeyMissing(app, provider);
+            const noKeyRequired = provider === 'lmstudio' || (hostedKeyless && !serverKeyMissing);
+            app.aiKeyMissing = serverKeyMissing;
 
             // If using API mode and has API key (or provider doesn't need one), mark as ready
             if (aiMode === 'api' && (hasApiKey || noKeyRequired)) {
@@ -34,6 +42,24 @@
 
                 app.aiStatusText = modelDisplayName ? `AI Ready (${modelDisplayName})` : `AI Ready (${provider})`;
                 console.log(`✓ AI configured with ${provider}${noKeyRequired ? ' (no API key required)' : ''}`);
+                return;
+            }
+
+            // A keyless provider whose server holds no key: name the provider and
+            // say where the key goes, so the buttons that need it are not just
+            // quietly dead.
+            if (aiMode === 'api' && serverKeyMissing) {
+                const providerLabel = (window.AISettings && window.AISettings.providerName
+                    && window.AISettings.providerName(provider)) || provider;
+                if (app.updateLoadingScreen) {
+                    app.updateLoadingScreen(60, 'AI needs an API key',
+                        `No ${providerLabel} key is set for this deployment`);
+                }
+                app.aiStatus = 'not-configured';
+                app.aiStatusText = 'Add an API key';
+                app.showModelLoading = false;
+                console.log(`ℹ️ No ${providerLabel} key is set on this deployment. ` +
+                    'Add one in AI Settings to write here.');
                 return;
             }
 

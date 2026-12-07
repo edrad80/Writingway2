@@ -5,7 +5,7 @@ run(async page => {
     const { first, second } = await openProject(page);
     const beat = page.locator('.beat-input');
     const editor = page.locator('.editor-textarea');
-    const generate = page.getByTitle('Generate Text');
+    const generate = page.locator('.beat-actions .beat-generate');
     const stop = page.getByRole('button', { name: 'Stop generation' });
     await page.evaluate(() => {
         window.Generation.streamGeneration = async (prompt, emit, app, { signal }) => {

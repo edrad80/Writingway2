@@ -130,6 +130,9 @@ function createAppState() {
 
         // ========== Beat Input & Generation ==========
         beatInput: '',
+        // The beat panel's secondary actions (special characters, prompt history,
+        // scene options, context panel) stay behind one More actions button.
+        showBeatMore: false,
         isGenerating: false,
         isSaving: false,
         saveStatus: 'Saved',
@@ -259,8 +262,11 @@ function createAppState() {
 
         // ========== AI Worker State ==========
         aiWorker: null,
-        aiStatus: 'loading', // 'loading', 'ready', 'error'
+        aiStatus: 'loading', // 'loading', 'ready', 'error', 'not-configured'
         aiStatusText: 'Initializing...',
+        // True when the provider needs no browser key but the server that holds
+        // it has none either, so nothing can generate until a key is added.
+        aiKeyMissing: false,
         showModelLoading: false,
         loadingMessage: 'Setting up AI...',
         loadingProgress: 0,

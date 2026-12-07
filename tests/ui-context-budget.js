@@ -148,7 +148,8 @@ run(async page => {
 
     // The budget and the switch sit with the rest of the generation settings, and
     // are kept with them.
-    await page.locator('button:has-text("Scene Options")').first().click();
+    await page.locator('.beat-more-toggle').click();
+    await page.locator('.beat-more-actions button:has-text("Scene Options")').click();
     const budgetField = page.locator('label:has-text("PROMPT BUDGET") input');
     await budgetField.waitFor();
     assert.equal(await budgetField.inputValue(), '600');

@@ -49,6 +49,7 @@ run(async page => {
     // A beat that names the key: the character the scene follows comes first, then
     // what the writer typed, then what the scene is tagged with.
     await page.locator('.beat-input').fill('Sable hides The Brass Key.');
+    await page.locator('.beat-more-toggle').click();
     await page.locator(TOGGLE).first().click();
     await page.waitForFunction(() => window.__test.getApp().beatSuggestions.length === 3);
 

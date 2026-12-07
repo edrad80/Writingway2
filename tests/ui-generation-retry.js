@@ -17,7 +17,7 @@ run(async page => {
     const discard = page.getByRole('button', { name: 'Discard', exact: true }).filter({ visible: true });
 
     await page.locator('.beat-input').fill('A new beat');
-    await page.getByTitle('Generate Text').click();
+    await page.locator('.beat-actions .beat-generate').click();
     await accept.waitFor();
     assert.equal(await editor.inputValue(), 'Manuscript. First draft.');
 
@@ -33,7 +33,7 @@ run(async page => {
     assert.equal(await editor.inputValue(), 'Manuscript. My own ending.');
 
     await page.locator('.beat-input').fill('Another beat');
-    await page.getByTitle('Generate Text').click();
+    await page.locator('.beat-actions .beat-generate').click();
     await accept.waitFor();
     await editor.fill('Manuscript. My own ending. Edited AI passage.');
     await discard.click();

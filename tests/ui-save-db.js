@@ -92,7 +92,7 @@ run(async page => {
     // The JSON backup is still reachable from the main menu.
     await page.locator('.sidebar-header button[title="Main Menu"]').click();
     const backup = page.locator('.sidebar-header .action-menu button', { hasText: 'Download Backup' });
-    assert.match((await backup.textContent()).trim(), /^💾 Download Backup\s+\(\.json\)$/);
+    assert.match((await backup.textContent()).trim(), /^Download Backup\s+\(\.json\)$/);
     await backup.click();
     await page.waitForFunction(() => window.__blobs.length === 1);
 

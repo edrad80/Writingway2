@@ -314,7 +314,7 @@ run(async page => {
         };
     });
     await page.locator('.beat-input').fill('Mira counts the accounts twice.');
-    await page.getByTitle('Generate Text').click();
+    await page.locator('.beat-actions .beat-generate').click();
     await page.waitForFunction(() => window.__beatPrompts.length === 1);
     const passage = await page.evaluate(() => window.__beatPrompts[0]);
     assert.ok(passage.includes('THE STORY BIBLE'), 'the bible rides with the passage');

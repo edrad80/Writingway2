@@ -51,8 +51,9 @@ run(async page => {
     await openProject(page);
 
     // The budget sits with the rest of the generation settings, beside the switch
-    // that makes it follow the model.
-    await page.locator('button:has-text("Scene Options")').first().click();
+    // that makes it follow the model. The settings live behind More actions.
+    await page.locator('.beat-more-toggle').click();
+    await page.locator('.beat-more-actions button:has-text("Scene Options")').click();
     await page.locator(LINE).waitFor();
     assert.equal(await page.locator(FOLLOW).isChecked(), true,
         'following the model is on to begin with');

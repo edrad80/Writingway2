@@ -583,8 +583,39 @@
         return { text: choice?.delta?.content ?? choice?.message?.content, finishReason: choice?.finish_reason };
     }
 
+    // Why a request failed, in words a writer can act on. The proxy answers a
+    // missing key with 503 and a JSON message (api/ai.js), so whatever it said is
+    // kept and the status only fills in what it did not.
+    async function failureMessage(response) {
+        let detail = '';
+        try {
+            const data = await response.clone().json();
+            detail = String((data && (data.error || data.message)) || '').trim();
+        } catch (e) {
+            detail = '';
+        }
+        // The server's own sentence leads, since it names the provider that
+        // refused; the advice that follows is the part it cannot know.
+        const said = detail ? `${detail.replace(/^[a-z]/, letter => letter.toUpperCase())}` +
+            `${/[.!?]$/.test(detail) ? '' : '.'} ` : '';
+        if (response.status === 503) {
+            return `${said}No API key for this provider is set on the server. ` +
+                'Add your own in AI Settings, or pick a model that needs none.';
+        }
+        if (response.status === 401 || response.status === 403) {
+            return `${said}The API key was refused. Check it in AI Settings.`;
+        }
+        if (response.status === 429) {
+            return `${said}The provider is rate limiting this key. Wait a moment and try again.`;
+        }
+        if (response.status >= 500) {
+            return `${said}The provider server failed (HTTP ${response.status}). Try again in a moment.`;
+        }
+        return `${said}The generation request was refused (HTTP ${response.status}).`;
+    }
+
     async function readResponse(response, provider, onToken, signal) {
-        if (!response.ok) throw new Error(`Generation server returned HTTP ${response.status}`);
+        if (!response.ok) throw new Error(await failureMessage(response));
         let hasProse = false;
         let finishReason = null;
         let thought = false;
@@ -805,7 +836,7 @@
     async function retry(app) {
         const result = app.generationResult;
         if (!resultMatches(app, result)) {
-            alert('The generated passage changed. Edit it directly to keep your revisions safe.');
+            app.generationError = 'The generated passage changed. Edit it directly to keep your revisions safe.';
             return;
         }
         return generateFromBeat(app, result);
@@ -815,7 +846,7 @@
         if (app.isGenerating) return;
         const result = app.generationResult;
         if (!resultMatches(app, result)) {
-            alert('The generated passage changed. Edit it directly to keep your revisions safe.');
+            app.generationError = 'The generated passage changed. Edit it directly to keep your revisions safe.';
             return;
         }
         app.currentScene.content = result.prefix +
@@ -824,11 +855,31 @@
         return app.saveScene();
     }
 
+    // Why a click on Generate did not start anything, in one line.
+    function whyNotStarted(app, { beat, scene, projectId }) {
+        if (!beat || !String(beat).trim()) return 'Write what happens next in the beat box, then generate.';
+        if (!projectId) return 'Open a project first.';
+        if (!scene) return 'Open the scene this passage belongs to.';
+        if (app.aiKeyMissing) {
+            const name = (window.AISettings && window.AISettings.providerName &&
+                window.AISettings.providerName(app.aiProvider)) || app.aiProvider || 'this provider';
+            return `No ${name} API key is set on this deployment. Add your own in AI Settings to write here.`;
+        }
+        if (app.aiStatus === 'loading') return 'Still connecting to the model. Give it a moment, then generate again.';
+        if (app.aiStatus !== 'ready') return 'AI is not set up yet: generation needs an API key. Add one in AI Settings.';
+        return 'That is already running.';
+    }
+
     async function generateFromBeat(app, previous = null) {
         const beat = previous?.beat || app.beatInput;
         const scene = app.currentScene;
         const projectId = app.currentProject?.id;
-        if (!beat?.trim() || !scene || !projectId || app.aiStatus !== 'ready' || app.isGenerating || (!previous && app.generationResult)) return;
+        if (!beat?.trim() || !scene || !projectId || app.aiStatus !== 'ready' || app.isGenerating || (!previous && app.generationResult)) {
+            // A click that cannot start anything says why; a button that looks
+            // live and does nothing is what makes the panel feel broken.
+            if (!previous) app.generationError = whyNotStarted(app, { beat, scene, projectId });
+            return;
+        }
         const original = scene.content || '';
         const prefix = previous?.prefix ?? original;
         const suffix = previous ? original.slice(prefix.length + previous.text.length) : '';

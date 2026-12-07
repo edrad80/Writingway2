@@ -45,6 +45,7 @@ assert.deepEqual(unlabelled.map(button => `${button.line}: ${JSON.stringify(butt
     'these buttons show no word label');
 
 // The save button writes to the database and the JSON backup lives in the menu.
+// Labels are words, not icons, so the backup button reads as plain text.
 assert.match(html, /@click\.stop="saveProjectToDatabase\(\)"/);
-assert.match(html, />💾 Download Backup\s+\(\.json\)<\/button>/);
+assert.match(html, />Download Backup\s+\(\.json\)<\/button>/);
 console.log(`${buttons.length} buttons scanned, all icon-only buttons have word labels.`);

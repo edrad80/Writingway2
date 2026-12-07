@@ -958,6 +958,19 @@ document.addEventListener('alpine:init', () => {
                 return `One scene per beat: ${plan.added} new, ${plan.changed} updating a scene the chapter already has`;
             },
 
+            // The scenes the chapter holds, as the chapter panel lists them: the
+            // titles and the beat each one plays, to correct before the chapter is
+            // drafted from them.
+            chapterSceneRows() {
+                const chapter = this.summaryChapter();
+                return (chapter && chapter.scenes) || [];
+            },
+
+            chapterSceneCount() {
+                const total = this.chapterSceneRows().length;
+                return total ? `${total} scene${total === 1 ? '' : 's'}` : '';
+            },
+
             // Make the scenes the chapter outline names, and keep the outline it was
             // built from on the chapter.
             async createChapterScenes() {
@@ -1049,9 +1062,13 @@ document.addEventListener('alpine:init', () => {
             // the chapter's own outline, so the panel and a later Create scenes do
             // not put the old wording back.
             async followBeat(scene, previous, next) {
-                const chapter = this.openChapter();
                 const csv = window.OutlineCsv;
-                if (!chapter || !csv || !previous) return;
+                if (!csv || !scene || !previous) return;
+                // The chapter the scene belongs to, which is not always the one the
+                // editor is on: the panel edits the scenes of the chapter it opened.
+                const chapter = (this.chapters || []).find(item => item.id === scene.chapterId)
+                    || this.openChapter();
+                if (!chapter) return;
                 const key = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
                 const beats = csv.beatsIn(chapter.fields || {});
                 const index = beats.findIndex(beat => key(beat) === key(previous));
@@ -1061,6 +1078,11 @@ document.addEventListener('alpine:init', () => {
                 try {
                     await db.chapters.update(chapter.id, { fields, modified: new Date(), updatedAt: Date.now() });
                     chapter.fields = fields;
+                    // The open panel holds a copy of those fields, so the outline it
+                    // is showing follows the correction too.
+                    if (this.summaryTargetChapterId === chapter.id && this.chapterOutlineFields) {
+                        this.chapterOutlineFields[csv.BEATS_COLUMN] = fields[csv.BEATS_COLUMN];
+                    }
                 } catch (e) {
                     console.error('Failed to carry the beat onto the chapter outline:', e);
                 }
@@ -2417,13 +2439,47 @@ document.addEventListener('alpine:init', () => {
 
 
 
+            // What the beat panel says about AI, so a button that cannot run is
+            // never simply dead: the reason is on screen, with the one place that
+            // fixes it beside it.
+            beatReadyText() {
+                if (this.aiKeyMissing) {
+                    return `No API key for ${this.providerLabel(this.aiProvider)} is set on this ` +
+                        'deployment. Add your own key in AI Settings to write here.';
+                }
+                if (this.aiStatus === 'ready') return 'AI is ready. The open scene is what the prompt carries.';
+                if (this.aiStatus === 'loading') return 'Connecting to the model…';
+                if (this.aiStatus === 'error') return 'The model could not be reached. Check AI Settings.';
+                return 'AI is not set up yet: generation needs an API key. Add one in AI Settings.';
+            },
+
+            // A provider's name as a writer reads it ("Anthropic", not "anthropic").
+            providerLabel(provider) {
+                const names = window.AISettings && window.AISettings.PROVIDER_NAMES;
+                return (names && names[provider]) || provider || 'this provider';
+            },
+
+            beatReadyTone() {
+                if (this.aiKeyMissing) return 'warn';
+                if (this.aiStatus === 'ready') return 'ok';
+                if (this.aiStatus === 'loading') return 'wait';
+                return 'warn';
+            },
+
+            // Whether that line should carry the way to fix it
+            beatNeedsSetup() {
+                return this.aiKeyMissing
+                    || this.aiStatus === 'not-configured'
+                    || this.aiStatus === 'error';
+            },
+
             // Show the exact prompt that will be sent to the LLM for the current
             // beat: how big it is, what each part of it costs, and the text itself.
             // This honors POV, tense, selected prose prompt, and scene context, so
             // what the writer reads here is what goes out.
             async previewPrompt() {
                 if (!this.beatInput) {
-                    alert('No beat provided to preview.');
+                    this.generationError = 'Write what happens next in the beat box, then preview the prompt.';
                     return;
                 }
 
@@ -2436,7 +2492,8 @@ document.addEventListener('alpine:init', () => {
                     this.showPromptPreview = true;
                 } catch (e) {
                     console.error('previewPrompt error', e);
-                    alert('Failed to build preview prompt: ' + (e && e.message ? e.message : e));
+                    this.generationError = 'Could not build the prompt preview: ' +
+                        ((e && e.message) || 'unknown error');
                 }
             },
 

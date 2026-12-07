@@ -253,5 +253,47 @@ run(async page => {
         ['Another fresh beat', 'Another fresh beat']
     ], 'the beats it held keep their summaries, and the rewrite lands as scenes of its own');
 
+    // The scenes the outline made are read back and corrected in the panel itself,
+    // before any prose is written: an edited title and beat are saved onto the
+    // scene, and the beat they replaced follows in the chapter's own outline.
+    const corrected = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const made = await window.__test.seedChapter(app.currentProject.id, 'Corrected chapter');
+        await app.loadChapters();
+        await app.openChapterSummary(made.id);
+        return made.id;
+    });
+    await page.waitForSelector('.summary-panel .chapter-scenes-button');
+    await answerConfirm(page);
+    await beatsField(page).fill('The bell rings\nShe counts the accounts');
+    await page.locator('.summary-panel .chapter-scenes-button').click();
+    await settle();
+    await page.waitForFunction(() => document.querySelectorAll('.chapter-scene-row').length === 2);
+
+    const panelRows = () => page.evaluate(() => [...document.querySelectorAll('.chapter-scene-row')].map(row => ({
+        title: row.querySelector('.chapter-scene-title').value,
+        beat: row.querySelector('.chapter-scene-beat').value
+    })));
+    assert.deepEqual(await panelRows(), [
+        { title: 'The bell rings', beat: 'The bell rings' },
+        { title: 'She counts the accounts', beat: 'She counts the accounts' }
+    ], 'the scenes the outline made are listed in the panel, each with its title and its beat');
+
+    const firstRow = page.locator('.chapter-scene-row').first();
+    await firstRow.locator('.chapter-scene-title').fill('The bell rings twice');
+    await firstRow.locator('.chapter-scene-beat').fill('She opens the door and the bell rings twice.');
+    await firstRow.locator('.chapter-scene-beat').blur();
+    await page.waitForFunction(() => window.__test.getApp().sceneStripStatus === 'Saved');
+    assert.deepEqual((await scenesOf(page, project.id, corrected)).map(scene => [scene.title, scene.beat]), [
+        ['The bell rings twice', 'She opens the door and the bell rings twice.'],
+        ['She counts the accounts', 'She counts the accounts']
+    ], 'both corrections are saved onto the scene');
+    assert.deepEqual((await panelRows()).map(row => row.title),
+        ['The bell rings twice', 'She counts the accounts'],
+        'and the panel shows them');
+    assert.equal((await chapterFields(page, corrected)).Beats,
+        ['She opens the door and the bell rings twice.', 'She counts the accounts'].join('\n'),
+        'the beat the outline gave follows the correction, so a later press keeps it');
+
     console.log('Chapter scenes: the outline on the chapter, Create scenes, and the editable rows passed.');
 });

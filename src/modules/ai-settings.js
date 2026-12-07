@@ -150,6 +150,18 @@
             HOSTED_PROVIDERS.includes(provider);
     }
 
+    // Whether a keyless provider's key is missing where it actually lives. On a
+    // hosted deployment the server holds the key and reports which ones it was
+    // given (api/runtime-info.js), so the app can tell the writer the truth
+    // instead of claiming AI is ready and failing on the first request. A
+    // runtime that does not report its keys is taken at its word.
+    function serverKeyMissing(app, provider) {
+        if (provider === 'lmstudio' || !providerKeyless(app, provider)) return false;
+        const keys = app && app.runtimeInfo && app.runtimeInfo.providerKeys;
+        if (!keys || typeof keys[provider] === 'undefined') return false;
+        return !keys[provider];
+    }
+
     function providerName(provider) {
         return PROVIDER_NAMES[provider] || provider || 'this provider';
     }
@@ -247,8 +259,9 @@
             temperature,
             keyless,
             // Reported so callers can fail with a message naming the feature and
-            // the provider that is missing a key.
-            missingKey: !keyless && !apiKey
+            // the provider that is missing a key. A hosted provider is keyless in
+            // the browser, so the server is asked whether it holds the key.
+            missingKey: serverKeyMissing(app, provider) || (!keyless && !apiKey)
         };
     }
 
@@ -257,6 +270,8 @@
         AI_PROVIDERS,
         PROVIDER_NAMES,
         HOSTED_PROVIDERS,
+        providerName,
+        serverKeyMissing,
         RETIRED_MODELS,
         migrateModel,
 
