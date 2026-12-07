@@ -98,12 +98,14 @@ run(async page => {
     await openChapter(page, chapter.id);
     assert.equal((await scenesOf(page, project.id, chapter.id)).length, 5);
 
-    // The button says what it is about to write before anything happens.
-    assert.equal(await page.locator(DRAFT).textContent(), 'Generate 4 scenes · 2,000 words');
+    // The button names the work and nothing else. How many scenes it will write
+    // and how long they come to are the plan's business, not a label to read, and a
+    // button that can run has nothing to explain.
+    assert.equal(await page.locator(DRAFT).textContent(), 'Generate Chapter');
     assert.equal(await page.locator(DRAFT).isDisabled(), false);
-    assert.equal(await page.locator(HINT).textContent(),
-        'Writes 4 of the 5 scenes in order, leaving the scene that already has prose, ' +
-        'about 2,000 words in all, from the story bible');
+    assert.equal(await page.locator(HINT).textContent(), '');
+    assert.equal(await page.locator(HINT).isVisible(), false,
+        'a button that can run says nothing beside it');
 
     // A character on file is part of the story's bible, so every scene the draft
     // writes carries it, along with the chapter's own plan from its outline.
@@ -169,10 +171,12 @@ run(async page => {
     assert.deepEqual([...new Set((await calls(page)).map(call => call.maxTokens))], [1000],
         'and asks for room for a scene rather than the next paragraph');
 
-    // With every scene written, there is nothing left to draft.
-    assert.equal(await page.locator(DRAFT).textContent(), 'Generate chapter from scenes');
+    // With every scene written, there is nothing left to draft: the same button,
+    // disabled, with the reason said beside it.
+    assert.equal(await page.locator(DRAFT).textContent(), 'Generate Chapter');
     assert.equal(await page.locator(DRAFT).isDisabled(), true);
     assert.equal(await page.locator(HINT).textContent(), 'Every one of the 5 scenes already has prose');
+    assert.equal(await page.locator(HINT).isVisible(), true);
     const again = await page.evaluate(async () => {
         const app = window.__test.getApp();
         return window.ChapterDraft.run(app, app.summaryChapter(), { fields: app.chapterOutlineFields });
@@ -196,8 +200,8 @@ run(async page => {
         await app.openChapterSummary(made.id);
     });
     await page.waitForSelector('.summary-panel.open .sheet-fields');
-    assert.equal(await page.locator(DRAFT).textContent(), 'Generate 2 scenes · 1,200 words',
-        '1,200 words across two scenes');
+    assert.equal(await page.locator(DRAFT).textContent(), 'Generate Chapter',
+        'the button is named the same whatever it is about to write');
     await page.locator(DRAFT).click();
     await page.waitForFunction(() =>
         /^Wrote \d+ scenes? in /.test(window.__test.getApp().chapterDraftStatus));

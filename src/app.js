@@ -1180,28 +1180,23 @@ document.addEventListener('alpine:init', () => {
                 return this.chapterDraftPlan(where).write.length > 0;
             },
 
-            // The button says what it is about to write
-            chapterDraftLabel(where) {
-                if (this.chapterDraftBusy) return 'Drafting…';
-                const plan = this.chapterDraftPlan(where);
-                const scenes = n => `${n} scene${n === 1 ? '' : 's'}`;
-                if (!plan.write.length) return 'Generate chapter from scenes';
-                return `Generate ${scenes(plan.write.length)} · ${plan.estimate.toLocaleString('en-US')} words`;
+            // The button names the work rather than the arithmetic behind it: how
+            // many scenes it will write, and how long they come to, are the plan's
+            // business and not the writer's to read before pressing a button.
+            chapterDraftLabel() {
+                return this.chapterDraftBusy ? 'Drafting…' : 'Generate Chapter';
             },
 
-            // What the button does, or what it is waiting for
+            // Why the button cannot run. Nothing is said when it can: the button is
+            // the whole sentence, and the status line under it reports what a draft
+            // wrote once it has run.
             chapterDraftHint(where) {
                 const plan = this.chapterDraftPlan(where);
                 if (!this.currentProject) return 'Open a project first';
                 if (!plan.total) return 'This chapter has no scenes yet: use Generate scenes first';
                 if (!plan.write.length) return `Every one of the ${plan.total} scenes already has prose`;
                 if (this.aiStatus !== 'ready') return 'AI is not configured yet';
-                const held = plan.skip.length
-                    ? `, leaving the ${plan.skip.length === 1 ? 'scene' : `${plan.skip.length} scenes`} that ` +
-                      `already ${plan.skip.length === 1 ? 'has' : 'have'} prose`
-                    : '';
-                return `Writes ${plan.write.length} of the ${plan.total} scenes in order${held}, about ` +
-                    `${plan.estimate.toLocaleString('en-US')} words in all, from the story bible`;
+                return '';
             },
 
             async runChapterDraft(where) {

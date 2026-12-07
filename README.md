@@ -51,7 +51,7 @@ It gives you:
   The compendium opens as a page of its own now: it fills the window with the editor behind it, from the two Main Menu entries that used to be the panel's halves. Each half has its own address, so it can be linked, reloaded, and left again with Back.
 
 - Chapter outline sheet
-  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Generate scenes** plans the chapter's scenes from the story bible, and the scenes sit above the editor as rows that edit and save each scene's title and beat. Under them, **Generate chapter from scenes** writes the chapter's prose from its scenes in order, one scene at a time.
+  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Generate scenes** plans the chapter's scenes from the story bible, and the scenes sit above the editor as rows that edit and save each scene's title and beat. Under them, **Generate Chapter** writes the chapter's prose from its scenes in order, one scene at a time.
 
 - Story details
   A project's braindump, synopsis, genre, style, style examples and banned words sit under one heading on the Story Bible page and go out with every prose and workshop prompt, so the model knows what the story is and how it should read. Style examples are passages to write like: the style describes the voice, the examples show it. The banned words are the other half of that, per project: what this story never sounds like.
@@ -421,7 +421,7 @@ each:
   everything above them and add what comes back: the cast and the world as Compendium entries, the
   outline as chapters with their outline fields and one scene per beat. Every scene carries the beat
   it plays, so such a chapter opens with the outline it was built from, **Generate scenes** plans
-  its scenes from the story bible after the beats are edited, and **Generate chapter from scenes** writes the chapter from those scenes.
+  its scenes from the story bible after the beats are edited, and **Generate Chapter** writes the chapter from those scenes.
 - **Import characters**, **Import worldbuilding** and **Import outline** sit beside those buttons and
   read the sheet that step writes (see [Compendium CSV](#compendium-csv)). The Worldbuilding half has
   no steps of its own, so its page header carries **Import Worldbuilding** instead. A sheet handed to
@@ -659,8 +659,9 @@ replaces them, in the same words; **Stop** ends a plan that is still running, an
 button says what it is doing. **2** lists what that plan made, under **The chapter's scenes**, each with
 an editable title and an editable line for what happens in it, saved onto the scene as soon as it is
 changed, with a **Delete** for a scene the plan should not have made. **3** holds the chapter draft and
-its **Cancel**, and its button says what it will write before it is pressed. A
-chapter with no scenes yet explains what the first step is waiting for instead of leaving a dead button.
+its **Cancel**: the button is **Generate Chapter**, and the line beside it says why when the button
+cannot run. A chapter with no scenes yet explains what the first step is waiting for instead of leaving
+a dead button.
 
 The chapter's own text sits in the workspace above the editor, under its scenes: the prose a draft made
 of them, and the writer's to edit from there on.
@@ -671,8 +672,11 @@ The chapter draft, in the third step, writes the prose of a chapter from
 its scenes, one scene at a time. Each scene supplies the beat it plays — its own summary, or its title
 when it has none — so the scenes stay the source of the prose and the outline stays what it was.
 
-The button says what it will do before it does it: how many of the chapter's scenes it will write, and
-how many words that is. A scene is drafted to a scene's worth of prose, and a `Length and POV` reminder
+The button says **Generate Chapter** and nothing else: how many of the chapter's scenes it will write,
+and how long they come to, are the plan's business rather than a label to read before pressing it. The
+line beside the button appears only when it cannot run, and says why: no project open, no scenes to
+write from, every scene already written, or no AI configured. A scene is drafted to a scene's worth of
+prose, and a `Length and POV` reminder
 of "~3,500 words" is shared out between the chapter's scenes, so a chapter of seven scenes asks for 500
 words each. Scenes that already hold prose are left exactly as they are: the draft fills in the empty
 ones around them, and a second press with nothing left to write says so rather than rewriting anything.

@@ -810,6 +810,7 @@
                                                 <button type="button" class="btn btn-secondary chapter-draft-stop"
                                                     x-show="chapterDraftBusy" @click="cancelChapterDraft()">Stop</button>
                                                 <span class="chapter-draft-hint"
+                                                    x-show="chapterDraftHint('editor')"
                                                     x-text="chapterDraftHint('editor')"></span>
                                             </div>
                                         </div>
@@ -1317,7 +1318,8 @@
                                     :title="chapterDraftHint()" x-text="chapterDraftLabel()"></button>
                                 <button type="button" class="btn btn-secondary chapter-draft-cancel"
                                     x-show="chapterDraftBusy" x-cloak @click="cancelChapterDraft()">Cancel</button>
-                                <span class="sheet-field-hint" x-text="chapterDraftHint()"></span>
+                                <span class="sheet-field-hint" x-show="chapterDraftHint()"
+                                    x-text="chapterDraftHint()"></span>
                             </div>
                             <p class="sheet-field-status chapter-draft-status" x-show="chapterDraftStatus" x-cloak
                                 :class="chapterDraftTone ? 'story-status-' + chapterDraftTone : ''"

@@ -361,6 +361,14 @@ run(async page => {
     assert.equal(short.makeInStrip, true, 'while the button that writes the chapter stays in the strip');
     assert.equal(short.barBelowScenes, true, 'and never covers a scene');
 
+    // The button that writes the chapter says the work and nothing else, and a
+    // button that can run has nothing to explain beside it.
+    const draftMake = `${STRIP} .chapter-draft-make`;
+    assert.equal(await page.locator(draftMake).textContent(), 'Generate Chapter');
+    assert.equal(await page.locator(draftMake).isDisabled(), false);
+    assert.equal(await page.locator(`${STRIP} .chapter-draft-hint`).textContent(), '');
+    assert.equal(await page.locator(`${STRIP} .chapter-draft-hint`).isVisible(), false);
+
     console.log('Chapter scenes: planning from the bible, the editable rows, the chapter\'s text ' +
         'and a row that drops its scene, and a chapter of six scenes the strip shows whole and ' +
         'scrolls, passed.');
