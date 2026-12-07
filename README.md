@@ -18,7 +18,7 @@ It gives you:
 - A scene-first editor for drafting and revising
 - Chapter and scene organization with reordering
 - A compendium for characters, locations, lore, items, and other story notes
-- AI-assisted drafting, rewriting, brainstorming, and workshop chat
+- AI-assisted drafting, rewriting, scene planning, and workshop chat
 - Writingway 1 project import
 - Local project save/export tools
 - Optional backup flows
@@ -30,19 +30,19 @@ It gives you:
   Your work is saved to the database as you type, and projects can also be downloaded to disk as project files.
 
 - Flexible AI setup
-  Use OpenRouter, Anthropic, OpenAI, Google, NanoGPT, LM Studio, custom OpenAI-compatible endpoints, or a local GGUF model via llama.cpp. Draft writing and the workshop chat can each use their own provider and model.
+  Use OpenRouter, Anthropic, OpenAI, Google, NanoGPT, LM Studio, custom OpenAI-compatible endpoints, or a local GGUF model via llama.cpp. Draft writing, the chapter draft, the scene plan and the workshop chat can each use their own provider and model.
 
 - Interface motion
-  Panels, modals, list rows and generation feedback move with short GSAP transitions that follow the system's "reduce motion" setting and stay off when GSAP is unavailable.
+  Panels, modals, list rows and a step's status line move with short GSAP transitions that follow the system's "reduce motion" setting and stay off when GSAP is unavailable.
 
 - Named controls
   Buttons are labelled with words instead of icon-only glyphs, and the rest of the interface follows: headings, panel titles, placeholders, status lines and messages use words rather than decorative symbols, so nothing depends on guessing what a symbol means.
 
 - One row of actions
-  The beat panel leads with **Generate Text**, **Brainstorm** and **Preview Prompt** in a single row, so the action the writer came for is never crowded off the panel. Special Characters, Prompt History, Scene Options and the Context Panel wait behind **More actions**, and the line under them says what the panel is waiting for and offers **AI Settings** when no key is set.
+  The editor's toolbar keeps the passage tools in one row: the prompt-size line, **Preview Prompt**, and **More actions**, which holds the prose-prompt picker, Special Characters, Prompt History, Scene Options and the Context Panel. The action the writer came for is never crowded off the screen.
 
 - Phone layout
-  On a phone the sidebar becomes an off-canvas drawer opened from a **Scenes** button, and the editor, beat panel and workshop get the full screen width instead of a squeezed column.
+  On a phone the sidebar becomes an off-canvas drawer opened from a **Scenes** button, and the editor, the chapter's scene strip and the workshop get the full screen width instead of a squeezed column.
 
 - Compendium CSV
   Compendium characters and worldbuilding (places, items and lore) can be exported to a CSV sheet and imported back, one column per field, so a spreadsheet and the app stay in step. **Story Bible** and **Worldbuilding** are separate pages, one Main Menu entry each, and each hands a sheet to the step that writes it.
@@ -51,7 +51,7 @@ It gives you:
   The compendium opens as a page of its own now: it fills the window with the editor behind it, from the two Main Menu entries that used to be the panel's halves. Each half has its own address, so it can be linked, reloaded, and left again with Back.
 
 - Chapter outline sheet
-  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Create scenes** turns those beats into scenes, and the chapter's scenes sit above the editor as rows that edit and save each scene's title and beat. From there, **Draft** writes the chapter's prose from its scenes in order, one scene at a time.
+  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Generate scenes** plans the chapter's scenes from the story bible, and the scenes sit above the editor as rows that edit and save each scene's title and beat. Under them, **Generate chapter from scenes** writes the chapter's prose from its scenes in order, one scene at a time.
 
 - Story details
   A project's braindump, synopsis, genre, style, style examples and banned words sit under one heading on the Story Bible page and go out with every prose and workshop prompt, so the model knows what the story is and how it should read. Style examples are passages to write like: the style describes the voice, the examples show it. The banned words are the other half of that, per project: what this story never sounds like.
@@ -63,7 +63,7 @@ It gives you:
   **Find** (or Ctrl+F over the editor) opens a bar over the open scene, with **Match case** and **Whole word** and a count that follows both. **Prev** and **Next** walk the matches, **Replace** takes the one the editor is on, **Replace all** takes every one the options allow, and each replacement is saved to the scene like any other edit.
 
 - Prompt size and the context budget
-  The size of the prompt for the current beat — words and an estimated token count — is shown beside the beat input and broken down part by part before it is sent, with a budget that follows the selected model's context window and an option to give up reference material rather than the request.
+  The size of the prompt the chapter draft would send for the scene on screen — words and an estimated token count — is shown in the editor toolbar and broken down part by part before it is sent, with a budget that follows the selected model's context window and an option to give up reference material rather than the request.
 
 - Suggested for this beat
   The Context Panel reads the beat and the scene it belongs to, and offers the compendium entries and scene summaries the prompt probably wants but nobody named, one click each to include.
@@ -71,11 +71,8 @@ It gives you:
 - Feedback on a draft
   A panel that reads the scene on screen, or its whole chapter, against a checklist of eight things — pacing, point of view, continuity, voice, dialogue, clarity, the opening and the tension — and streams back notes that quote the prose they are about. A pass takes a set of them in one click, an optional note says what the writer was trying for, and nothing is rewritten.
 
-- Brainstorm cards for a beat
-  **Brainstorm** beside the beat asks for a handful of different things that could happen next and shows each one as a card in a strip above the beat box: a short name and the move. Clicking a card puts it in the beat box, **Regenerate** asks for different ones, and the beat the writer already had can be put back.
-
 - Story bible generation
-  Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted. The bible then rides with the writing: the cast, the world and the chapter's own plan go out with every passage, every scene a chapter draft writes, every set of brainstorm cards, every rewrite and every read of a draft, and the cast and the world go with every workshop chat message.
+  Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted. The bible then rides with the writing: the cast, the world and the chapter's own plan go out with every passage, every set of scenes a chapter is planned into, every scene a chapter draft writes, every rewrite and every read of a draft, and the cast and the world go with every workshop chat message.
 
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
@@ -223,8 +220,9 @@ This is the best choice if you want the simplest setup.
 
 Features can each use their own provider and model instead of the default:
 
-- **Draft writing** — scene generation, continuation and rewrites, and the brainstorm cards offered for a beat
+- **Draft writing** — rewrites of a selected passage
 - **Chapter draft** — writing a whole chapter from its scenes
+- **Scene planning** — planning the scenes a chapter is written as
 - **Workshop chat** — replies in the workshop chat
 - **Draft feedback** — notes on a scene or chapter against a checklist
 
@@ -256,8 +254,8 @@ only.
 
 ### Interface motion
 
-Side panels slide, modals fade in, list rows arrive in a short stagger, and the generation
-preview and generated-text highlight ease in. These transitions run on GSAP, vendored in
+Side panels slide, modals fade in, list rows arrive in a short stagger, a step's status line
+eases in, and the highlight over prose the chapter just wrote fades out. These transitions run on GSAP, vendored in
 `src/vendor/gsap.min.js` so the app keeps working offline. `src/motion.js` drives them and
 watches the Alpine bindings (`x-show`, `x-if`, `:class`) instead of wrapping each component.
 
@@ -271,7 +269,7 @@ are never re-animated, so filtering or reordering a list does not replay the ent
 Below 768px the sidebar becomes an off-canvas drawer. The editor header grows a **Scenes**
 button, the drawer slides in over the writing area with a tap-out backdrop, and choosing a scene
 closes it. The writing area also takes the full screen width instead of being squeezed beside a
-300px column, the editor and beat panel use phone-sized padding, and the beat panel sizes to its
+300px column, the editor and the chapter's scene strip use phone-sized padding, and the strip sizes to its
 content so none of its controls are cut off. The embedded workshop and the workshop chat modal
 fill the screen (sessions above the chat), the project library stacks with its carousel arrows
 under the card, and form controls render at 16px so iOS Safari does not zoom the page when one
@@ -416,8 +414,8 @@ each:
 - **Generate characters**, **Generate worldbuilding** and **Generate outline**, one per card, read
   everything above them and add what comes back: the cast and the world as Compendium entries, the
   outline as chapters with their outline fields and one scene per beat. Every scene carries the beat
-  it plays, so such a chapter opens with the outline it was built from, **Create scenes** turns it
-  into scenes again after the beats are edited, and **Draft** writes the chapter from those scenes.
+  it plays, so such a chapter opens with the outline it was built from, **Generate scenes** plans
+  its scenes from the story bible after the beats are edited, and **Generate chapter from scenes** writes the chapter from those scenes.
 - **Import characters**, **Import worldbuilding** and **Import outline** sit beside those buttons and
   read the sheet that step writes (see [Compendium CSV](#compendium-csv)). The Worldbuilding half has
   no steps of its own, so its page header carries **Import Worldbuilding** instead. A sheet handed to
@@ -439,10 +437,12 @@ nothing was added, or why the answer could not be read.
 A bible is only worth building if the prose keeps to it, so once a project has one it goes out with the
 writing rather than waiting to be mentioned:
 
-- **Every passage generated from a beat** carries it: `THE STORY BIBLE (what this story has already
+- **Every scene the app writes from a beat** carries it: `THE STORY BIBLE (what this story has already
   settled: keep these names and facts, and do not contradict them)`, then `CAST:` with one line per
   character, then `WORLD:` with one line per place, item or piece of lore, each naming the half it
   belongs to. A project with no cast, no world and no outline adds nothing.
+- **The scenes a chapter is planned into** are asked for against it as well, so a plan names this
+  story's people and places and puts the chapter's beats to work rather than inventing new ones.
 - **The chapter the scene is in** comes with it, as `THE CHAPTER BEING WRITTEN ("1 - Twelve
   Accounts"), whose plan this passage serves`: the outline's own sections, which are the goal and
   obstacle (with its constraint), the beats, the information released, what the POV character believes
@@ -458,8 +458,6 @@ writing rather than waiting to be mentioned:
 - **The workshop chat** carries the cast and the world with every message, as the story details
   already did. The chapter's plan is left out here: a plan is there to be written to, and a chat is a
   conversation rather than a passage.
-- **Brainstorm cards** are asked for against the same bible, so a move offered for a beat is something
-  this story could do with these characters.
 
 The lines are the entries' own summaries rather than their whole sheets: the detail stays behind the
 mentions and the Context Panel, which put a full entry in a prompt on demand. One line is cut at 240
@@ -470,10 +468,10 @@ dropped first.
 `tests/unit-story-bible.js` covers the block: the cast, the world, a chapter's plan, a caller that
 wants the settled facts without a plan, an entry with nothing but a name, and a project with no bible
 at all. `tests/gen-buildPrompt.js` covers where it sits in a prompt and that a prompt over its budget
-gives up everything else first, `tests/ui-story-bible.js` covers it riding with a generated passage, a
-read of a draft and a workshop message, `tests/ui-chapter-draft.js` covers every scene of a chapter
+gives up everything else first, `tests/ui-story-bible.js` covers it riding with the chapter draft's
+prompt, a read of a draft and a workshop message, `tests/ui-chapter-draft.js` covers every scene of a chapter
 draft, `tests/ui-rewrite.js` covers the rewrite, `tests/ui-draft-feedback.js` covers the notes, and
-`tests/ui-brainstorm.js` covers the cards.
+`tests/unit-scene-planner.js` covers the prompt that plans a chapter's scenes.
 
 ### Compendium CSV
 
@@ -627,12 +625,10 @@ summary. A chapter that has no beats yet starts with the beats and titles of the
 holds, so the panel opens on what the chapter is made of. `Beats` and `Scenes` are always shown; the
 sheet's other columns appear only when the chapter has them.
 
-**Create scenes**, at the foot of that panel, turns the beats into scenes of the chapter: one scene per
-beat, matched to the scenes the chapter already holds by title or by the beat the scene already plays.
-The beats name the scenes they make; the `Scenes` field is the panel's record of the scenes the chapter
-holds, so it plays no part in naming them.
-The button says what it will do — *Create 3 scenes*, *Update 2 scenes*, or *Create 2 scenes, update 2* —
-and asks first, in the same words. Nothing is ever deleted, and a chapter with no beats cannot press it.
+The `Beats` field is what a chapter's scenes are read from where the scenes have no words of their own,
+and an imported outline still makes one scene per beat (see [Importing an
+outline](#importing-an-outline)). Planning the scenes themselves is the chapter workspace's first step,
+below.
 
 ### The scenes above the editor
 
@@ -643,17 +639,23 @@ already written in a scene is never touched.
 
 ### The outline, the scenes, then the draft
 
-The panel is laid out in the order the work is done, as two numbered steps. **1**, under the outline,
-is **Create scenes**. The scenes that outline has made are listed beneath it, each with an editable
-title and an editable line for what happens in it, saved onto the scene as soon as it is changed: the
-beats can be read back and corrected where they are, rather than only in the strip above the editor.
-**2** holds **Draft** and its **Cancel**, and its line says what the draft will write before it is
-pressed. A chapter with no beats yet explains what the first step is waiting for instead of leaving a
-dead button.
+The panel is laid out in the order the work is done, as three numbered steps. **1** is **Generate
+scenes**: the AI reads the story bible, the chapter's own plan and the chapter before it, and decides
+how many scenes the chapter needs rather than making one per beat. The button says what it will do
+(*Generate scenes*, or *Generate scenes again* when the chapter already holds some) and asks before it
+replaces them, in the same words; **Stop** ends a plan that is still running, and the line under the
+button says what it is doing. **2** lists what that plan made, under **The chapter's scenes**, each with
+an editable title and an editable line for what happens in it, saved onto the scene as soon as it is
+changed, with a **Delete** for a scene the plan should not have made. **3** holds the chapter draft and
+its **Cancel**, and its button says what it will write before it is pressed. A
+chapter with no scenes yet explains what the first step is waiting for instead of leaving a dead button.
+
+The chapter's own text sits in the workspace above the editor, under its scenes: the prose a draft made
+of them, and the writer's to edit from there on.
 
 ### Drafting the chapter from its scenes
 
-**Draft**, in the second step of the Chapter outline panel, writes the prose of a chapter from
+The chapter draft, in the third step, writes the prose of a chapter from
 its scenes, one scene at a time. Each scene supplies the beat it plays — its own summary, or its title
 when it has none — so the scenes stay the source of the prose and the outline stays what it was.
 
@@ -666,7 +668,7 @@ ones around them, and a second press with nothing left to write says so rather t
 Each scene is written with the chapter so far ahead of it, so scene two knows what scene one did, and
 with the chapter's own plan from the outline — its goal and obstacle, its beats, its length and POV
 reminder — so every scene serves the chapter the bible described. The cast and the world on file ride
-with it too, the way they do with a single beat (see [The story bible in every
+with it too, the way they do with the chapters it was planned into (see [The story bible in every
 passage](#the-story-bible-in-every-passage)).
 Prompts change as the chapter grows, and it is the tail of the chapter that rides along, so a long
 chapter does not send itself whole. The prose lands in the scene itself, the way a scene written by
@@ -679,7 +681,8 @@ in **AI Configuration → Model per feature**.
 `tests/unit-outline-csv.js` covers the block in both directions, the scene titles and the POV reading,
 `tests/unit-outline-manager.js` covers the scene plan, and `tests/ui-outline-csv.js` covers the two Main
 Menu entries, the beat-to-scene import, the update in place and the chapter outline fields.
-`tests/ui-chapter-scenes.js` covers Create scenes and the editable strip, and
+`tests/ui-chapter-scenes.js` covers planning the scenes from the bible, the editable rows, the chapter's
+text and a row that drops its scene, and
 `tests/unit-chapter-draft.js` and `tests/ui-chapter-draft.js` cover the plan of a chapter draft, the
 prompts it sends and the scene-by-scene write.
 
@@ -789,8 +792,8 @@ asked for.
 
 Every step the app asks the model for has a default instruction, and they all live in one module,
 `src/modules/instructions.js`: the prose prompt's role, voice note and rules, the point-of-view
-mechanisms, the restated passage block and the length line, the scene and chapter summaries, the
-brainstorm, the workshop chat prompt, the draft feedback prompt, the story bible's standing rule, and
+mechanisms, the restated passage block and the length line, the scene and chapter summaries, the scene
+plan, the workshop chat prompt, the draft feedback prompt, the story bible's standing rule, and
 the rewrite styles. A feature keeps what is its own — which parts a prompt carries, the order they go
 in, how an answer is read back — and takes the words from there. The point is that the app's own voice
 can be read in one sitting and changed without hunting through five modules for the sentence that
@@ -832,15 +835,20 @@ default custom instruction no longer asks for something "vivid and polished"; it
 what each sentence means in the fewest words, sharpen the verbs, replace anything general with the
 concrete thing it stands for, and keep the voice.
 
-**Brainstorm lines.** "Five different directions" on its own gets five variations on the first idea, so
-the ask names the lines a card may take: something the character does physically, something they say and
-what it costs them, something they notice for the first time, a choice and what it closes off, and
-someone or something outside the scene interrupting it. Five cards are asked for by default, since three
-rarely span those lines.
+**Scene planning.** How many scenes a chapter needs is the model's to decide, so the ask names no count:
+it says to work the number out from what the chapter has to do, using the story bible and the chapter's
+own plan — a chapter that turns twice needs a scene for each turn, a chapter that is one conversation is
+one scene — and not to pad the count or crush the chapter to fit a smaller one. A scene is one place and
+one stretch of time carrying one thing that changes: a decision, a discovery, a reversal or a cost. Each
+gets a title of three to six words that names the moment rather than the subject ("The bell rings", not
+"Tension"), and a beat of one or two sentences saying who is in it, what they want and what changes by
+the end. The answer is JSON alone, in a shape the app reads entry by entry, so a sentence of the model's
+own becomes a scene that is not one.
 
 **One temperature per step.** Prose wants room to surprise; a read of the draft wants the same answer
 twice. Each feature in AI Settings names the temperature it is asked at — 0.9 for draft writing and a
-chapter draft, 0.8 for the workshop chat, 0.3 for draft feedback, 0.2 for summaries — and the slider on
+chapter draft, 0.8 for the workshop chat, 0.4 for the scene plan, 0.3 for draft feedback, 0.2 for
+summaries — and the slider on
 its row gives that feature a value of its own. The app-wide slider remains, and moving it sets every
 step, which is what a writer reaching for it means. Nothing is sent at all when "Use model's default
 settings" is on.
@@ -851,9 +859,10 @@ temperatures and the app-wide slider setting them all.
 
 ## Prompt size and the context budget
 
-A prompt is assembled from the scene, the story details, the story bible, the references the beat pulls
-in and the beat itself, and the app says how big it is before it goes out. Once the writer stops typing,
-a line under the beat input gives the size of the prompt that beat would send — `≈8,400 tokens · 7,100
+A prompt is assembled from the system prompt, the scene, the story details, the story bible, the
+references the beat pulls in and the beat itself, and the app says how big it is before it goes out. A
+moment after the scene's own beat or the Context Panel changes, a line in the editor toolbar gives the
+size of the prompt the chapter draft would send for the scene on screen — `≈8,400 tokens · 7,100
 words` — and **Preview Prompt** opens the same prompt in full.
 
 The preview panel shows the size against the budget, a row per part of the prompt with what it costs
@@ -861,8 +870,9 @@ in words, its estimated tokens and its share of the whole, which prose prompt wa
 text exactly as the model receives it, system prompt first. **Copy** takes the whole prompt.
 
 The parts are split into the request — the system prompt, the scene being written, the prose prompt,
-the story details, the story bible and the beat, none of which the app will ever give up — and the
-reference material: previous scenes, compendium references, and the chapter written so far.
+the story details, the story bible, how to write this passage and the beat, none of which the app will
+ever give up — and the reference material: previous scenes, compendium references, and the chapter
+written so far.
 **Scene Options → Generation Settings** holds a **Prompt budget** and **Trim context to fit the
 budget**. With trimming
 on, reference material is given up in that order — previous scenes first, then compendium references,
@@ -873,9 +883,11 @@ the AI settings and are never sent to the provider.
 that will receive the prompt: 500,000 tokens for Claude Sonnet 5.5, 525,000 for GPT-6.2 Sol, 524,288
 for Gemini, and 8,192 for the original gpt-4, which takes far less than any of them. Half leaves room
 for the answer the model is asked to write and slack for the size estimate being rough, and it is what
-makes the number mean the same thing on a small model and on a million-token one. The writing
-feature's model sets a beat's budget and the drafting feature's model sets a chapter draft's, so a
-feature pointed at its own provider is measured for it. The line under the switch names the model in
+makes the number mean the same thing on a small model and on a million-token one. Each feature's own
+model sizes its prompts — the drafting feature's model a chapter draft, the scene planning feature's
+model the plan, the writing feature's model a rewrite — so a feature pointed at its own provider is
+measured for it, and the size line in the editor toolbar follows the chapter draft. The line under the
+switch names the model in
 charge and what half its window comes to, and the prompt preview repeats it beside the size.
 
 The windows are the ones the providers publish for the models the app offers, matched on the model id,
@@ -893,7 +905,7 @@ budget after trimming is reported as over, and the writer decides what to do abo
 `tests/unit-model-budgets.js` covers the windows, the share of one a prompt may use and the fallback
 for a model with no known window, `tests/gen-buildPrompt.js` covers the parts of a built prompt, how
 trimming changes it and the budget it is sized against, `tests/ui-context-budget.js` covers the size
-line beside the beat and the preview panel, and `tests/ui-model-budget.js` covers the switch, each
+line in the editor toolbar and the preview panel, and `tests/ui-model-budget.js` covers the switch, each
 feature's own model, the prompt preview's budget line and the fallback. `tests/unit-ai-tasks.js`
 covers the provider lists: that no picker offers a model its provider has retired, that every model a
 picker offers has a window here, and that a saved retired model is read as the one that replaced it.
@@ -901,7 +913,7 @@ picker offers has a window here, and that a saved retired model is read as the o
 ## Suggested context for a beat
 
 Context reaches a prompt in three ways the writer sets up by hand: ticking it in the **Context Panel**,
-writing `@name` or `#scene` in the beat, or marking a compendium entry as always sent. The panel's
+writing `@name` or `#scene` in a scene's beat, or marking a compendium entry as always sent. The panel's
 **Suggested for this beat** list adds a fourth way that only ever offers. It reads the beat and the
 scene the beat belongs to, and puts the entries and scene summaries that look like they belong in the
 prompt at the top of the panel, one click each to include.
@@ -974,41 +986,33 @@ reads and stopping a read, and `tests/ui-draft-feedback.js` covers the panel, th
 the checklist, a pass setting it, the writer's note and the bible going out with the read, and the two
 ways a read is stopped.
 
-## Brainstorm cards for a beat
+## Planning a chapter's scenes
 
-**Brainstorm**, beside the beat box, asks for a few different things that could happen next and puts
-each one in a strip that opens above the beat box, as a card: a short name and the move itself. The
-cards arrive as the answer is written, so the first one is readable before the last one exists, and the
-strip floats over the editor rather than pushing the buttons under the beat box off the screen.
+**Generate scenes**, the first step of the chapter panel, asks the model to break a chapter into the
+scenes it is written as, and the count is the model's to decide: the ask names no number, and says to
+work it out from what the chapter has to do, judging from the story bible and the chapter's own plan. A
+chapter that turns twice gets a scene for each turn; a chapter that is one conversation is one scene.
+Once the chapter holds scenes the button reads **Generate scenes again**, and it asks before it replaces
+them, in the same words, naming what the chapter holds and the prose written in it. **Stop** ends a plan
+that is still running, and the line under the button says what it is doing, then what it planned.
 
-- **Use this** puts a card in the beat box. The move can then be edited, and **Generate Text** writes
-  from it like any other beat.
-- **The beat the writer had** is kept: **Put my beat back** returns it, and stays on offer until it is
-  used. Clicking a card that is already in the beat box changes nothing.
-- **Regenerate** asks again, telling the model which moves have already been offered, so the second
-  answer is not the first one repeated.
-- **Moves** asks for three cards or five, five by default, and the choice is kept with the rest of the
-  AI settings.
-- **Cancel** stops a run and keeps the cards that already arrived; **Hide** closes the strip and keeps
-  them for the button to bring back.
+A run reads the story bible — the cast, the world and this chapter's own plan — and the chapter before
+it, whose summary and closing prose go in, so the first scene of a sequel chapter starts where the last
+one left off. The beats are left out when a plan is written again: on a regeneration those beats are the
+previous run's own answer, and handing them back would return the same scenes. The answer is read as
+JSON, promised as `{"scenes": [{"title": ..., "beat": ...}]}` and read loosely, so a model that answers
+with the list alone, or pads it with prose, is still read for the scenes it has; one answer may make at
+most 24.
 
-A run reads what a generation from the beat reads: the scene's title, point of view and summary, the
-story synopsis and genre, the story bible ([the cast, the world and the chapter's
-plan](#the-story-bible-in-every-passage)), and the end of the scene's prose, which is where the next move
-has to start from. The lines a card may take are named in the ask — something the character does
-physically,
-something they say and what it costs them, something they notice for the first time, a choice and what
-it closes off, and an interruption from outside the scene — so five cards are not one idea in five hats;
-`five different directions` on its own mostly returns variations on the first thing the model thought
-of. The cards are asked for in blocks of `NAME:` and `MOVE:` lines separated by a blank line, so one
-can be shown as soon as it is complete; an answer written as a numbered list instead is read as cards
-too. A card is capped in length rather than cut off mid-sentence, and an answer with no moves in it says
-so rather than leaving a blank strip. Nothing is written into the scene: a card is a suggestion until
-the writer generates from it. The cards use the **Draft writing** provider and model.
+Each scene then sits in the chapter panel's list and in the strip above the editor as a row with an
+editable title and an editable beat, saved onto the scene, and a **Delete** for a scene the plan should
+not have made. The scenes use the **Scene planning** provider and model, at a temperature of 0.4: a plan
+wants less surprise than prose.
 
-`tests/unit-beat-brainstorm.js` covers the prompt, the cards read out of a half-written answer, what a
-run reads, and stopping one, and `tests/ui-brainstorm.js` covers the strip, the streamed cards, using
-one, regenerating, the count, and Cancel and Hide.
+`tests/unit-scene-planner.js` covers the prompt, the scenes read out of an answer in either shape, the
+cap on how many one answer may make, what a regeneration leaves out, and the replace that asks first;
+`tests/ui-chapter-scenes.js` covers the button, the plan landing on the chapter, the editable rows, the
+chapter's own text and a row that drops its scene.
 
 ## Updates
 
@@ -1059,26 +1063,26 @@ What is working now:
 - Compendium/worldbuilding, each half opened as a page of its own with an address that Back leaves
 - Character and worldbuilding CSV import and export, imported at the step that writes each sheet
 - Chapter outline CSV import and export
-- A chapter's own outline: its beats and scene titles, **Create scenes**, the scenes the outline made listed in the panel with an editable title and beat, and the editable scene rows above the editor
-- A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder
-- Actions that say what they are doing: the beat panel leads with one row of buttons, its line names the key that is missing and links to AI Settings, a click that cannot start says why in the panel rather than doing nothing, and the line answers for the provider switched to without a reload
+- A chapter's own outline: its beats and scene titles, **Generate scenes** planning the chapter's scenes from the story bible, the scenes listed in the panel with an editable title and beat, and the editable scene rows above the editor
+- A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text
+- Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing
 - Prose prompts that say what to do: the point of view written out as its rule, the writer's own voice read from the scene, six rules for the passage, and the rules restated immediately before the beat
-- The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the brainstorm, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
+- The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the scene plan, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
 - A workshop chat prompt that talks like a story consultant rather than a supportive assistant, and a labelled block of story material that is reference rather than a request
 - A story bible system prompt that says why the format is the format, and block steps told to keep the notes' names and details and invent only what the story needs
-- One temperature per step: 0.9 for prose, 0.8 for the chat, 0.3 for draft feedback and 0.2 for summaries, each with a slider of its own, and the app-wide slider setting them all
+- One temperature per step: 0.9 for prose, 0.8 for the chat, 0.4 for the scene plan, 0.3 for draft feedback and 0.2 for summaries, each with a slider of its own, and the app-wide slider setting them all
 - Summaries with an instruction of their own when the project has no summary prompt, and the scene's own first sentences when there is no AI to call
-- Prompt size and the context budget: the size line beside the beat, the part-by-part preview, and trimming the reference material to fit
+- Prompt size and the context budget: the size line in the editor toolbar, the part-by-part preview, and trimming the reference material to fit
 - Prompt budgets that follow the model: half the context window of the model each feature runs on, with the writer's own number for a model with no known window
 - Model lists that keep up with the providers: each picker offers only models its provider still serves, and a saved model that has been retired moves on to the model that replaced it
-- Suggested context for a beat: the entries and scene summaries a beat probably needs, offered in the Context Panel with a reason and one click to include
+- Suggested context for a beat: the entries and scene summaries a scene's beat probably needs, offered in the Context Panel with a reason and one click to include
 - Feedback on a draft: notes on the scene or its chapter against a checklist of eight things, each one quoting the prose, with passes (line, dialogue, copy, reader lens), a note saying what the writer was trying for, Copy and Cancel
-- Brainstorm cards for a beat: five different kinds of turn offered as click-to-use cards under the beat, with Regenerate, a three-or-five choice, and the writer's own beat kept
+- Scene planning for a chapter: the AI decides how many scenes a chapter needs from the story bible, the chapter's own plan and the chapter before it, and lands them as editable rows
 - Project loading that holds up as a project grows: the chapters, scenes and prose of a project are read in a few requests rather than one per row, and startup no longer reads every scene
 - Braindump, story synopsis, genre, style, style examples and banned words, and their place in the prompt context
 - Rewrite with named styles: Tighter, More descriptive and Show, don't tell, each saying how long its answer should run, a custom instruction, the saved prompts, the prompt the modal will send, the marked changes before accepting, and Retry
 - Find and replace in the open scene: match case, whole word, Prev and Next, Replace and Replace all, each one saved
-- Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them, and the bible riding with the writing afterwards: the cast, the world and the chapter's own plan in every passage, every scene a chapter draft writes, every set of brainstorm cards, every rewrite and every read of a draft, and the cast and the world in every workshop chat message
+- Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them, and the bible riding with the writing afterwards: the cast, the world and the chapter's own plan in every passage, every set of scenes a chapter is planned into, every scene a chapter draft writes, every rewrite and every read of a draft, and the cast and the world in every workshop chat message
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

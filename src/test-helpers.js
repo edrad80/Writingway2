@@ -56,15 +56,11 @@
             return false;
         };
 
-        window.__test.triggerGenerate = async function (beat) {
+        window.__test.generateChapterScenes = async function () {
             const app = window.__test.getApp();
-            if (!app) throw new Error('app not ready');
-            app.beatInput = beat || app.beatInput || '';
-            if (typeof app.generateFromBeat === 'function') {
-                await app.generateFromBeat();
-                return true;
-            }
-            return false;
+            if (!app || typeof app.generateChapterScenes !== 'function') return false;
+            await app.generateChapterScenes();
+            return true;
         };
 
         window.__test.callSave = async function () {

@@ -47,6 +47,12 @@
 
             // Normalize orders and reload chapters
             await app.normalizeAllOrders();
+
+            // The chapter is the one in hand: a chapter just made offers Generate
+            // scenes, which needs a chapter open rather than a scene.
+            if (typeof app.openChapterWorkspace === 'function') {
+                await app.openChapterWorkspace(chapter.id);
+            }
         },
 
         /**

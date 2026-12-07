@@ -41,8 +41,10 @@ async function openProject(page) {
         const first = await window.__test.seedScene(project.id, chapter.id, 'First scene');
         const second = await window.__test.seedScene(project.id, chapter.id, 'Second scene');
         await db.content.update(first.id, { text: 'Manuscript.' });
-        await window.__test.getApp().openProject(project.id);
+        // The AI is ready before the project is opened the way it is at startup:
+        // the scene the project opens on is measured as it arrives.
         window.__test.getApp().aiStatus = 'ready';
+        await window.__test.getApp().openProject(project.id);
         return { project, chapter, first, second };
     });
 }

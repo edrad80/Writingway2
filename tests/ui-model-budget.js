@@ -8,14 +8,24 @@ const { run, openProject } = require('./browser-fixture');
 const LINE = '.budget-line';
 const FIELD = 'label:has-text("PROMPT BUDGET") input';
 const FOLLOW = 'label:has-text("Follow the model") input';
-const SIZE = '.beat-size-row .beat-size';
-const DETAILS = '.beat-size-details';
+const SIZE = '.prompt-size';
+const PREVIEW = '.editor-tools button:has-text("Preview Prompt")';
 const MODAL = '.prompt-preview-modal';
+
+// The beat the draft writes from is the scene's own, saved on it the way the strip
+// above the editor saves an edit.
+const setBeat = (page, beat) => page.evaluate(async value => {
+    const app = window.__test.getApp();
+    const scene = app.currentScene;
+    await db.scenes.update(scene.id, { summary: value, modified: new Date(), updatedAt: Date.now() });
+    scene.summary = value;
+    app.schedulePromptSize();
+}, beat);
 
 const line = async page => (await page.locator(LINE).textContent()).trim();
 
-// The budget the app would size the beat's prompt against, and the feature that
-// decides it: the prose prompt belongs to the writing feature, a chapter draft to
+// The budget the app would size a prompt against, and the feature that decides it:
+// a passage written on its own belongs to the writing feature, a chapter draft to
 // its own.
 const built = (page, extra) => page.evaluate(async passed => {
     const app = window.__test.getApp();
@@ -81,41 +91,50 @@ run(async page => {
     // The line beside the beat is measured against that number, and the preview
     // panel says where it came from.
     await showSceneOptions(page, false);
-    await page.locator('.beat-input').fill('Sable counts the accounts twice.');
-    await page.waitForFunction(() => !!window.__test.getApp().promptSize);
+    await setBeat(page, 'Sable counts the accounts twice.');
+    await page.waitForFunction(() => {
+        const report = window.__test.getApp().promptSize;
+        return !!report && report.limit === 500000;
+    });
     assert.equal(await page.evaluate(() => window.__test.getApp().promptSize.limit), 500000,
         'the size line reports against the model\'s window');
     assert.ok((await page.locator(SIZE).textContent()).startsWith('≈'),
         'and it still reads as a size');
-    await page.locator(DETAILS).click();
+    await page.locator(PREVIEW).click();
     await page.waitForSelector(MODAL);
     assert.equal((await page.locator(`${MODAL} .prompt-preview-budget`).textContent()).trim(),
         "Budget: 500,000 tokens, half of claude-sonnet-5-5's 1,000,000-token window.");
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => window.__test.getApp().showPromptPreview === false);
 
-    // Each feature follows the model it will send its prompt to.
+    // Each feature follows the model it will send its prompt to. The line beside
+    // the editor sizes the chapter draft's prompt, so it follows the drafting
+    // model: changing another feature's model leaves it where it was.
     await showSceneOptions(page, true);
-    await choose(page, 'openai', 'gpt-6.2-sol', 'writing');
-    await settled(page, '525,000 tokens');
-    assert.equal(await line(page),
-        'Prompts follow gpt-6.2-sol (a 1,050,000-token window): half of it, 525,000 tokens.');
-    assert.equal((await built(page)).limit, 525000, 'the beat follows the writing model');
     await choose(page, 'google', 'gemini-3.8-flash', 'drafting');
+    await settled(page, '524,288 tokens');
+    assert.equal(await line(page),
+        'Prompts follow gemini-3.8-flash (a 1,048,576-token window): half of it, 524,288 tokens.');
     assert.equal((await built(page, { task: 'drafting' })).limit, 524288,
-        'and a chapter draft follows the drafting model, which takes 1,048,576 tokens');
-    assert.equal((await built(page)).limit, 525000, 'while the beat is unchanged');
+        'the chapter draft follows its own model, which takes 1,048,576 tokens');
+    await choose(page, 'openai', 'gpt-6.2-sol', 'writing');
+    assert.equal((await built(page)).limit, 525000,
+        'while a passage written on its own follows the writing model');
+    assert.equal(await line(page),
+        'Prompts follow gemini-3.8-flash (a 1,048,576-token window): half of it, 524,288 tokens.',
+        'and the line, which belongs to the draft, is unchanged');
+    assert.equal((await built(page, { task: 'drafting' })).limit, 524288, 'and so is the draft');
 
     // A model with no window in the table is not guessed at: the writer's number
     // is used and the line says why.
-    await choose(page, 'custom', 'a-model-from-next-year', 'writing');
+    await choose(page, 'custom', 'a-model-from-next-year', 'drafting');
     await settled(page, 'is not known');
     assert.equal(await line(page),
         'a-model-from-next-year\'s context window is not known, so prompts use the 6,000 tokens you set.');
     await page.locator(FIELD).waitFor({ state: 'visible' });
     assert.equal(await page.locator(FIELD).isVisible(), true, 'so the number is the writer\'s again');
     assert.equal(await page.locator(FIELD).inputValue(), '6000', 'and it is the number the line names');
-    assert.deepEqual(await built(page),
+    assert.deepEqual(await built(page, { task: 'drafting' }),
         { limit: 6000, tokens: 6000, source: 'unknown', model: 'a-model-from-next-year' });
 
     // AI Settings names the window beside the model it belongs to.
@@ -218,10 +237,13 @@ run(async page => {
     assert.deepEqual(restored, { follow: false, budget: 2500, model: 'claude-sonnet-5-5' },
         'the saved switch and number come back, and a retired model as the one that replaced it');
 
-    // Switching it back on puts the model in charge again.
+    // Switching it back on puts the model in charge again. The line follows the
+    // draft's model, so the draft is given a model whose window is known.
+    await choose(page, 'anthropic', 'claude-sonnet-5-5', 'drafting');
     await page.locator(FOLLOW).check();
     await settled(page, 'Prompts follow');
-    assert.equal((await built(page)).limit, 500000);
+    assert.equal((await built(page, { task: 'drafting' })).limit, 500000);
+    assert.equal((await built(page)).limit, 500000, 'and the writing model still sizes its own prompt');
 
     // On a phone the line and the number to set still fit the panel.
     await page.setViewportSize({ width: 390, height: 800 });

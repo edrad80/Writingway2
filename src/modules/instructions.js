@@ -1,10 +1,10 @@
 // What the app asks each AI step for, in one place.
 //
 // A step that has no prompt of the author's own uses the wording here: the prose
-// prompt, the summaries, the brainstorm, the workshop chat, the draft feedback and
-// the rewrite styles. Keeping it in one module means the app's own instructions can
-// be read in one sitting, compared with each other, and changed without hunting
-// through the features that send them.
+// prompt, the scenes a chapter is broken into, the summaries, the workshop chat,
+// the draft feedback and the rewrite styles. Keeping it in one module means the
+// app's own instructions can be read in one sitting, compared with each other, and
+// changed without hunting through the features that send them.
 //
 // Every instruction follows the same rule: name the thing to do rather than the
 // quality to reach for. "End on a concrete action or image" is something a model
@@ -85,25 +85,40 @@
         SUMMARY_ASK: 'Please summarize the following scene text:',
         CHAPTER_SUMMARY_ASK: 'Please create a cohesive chapter summary from these scene summaries:',
 
-        // ---------------------------------------------------------- brainstorm
-        BRAINSTORM_SYSTEM: 'You are a story consultant inside a writing app. You answer only in the ' +
-            'format you are asked for: one block of two lines per suggestion, and nothing else. No ' +
-            'preamble, no numbering, no headings, and never an explanation of your reasoning.',
+        // --------------------------------------------------------------- scenes
+        // The step between the story bible and the prose: breaking a chapter into
+        // the scenes it is written as. How many scenes a chapter needs is the
+        // model's to decide, so the rules say what makes a scene worth being one
+        // rather than how many to produce.
+        SCENES_SYSTEM: "You are the author's co-writer on this story. You break a chapter into the " +
+            'scenes it is written as, and you answer with JSON alone: no prose, no notes, no ' +
+            'explanation.',
 
-        // What the model is asked for, and the kinds of turn it may take. Naming the
-        // lines is what keeps five cards from being one idea in five hats: asked for
-        // "five different directions", a model usually returns five variations on
-        // the first thing it thought of.
-        BRAINSTORM_INTRO: 'The writer is deciding what happens next in a scene. Different things could ' +
-            'happen;',
-        BRAINSTORM_ASK: many => `propose ${many} of them, each one taking a different line from these:`,
-        BRAINSTORM_AXES: [
-            'something the character does, physically, that changes the situation',
-            'something the character says, and what it costs them to say it',
-            'something the character notices that they had not noticed before',
-            'a choice the character makes, and what it closes off',
-            'something or someone outside the scene interrupting it'
+        SCENES_RULES: [
+            'Decide the number of scenes the chapter needs from what it has to do, worked out from ' +
+                'the story bible and the chapter\'s own plan. A chapter that turns twice needs a ' +
+                'scene for each turn; a chapter that is one conversation is one scene.',
+            'Do not pad the count and do not crush the chapter to fit a smaller number. Most ' +
+                'chapters need between three and eight scenes.',
+            'A scene is one place and one stretch of time, carrying one thing that changes: a ' +
+                'decision, a discovery, a reversal or a cost.',
+            'Give each scene a title of three to six words that names the moment rather than the ' +
+                'subject ("The bell rings", not "Tension").',
+            'Write each scene\'s beat as one or two sentences of what happens in it, in the present ' +
+                'tense, saying who is in it, what they want and what changes by the end of it.',
+            'Put the scenes in the order the chapter tells them, so each one sets up the next, and ' +
+                'so the last one leaves the chapter\'s question open rather than answering it.',
+            'Answer with the JSON alone. The app reads it line by line: anything else you write ' +
+                'becomes a scene that is not one.'
         ],
+
+        SCENES_SHAPE: 'Answer in this shape, and nothing else:\n' +
+            '{"scenes": [{"title": "The bell rings", "beat": "..."}]}',
+
+        SCENES_PLAN_LABEL: 'THE CHAPTER\'S PLAN:',
+        SCENES_BEFORE_LABEL: chapter => `THE CHAPTER BEFORE THIS ONE ("${chapter}"), which these ` +
+            'scenes follow on from:',
+        scenesAsk: title => `Break "${title}" into the scenes it is written as.`,
 
         // ------------------------------------------------------------ workshop
         WORKSHOP_SYSTEM: [

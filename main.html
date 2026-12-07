@@ -42,12 +42,10 @@
     <script defer src="src/modules/model-budgets.js"></script>
     <!-- Prompt size and what may be given up to fit the budget -->
     <script defer src="src/modules/context-budget.js"></script>
-    <!-- Context a beat probably needs but does not name -->
-    <script defer src="src/modules/beat-suggestions.js"></script>
+    <!-- A chapter's scenes, planned from the story bible -->
+    <script defer src="src/modules/scene-planner.js"></script>
     <!-- Notes on a draft, against a checklist -->
     <script defer src="src/modules/draft-feedback.js"></script>
-    <!-- A few alternative next moves for a beat, as cards -->
-    <script defer src="src/modules/beat-brainstorm.js"></script>
     <script defer src="src/generation.js"></script>
     <script defer src="src/prompts.js"></script>
     <script defer src="src/ai.js"></script>
@@ -520,14 +518,7 @@
                     </div>
 
                     <!-- Editor -->
-                    <div class="editor-container" x-data="{ beatSplitterDragging: false }"
-                    @mouseup.window="beatSplitterDragging = false" @mousemove.window="if (beatSplitterDragging) {
-                        const container = $el;
-                        const rect = container.getBoundingClientRect();
-                        const y = $event.clientY - rect.top;
-                        const newHeight = rect.height - y;
-                        beatPanelHeight = Math.max(150, Math.min(600, newHeight));
-                    }">
+                    <div class="editor-container">
                     <div class="editor-header">
                         <div class="editor-header-row"
                             style="display:flex;justify-content:space-between;align-items:center;width:100%;">
@@ -588,6 +579,79 @@
                             :class="{ 'btn-primary': showFindReplace }"
                             title="Find and replace in this scene (Ctrl+F)">Find
                         </button>
+
+                        <!-- The prompt this scene's passage is written from: how big it
+                             is, the way to read it, and the tools a passage needs less
+                             often. See src/modules/context-budget.js -->
+                        <div class="editor-tools">
+                            <span class="prompt-size" x-show="promptSizeBusy || promptSizeText" x-cloak
+                                :class="'prompt-size-' + promptSizeTone()"
+                                x-text="promptSizeBusy ? 'Measuring the prompt…' : promptSizeText"></span>
+                            <button @click="previewPrompt()" class="btn btn-secondary"
+                                title="See the exact prompt the chapter draft writes this scene from, and what it costs">Preview
+                                Prompt
+                            </button>
+                            <button class="btn btn-secondary beat-more-toggle" @click="showBeatMore = !showBeatMore"
+                                :aria-expanded="showBeatMore ? 'true' : 'false'">More actions
+                            </button>
+                            <div class="beat-more-actions" x-show="showBeatMore" @click.outside="showBeatMore = false"
+                                x-cloak>
+                                <label class="beat-more-prompt">
+                                    <span>Prose prompt</span>
+                                    <select x-model="selectedProsePromptId"
+                                        @change="saveSelectedProsePrompt(selectedProsePromptId)"
+                                        title="The prose prompt the passage is written with">
+                                        <option value="">Default (fallback)</option>
+                                        <template x-for="pr in prompts.filter(p => p.category === 'prose')" :key="pr.id">
+                                            <option :value="pr.id" x-text="pr.title"></option>
+                                        </template>
+                                    </select>
+                                </label>
+                                <div class="beat-more-item">
+                                    <button class="btn btn-secondary" @click="showSpecialChars = !showSpecialChars"
+                                        title="Insert special character"
+                                        :disabled="!currentScene || showMarkdownPreview">Special Characters</button>
+                                    <div class="beat-more-menu" x-show="showSpecialChars"
+                                        @click.outside="showSpecialChars = false" x-cloak>
+                                        <div class="beat-more-title">Insert special character</div>
+                                        <button @click="insertSpecialChar('—')" class="special-char-btn">Em dash — (long
+                                            dash)</button>
+                                        <button @click="insertSpecialChar('–')" class="special-char-btn">En dash –
+                                            (short dash)</button>
+                                        <button @click="insertSpecialChar('\u00A0')"
+                                            class="special-char-btn">Non-breaking space</button>
+                                        <button @click="insertSpecialChar('«')" class="special-char-btn">French quote «
+                                            (opening)</button>
+                                        <button @click="insertSpecialChar('»')" class="special-char-btn">French quote »
+                                            (closing)</button>
+                                        <button @click="insertSpecialChar('„')" class="special-char-btn">Low-high quote
+                                            „ (opening)</button>
+                                        <button @click="insertSpecialChar('&quot;')" class="special-char-btn">Low-high
+                                            quote " (closing)</button>
+                                        <button @click="insertSpecialChar('‘')" class="special-char-btn">Single quote
+                                            ' (opening)</button>
+                                        <button @click="insertSpecialChar('’')" class="special-char-btn">Single quote
+                                            ' (closing)</button>
+                                        <button @click="insertSpecialChar(')')" class="special-char-btn">)</button>
+                                        <button @click="insertSpecialChar('…')" class="special-char-btn">Ellipsis
+                                            …</button>
+                                        <button @click="insertSpecialChar('\u2003')" class="special-char-btn">Em space
+                                        </button>
+                                        <button @click="insertSpecialChar('\u2002')" class="special-char-btn">En space
+                                        </button>
+                                        <button @click="insertSpecialChar('\u2009')" class="special-char-btn">Thin space
+                                        </button>
+                                        <div class="beat-more-tip">Tip: type -- for em dash (—)</div>
+                                    </div>
+                                </div>
+                                <button class="btn btn-secondary" @click="loadPromptHistory(); showPromptHistory = true"
+                                    title="View Prompt History">Prompt History</button>
+                                <button class="btn btn-secondary" @click="showSceneOptions = !showSceneOptions"
+                                    title="Scene options">Scene Options</button>
+                                <button class="btn btn-secondary" @click="showContextPanel = !showContextPanel"
+                                    title="Context Panel">Context Panel</button>
+                            </div>
+                        </div>
 
                         <div x-show="saveNotice" x-cloak
                             style="font-size:12px;font-weight:600;margin-left:8px;"
@@ -673,11 +737,16 @@
                                     </div>
                                 </template>
 
-                                <template x-if="currentScene">
+                                <template x-if="currentScene || openChapter()">
                                     <div style="position:relative;height:100%;display:flex;flex-direction:column;">
-                                        <!-- The chapter's scenes, above the prose: a scene's title and the
-                                             beat it plays can be edited here, and save onto the scene -->
-                                        <div class="chapter-scene-strip" x-show="openChapter()" x-cloak>
+                                        <!-- The chapter: its scenes above, then the chapter's own
+                                             text. A scene's title and the beat it plays are edited
+                                             here and save onto the scene; the beats are what the
+                                             chapter is written from, and the box below is the
+                                             chapter as one piece of prose.
+                                             Scenes: src/modules/scene-planner.js -->
+                                        <div class="chapter-scene-strip" x-show="openChapter()" x-cloak
+                                            x-effect="syncChapterText(openChapter())">
                                             <div class="chapter-scene-strip-head">
                                                 <span class="chapter-scene-strip-title"
                                                     x-text="(openChapter() || {}).title || 'This chapter'"></span>
@@ -685,10 +754,13 @@
                                                     x-text="openChapterSceneCount()"></span>
                                                 <span class="chapter-scene-strip-status" x-text="sceneStripStatus"></span>
                                                 <button type="button" class="btn btn-secondary chapter-scenes-make"
-                                                    @click="createChapterScenes('editor')"
+                                                    @click="generateChapterScenes('editor')"
                                                     :disabled="!chapterScenesReady('editor')"
                                                     :title="chapterScenesHint('editor')"
                                                     x-text="chapterScenesLabel('editor')"></button>
+                                                <button type="button" class="btn btn-secondary chapter-scenes-stop"
+                                                    x-show="chapterScenesBusy" x-cloak
+                                                    @click="cancelChapterScenes()">Stop</button>
                                             </div>
                                             <div class="chapter-scene-strip-rows">
                                                 <template x-for="scene in openChapterScenes()" :key="scene.id">
@@ -702,7 +774,7 @@
                                                             x-model="scene.summary" @change="saveSceneRow(scene)"
                                                             placeholder="The beat this scene plays"
                                                             aria-label="The beat this scene plays"
-                                                            title="The beat this scene plays"></textarea>
+                                                            title="The beat this scene plays: the chapter is written from it. Name a compendium entry as @[Title] or another scene as #[Title] to write with them."></textarea>
                                                         <span class="chapter-scene-strip-words"
                                                             x-text="`${scene.wordCount || 0} words`"></span>
                                                         <button type="button" class="chapter-scene-strip-remove"
@@ -711,7 +783,18 @@
                                                     </div>
                                                 </template>
                                             </div>
-                                            <!-- The chapter's prose, written from the scenes above it -->
+                                            <p class="chapter-scene-plan" x-show="scenePlanStatus" x-cloak
+                                                :class="scenePlanTone ? 'scene-plan-' + scenePlanTone : ''"
+                                                x-text="scenePlanStatus"></p>
+                                            <!-- The chapter as one piece of prose: written from the
+                                                 scenes when the chapter is generated, and the
+                                                 writer's to edit from there on. -->
+                                            <label class="chapter-text-label" for="chapterText">The chapter's text</label>
+                                            <textarea id="chapterText" class="chapter-text" rows="6"
+                                                x-model="chapterText" @input="onChapterTextInput()"
+                                                @change="saveChapterText()"
+                                                aria-label="The chapter's text"></textarea>
+                                            <!-- Generating the chapter, and what it does -->
                                             <div class="chapter-draft-bar">
                                                 <button type="button" class="btn btn-primary chapter-draft-make"
                                                     @click="runChapterDraft('editor')"
@@ -724,6 +807,9 @@
                                                     x-text="chapterDraftHint('editor')"></span>
                                             </div>
                                         </div>
+                                        <!-- The open scene's own prose, below the chapter's text -->
+                                        <template x-if="currentScene">
+                                        <div class="editor-scene-pane">
                                         <!-- Find and replace over this scene's text, and only this scene -->
                                         <div x-show="showFindReplace" x-cloak class="find-replace-bar"
                                             @keydown.escape="closeFindReplace()">
@@ -765,8 +851,19 @@
                                             x-html="markdownToHtml(currentScene.content)"
                                             style="flex:1;padding:50px 60px;background:var(--bg-primary);overflow-y:auto;direction:ltr;font-family:'Georgia',serif;font-size:17px;line-height:2.0;color:#e8e8e8;">
                                         </div>
+                                        </div>
+                                        </template>
+                                        <!-- A chapter with no scenes yet: Generate scenes is the way
+                                             in, and the panel is where its plan is written -->
+                                        <template x-if="!currentScene">
+                                            <p class="chapter-empty">
+                                                This chapter has no scenes yet. Generate scenes to plan them
+                                                from the story bible, or add a scene from the sidebar.
+                                            </p>
+                                        </template>
                                     </div>
-                                </template> <template x-if="!currentScene">
+                                </template>
+                                <template x-if="!currentScene && !openChapter()">
                                     <div class="welcome-screen">
                                         <div class="welcome-content">
                                             <h2>Ready to Write</h2>
@@ -851,215 +948,6 @@
                         </div>
                     </div>
 
-                    <!-- Beat Panel -->
-                    <div class="beat-separator" aria-hidden="true"
-                        @mousedown="beatSplitterDragging = true; $event.preventDefault();"></div>
-                    <div class="beat-panel"
-                        :class="{ 'beat-panel-strip': showBrainstorm }"
-                        :style="`height: ${beatPanelHeight}px; min-height: ${beatPanelHeight}px; max-height: ${beatPanelHeight}px;`">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">
-                            <h3 style="margin:0;">Generate from Beat</h3>
-                            <div style="display:flex;align-items:center;gap:6px;">
-                                <span style="font-size:11px;color:var(--text-secondary);white-space:nowrap;">Prompt:</span>
-                                <select x-model="selectedProsePromptId"
-                                    @change="saveSelectedProsePrompt(selectedProsePromptId)"
-                                    style="padding:4px 8px;font-size:12px;background:var(--bg-primary);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);max-width:180px;"
-                                    title="Select prose prompt for generation">
-                                    <option value="">Default (fallback)</option>
-                                    <template x-for="pr in prompts.filter(p => p.category === 'prose')" :key="pr.id">
-                                        <option :value="pr.id" x-text="pr.title"></option>
-                                    </template>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="beat-input-group" style="position:relative;">
-                            <textarea class="beat-input" x-model="beatInput" @input="onBeatInput($event)"
-                                @keydown="onBeatKey($event)"
-                                spellcheck="true" rows="2"></textarea>
-
-                            <div class="quick-search-dropdown" x-show="showQuickSearch" x-cloak
-                                style="position:relative;width:100%;">
-                                <div
-                                    style="position:absolute;bottom:100%;left:0;right:0;z-index:5000;background:var(--bg-primary);border:1px solid var(--accent);border-radius:6px;padding:6px;max-height:240px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,0.4);margin-bottom:8px;">
-                                    <template x-for="(m,mi) in quickSearchMatches" :key="m.id">
-                                        <div class="quick-search-item"
-                                            :class="{ 'active': mi === quickSearchSelectedIndex }"
-                                            @click="selectQuickMatch(m)"
-                                            style="padding:6px;border-radius:4px;cursor:pointer;">
-                                            <div style="font-weight:600" x-text="m.title"></div>
-                                            <div style="font-size:12px;color:var(--text-secondary);"
-                                                x-text="(m.category || '')"></div>
-                                        </div>
-                                    </template>
-                                </div>
-                            </div>
-
-                            <div class="scene-search-dropdown" x-show="showSceneSearch" x-cloak
-                                style="position:relative;width:100%;">
-                                <div
-                                    style="position:absolute;bottom:100%;left:0;right:0;z-index:5000;background:var(--bg-primary);border:1px solid var(--accent-blue,#60a5fa);border-radius:6px;padding:6px;max-height:240px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,0.4);margin-bottom:8px;">
-                                    <template x-for="(scene,si) in sceneSearchMatches" :key="scene.id">
-                                        <div class="scene-search-item"
-                                            :class="{ 'active': si === sceneSearchSelectedIndex }"
-                                            @click="selectSceneMatch(scene)"
-                                            style="padding:6px;border-radius:4px;cursor:pointer;">
-                                            <div style="display:flex;align-items:center;gap:6px;">
-                                                <span style="font-size:11px;color:var(--text-tertiary);"
-                                                    x-text="scene.hasSummary ? (scene.summaryStale ? 'Summary outdated' : 'Summary') : 'No summary'"
-                                                    :title="scene.hasSummary ? (scene.summaryStale ? 'Summary is outdated' : 'Summary available') : 'No summary'"></span>
-                                                <span style="font-weight:600" x-text="scene.title"></span>
-                                            </div>
-                                            <div style="font-size:12px;color:var(--text-secondary);"
-                                                x-text="scene.chapterName || 'Unknown Chapter'"></div>
-                                        </div>
-                                    </template>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- How big the prompt for this beat is, and what it costs
-                             (see src/modules/context-budget.js) -->
-                        <div class="beat-size-row" x-show="beatInput && (promptSizeBusy || promptSizeText)" x-cloak>
-                            <span class="beat-size" :class="'prompt-size-' + promptSizeTone()"
-                                x-text="promptSizeBusy ? 'Measuring the prompt…' : promptSizeText"></span>
-                            <button type="button" class="beat-size-details"
-                                x-show="!promptSizeBusy && promptSizeText" @click="previewPrompt()">Details</button>
-                            <span class="beat-size-hint" x-show="!promptSizeBusy && promptSizeTone() === 'over'">
-                                Over the budget. Turn on trimming in Scene Options, or shorten the beat.
-                            </span>
-                        </div>
-
-                        <!-- A few different things that could happen next, each one a card
-                             to click into the beat box (src/modules/beat-brainstorm.js) -->
-                        <div class="brainstorm" x-show="showBrainstorm" x-cloak>
-                            <div class="brainstorm-head">
-                                <span class="brainstorm-title">What could happen next</span>
-                                <span class="brainstorm-busy" x-show="brainstormBusy">Thinking…</span>
-                                <label class="brainstorm-count" x-show="!brainstormBusy">
-                                    <span>Moves</span>
-                                    <select :value="brainstormCount" @change="setBrainstormCount($event.target.value)">
-                                        <option value="3">3</option>
-                                        <option value="5">5</option>
-                                    </select>
-                                </label>
-                                <button class="btn btn-secondary brainstorm-again" @click="runBrainstorm()"
-                                    :disabled="brainstormBusy || !beatInput"
-                                    x-text="brainstormCards.length ? 'Regenerate' : 'Brainstorm'"></button>
-                                <button class="btn btn-secondary" x-show="brainstormBusy"
-                                    @click="cancelBrainstorm()">Cancel</button>
-                                <button class="btn btn-secondary" x-show="!brainstormBusy"
-                                    @click="closeBrainstorm()">Hide</button>
-                            </div>
-                            <p class="brainstorm-status" :class="'brainstorm-' + brainstormTone"
-                                x-show="brainstormStatus" x-text="brainstormStatus"></p>
-                            <p class="brainstorm-empty"
-                                x-show="!brainstormBusy && !brainstormCards.length && !brainstormStatus">
-                                Write what you think happens next, then ask for alternatives. Clicking a card
-                                puts it in the beat box.
-                            </p>
-                            <div class="brainstorm-cards">
-                                <template x-for="(card, index) in brainstormCards" :key="index + ':' + card.text">
-                                    <div class="brainstorm-card"
-                                        :class="{ 'brainstorm-card-used': brainstormCardInBeat(card) }">
-                                        <div class="brainstorm-card-name" x-text="card.label"></div>
-                                        <p class="brainstorm-card-move" x-text="card.text"></p>
-                                        <button class="btn btn-secondary brainstorm-card-use"
-                                            @click="useBrainstormCard(card)"
-                                            x-text="brainstormCardInBeat(card) ? 'In the beat' : 'Use this'"></button>
-                                    </div>
-                                </template>
-                            </div>
-                            <p class="brainstorm-restore" x-show="brainstormPrevious">
-                                <button type="button" class="brainstorm-restore-btn"
-                                    @click="restoreBrainstormBeat()">Put my beat back</button>
-                            </p>
-                        </div>
-
-                        <div class="beat-controls">
-                            <!-- The actions a writer reaches for, primary first, in one
-                                 row; the rest wait behind More actions. -->
-                            <div class="beat-actions">
-                                <button class="btn btn-primary beat-generate" @click="generateFromBeat()"
-                                    :title="aiStatus === 'ready' ? 'Write the passage for this beat' : beatReadyText()"
-                                    x-text="isGenerating ? 'Writing…' : 'Generate Text'"></button>
-                                <button class="btn btn-secondary brainstorm-open" @click="openBrainstorm()"
-                                    :disabled="brainstormBusy"
-                                    title="Ask for a few different things that could happen next">Brainstorm</button>
-                                <button class="btn btn-secondary" @click="previewPrompt()"
-                                    title="See the exact prompt this beat sends, and what it costs">Preview Prompt</button>
-                                <button class="btn btn-secondary beat-more-toggle" @click="showBeatMore = !showBeatMore"
-                                    :aria-expanded="showBeatMore ? 'true' : 'false'">More actions</button>
-                            </div>
-
-                            <!-- The tools a passage needs less often -->
-                            <div class="beat-more-actions" x-show="showBeatMore" x-cloak>
-                                <div class="beat-more-item">
-                                    <button class="btn btn-secondary" @click="showSpecialChars = !showSpecialChars"
-                                        title="Insert special character"
-                                        :disabled="!currentScene || showMarkdownPreview">Special Characters</button>
-                                    <div class="beat-more-menu" x-show="showSpecialChars"
-                                        @click.outside="showSpecialChars = false" x-cloak>
-                                        <div class="beat-more-title">Insert special character</div>
-                                        <button @click="insertSpecialChar('—')" class="special-char-btn">Em dash — (long
-                                            dash)</button>
-                                        <button @click="insertSpecialChar('–')" class="special-char-btn">En dash –
-                                            (short dash)</button>
-                                        <button @click="insertSpecialChar('\u00A0')"
-                                            class="special-char-btn">Non-breaking space</button>
-                                        <button @click="insertSpecialChar('«')" class="special-char-btn">French quote «
-                                            (opening)</button>
-                                        <button @click="insertSpecialChar('»')" class="special-char-btn">French quote »
-                                            (closing)</button>
-                                        <button @click="insertSpecialChar('„')" class="special-char-btn">Low-high quote
-                                            „ (opening)</button>
-                                        <button @click="insertSpecialChar('&quot;')" class="special-char-btn">Low-high
-                                            quote " (closing)</button>
-                                        <button @click="insertSpecialChar('‘')" class="special-char-btn">Single quote
-                                            ' (opening)</button>
-                                        <button @click="insertSpecialChar('’')" class="special-char-btn">Single quote
-                                            ' (closing)</button>
-                                        <button @click="insertSpecialChar(')')" class="special-char-btn">)</button>
-                                        <button @click="insertSpecialChar('…')" class="special-char-btn">Ellipsis
-                                            …</button>
-                                        <button @click="insertSpecialChar('\u2003')" class="special-char-btn">Em space
-                                        </button>
-                                        <button @click="insertSpecialChar('\u2002')" class="special-char-btn">En space
-                                        </button>
-                                        <button @click="insertSpecialChar('\u2009')" class="special-char-btn">Thin space
-                                        </button>
-                                        <div class="beat-more-tip">Tip: type -- for em dash (—)</div>
-                                    </div>
-                                </div>
-                                <button class="btn btn-secondary" @click="loadPromptHistory(); showPromptHistory = true"
-                                    title="View Prompt History">Prompt History</button>
-                                <button class="btn btn-secondary" @click="showSceneOptions = !showSceneOptions"
-                                    title="Scene options">Scene Options</button>
-                                <button class="btn btn-secondary" @click="showContextPanel = !showContextPanel"
-                                    title="Context Panel">Context Panel</button>
-                            </div>
-
-                            <!-- What the panel is waiting for, and the way to fix it -->
-                            <div class="beat-status">
-                                <span class="beat-ready" :class="'beat-ready-' + beatReadyTone()"
-                                    x-text="beatReadyText()"></span>
-                                <button type="button" class="beat-ready-action" x-show="beatNeedsSetup()" x-cloak
-                                    @click="showAISettings = true">AI Settings</button>
-                            </div>
-
-                            <div x-show="isGenerating" x-cloak>
-                                <button class="btn btn-secondary" @click="cancelGeneration">Stop generation</button>
-                                <p class="generation-preview" x-show="generationPreview" style="white-space:pre-wrap" x-text="generationPreview"></p>
-                            </div>
-                            <p class="generation-error" x-show="generationError" x-cloak role="alert" x-text="generationError"></p>
-
-                            <!-- Generation actions (accept/retry/discard) -->
-                            <div x-show="generationResult && !isGenerating" x-cloak style="display:flex;gap:8px;justify-content:flex-end;">
-                                <button class="btn btn-primary" @click="acceptGeneration">Accept</button>
-                                <button class="btn btn-secondary" @click="retryGeneration">Retry</button>
-                                <button class="btn btn-secondary" @click="discardGeneration">Discard</button>
-                            </div>
-                        </div>
-                    </div>
                     </div>
                 </div>
             </div>
@@ -1377,22 +1265,26 @@
                                 </div>
                             </template>
 
-                            <!-- Step 1: the beats become the chapter's scenes -->
+                            <!-- Step 1: the chapter's scenes, planned from the story bible -->
                             <div class="chapter-step sheet-field-actions">
                                 <span class="chapter-step-number">1</span>
                                 <button type="button" class="btn btn-primary chapter-scenes-button"
-                                    @click="createChapterScenes()" :disabled="!chapterScenesReady()"
-                                    :title="chapterScenesHint()"
-                                    x-text="chapterScenesBusy ? 'Working…' : chapterScenesLabel()"></button>
+                                    @click="generateChapterScenes()" :disabled="!chapterScenesReady()"
+                                    :title="chapterScenesHint()" x-text="chapterScenesLabel()"></button>
+                                <button type="button" class="btn btn-secondary chapter-scenes-cancel"
+                                    x-show="chapterScenesBusy" x-cloak @click="cancelChapterScenes()">Stop</button>
                                 <span class="sheet-field-hint" x-text="chapterScenesHint()"></span>
                             </div>
+                            <p class="sheet-field-status scene-plan-status" x-show="scenePlanStatus" x-cloak
+                                :class="scenePlanTone ? 'story-status-' + scenePlanTone : ''"
+                                x-text="scenePlanStatus"></p>
 
-                            <!-- Step 2: the scenes those beats made, to correct before
-                                 the draft is written from them -->
-                            <h4 class="panel-section-title">The scenes the outline made
+                            <!-- Step 2: the scenes that plan made, to correct before the
+                                 chapter is generated from them -->
+                            <h4 class="panel-section-title">The chapter's scenes
                                 <span class="sheet-field-count" x-text="chapterSceneCount()"></span></h4>
                             <p class="panel-section-hint" x-show="!chapterSceneRows().length">
-                                No scenes yet. Write the beats above, then make the scenes from them.
+                                No scenes yet. Generate scenes, and the AI plans them from the story bible.
                             </p>
                             <div class="chapter-scene-list">
                                 <template x-for="(scene, index) in chapterSceneRows()" :key="scene.id">
@@ -1411,9 +1303,9 @@
                                 </template>
                             </div>
 
-                            <!-- Step 3: the prose, one scene at a time -->
+                            <!-- Step 3: the chapter's text, written from its scenes -->
                             <div class="chapter-step sheet-field-draft">
-                                <span class="chapter-step-number">2</span>
+                                <span class="chapter-step-number">3</span>
                                 <button type="button" class="btn btn-primary chapter-draft-button"
                                     @click="runChapterDraft()" :disabled="!chapterDraftReady()"
                                     :title="chapterDraftHint()" x-text="chapterDraftLabel()"></button>
@@ -1421,7 +1313,7 @@
                                     x-show="chapterDraftBusy" x-cloak @click="cancelChapterDraft()">Cancel</button>
                                 <span class="sheet-field-hint" x-text="chapterDraftHint()"></span>
                             </div>
-                            <p class="sheet-field-status" x-show="chapterDraftStatus" x-cloak
+                            <p class="sheet-field-status chapter-draft-status" x-show="chapterDraftStatus" x-cloak
                                 :class="chapterDraftTone ? 'story-status-' + chapterDraftTone : ''"
                                 x-text="chapterDraftStatus"></p>
 
@@ -2810,7 +2702,7 @@
                     <div style="overflow:auto;max-height:calc(80vh - 100px);">
                         <template x-if="promptHistoryList.length === 0">
                             <div style="color:var(--text-secondary);text-align:center;padding:40px;">
-                                No prompt history yet. Generate scenes to build your history.
+                                No prompt history yet. Drafting a chapter builds it, a scene at a time.
                             </div>
                         </template>
 
@@ -2833,8 +2725,7 @@
                                                 x-text="item.beat"></div>
                                         </div>
                                     </div>
-                                    <button class="btn btn-primary"
-                                        @click="beatInput = item.beat; showPromptHistory = false"
+                                    <button class="btn btn-primary" @click="reuseHistoryBeat(item)"
                                         style="font-size:11px;padding:4px 8px;">Reuse Beat
                                     </button>
                                 </div>
@@ -2854,14 +2745,15 @@
             </div>
         </template>
 
-        <!-- Prompt Preview Modal: the exact prompt the current beat would send,
-             part by part, with what it costs and what had to be given up -->
+        <!-- Prompt Preview Modal: the exact prompt the chapter draft would send
+             for the scene on screen, part by part, with what it costs and what
+             had to be given up -->
         <template x-if="showPromptPreview && promptPreview">
             <div class="modal-overlay" @click.self="closePromptPreview()">
                 <div class="modal prompt-preview-modal">
                     <div class="modal-header"
                         style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-                        <h3 style="margin:0;">The prompt for this beat</h3>
+                        <h3 style="margin:0;">The prompt for this scene</h3>
                         <button class="btn btn-secondary" @click="closePromptPreview()">Close</button>
                     </div>
 
@@ -3089,7 +2981,7 @@
                             <!-- API mode: the writing feature picks its own provider and model -->
                             <div x-show="aiMode === 'api'" style="margin-bottom:12px;">
                                 <label style="font-size:12px;color:var(--text-secondary);display:block;"
-                                    title="The provider used for scene generation, continuation, and rewrites.">
+                                    title="The provider used for rewriting a selected passage.">
                                     WRITING PROVIDER
                                     <select x-model="aiTaskSettings.writing.provider"
                                         @change="setAITaskProvider('writing', $event.target.value)"
@@ -3213,7 +3105,7 @@
                                  switch above is off. -->
                             <label x-show="!budgetFollowsModel()"
                                 style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px;"
-                                title="How many tokens a prompt may run to. Prompts over this are flagged beside the beat input.">
+                                title="How many tokens a prompt may run to. Prompts over this are flagged in the editor's toolbar, beside Preview Prompt.">
                                 PROMPT BUDGET TOKENS
                                 <input type="number" x-model.number="promptBudget" min="500" max="2000000" step="500"
                                     @change="onPromptBudgetChange()"
@@ -3257,35 +3149,6 @@
                         <div style="margin-bottom:16px;">
                             <div style="font-size:13px;color:var(--text-secondary);">
                                 Select what context to include in every generation prompt
-                            </div>
-                        </div>
-
-                        <!-- What this beat probably needs but does not name -->
-                        <div class="beat-suggestions">
-                            <div class="beat-suggestions-head">
-                                <span class="beat-suggestions-title">Suggested for this beat</span>
-                                <span class="beat-suggestions-busy" x-show="beatSuggestionsBusy" x-cloak>Reading the
-                                    beat…</span>
-                                <button class="btn btn-secondary beat-suggestions-all"
-                                    x-show="beatSuggestions.length >1" @click="includeAllSuggestions()">
-                                    Include all
-                                </button>
-                            </div>
-                            <p class="beat-suggestions-empty"
-                                x-show="!beatSuggestionsBusy && beatSuggestions.length === 0">
-                                Nothing to add for this beat beyond what is already included.
-                            </p>
-                            <div class="beat-suggestions-list">
-                                <template x-for="item in beatSuggestions" :key="item.kind + ':' + item.id">
-                                    <div class="beat-suggestion">
-                                        <span class="beat-suggestion-kind"
-                                            x-text="item.kind === 'compendium' ? 'Compendium' : 'Scene'"></span>
-                                        <span class="beat-suggestion-name" x-text="item.title"></span>
-                                        <span class="beat-suggestion-reason" x-text="item.reason"></span>
-                                        <button class="btn btn-secondary beat-suggestion-include"
-                                            @click="includeSuggestion(item)">Include</button>
-                                    </div>
-                                </template>
                             </div>
                         </div>
 

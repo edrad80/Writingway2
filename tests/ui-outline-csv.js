@@ -307,8 +307,8 @@ run(async page => {
     assert.deepEqual(await page.locator('.summary-panel .sheet-field-name').allTextContents(), ['Beats', 'Scenes']);
     assert.equal(await page.locator('.summary-panel .sheet-field-row', { hasText: 'Beats' })
         .locator('textarea').inputValue(), 'First scene\nSecond scene', 'its beats are its scenes');
-    assert.equal(await page.locator('.summary-panel .sheet-field-actions .btn').textContent(),
-        'Update 2 scenes', 'and Create scenes would update them');
+    assert.equal(await page.locator('.summary-panel .chapter-scenes-button').textContent(),
+        'Generate scenes again', 'and the chapter offers to plan its scenes from the bible again');
 
     console.log('Chapter outline export, beat-to-scene import and chapter outline fields passed.');
 });

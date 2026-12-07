@@ -83,7 +83,9 @@
          * @param {string} sceneId - ID of scene to load
          */
         async loadScene(app, sceneId) {
-            window.Generation.cancel(app);
+            // Nothing is cancelled here: the chapter draft loads each scene as it
+            // writes it, so a change of scene is part of a run rather than the end
+            // of one. Each run has a Stop button of its own.
             if (sceneId === app.currentScene?.id && (app.isSaving || app.saveTimeout)) {
                 await window.Save.flush(app);
                 return;

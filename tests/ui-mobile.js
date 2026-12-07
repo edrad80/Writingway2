@@ -59,13 +59,20 @@ run(async page => {
     await page.waitForFunction(() => document.querySelector('.app-container').className === 'app-container');
     assert.ok((await waitForDrawer(page, false)).right <= 1, 'choosing a scene should close the drawer');
 
-    // The beat panel sizes to its content here, so its buttons and status line stay visible.
-    const beat = await box(page, '.beat-panel');
-    assert.ok(beat.bottom <= PHONE.height + 1, `the beat panel should stay on screen, saw bottom=${beat.bottom}`);
+    // The chapter above the prose takes a share of the phone's height, with its
+    // rows scrolling among themselves so the chapter's text stays on the screen
+    // and inside the width.
+    const strip = await box(page, '.chapter-scene-strip');
+    assert.ok(strip.bottom <= PHONE.height + 1, `the chapter strip should stay on screen, saw bottom=${strip.bottom}`);
     assert.ok(await page.evaluate(() => {
-        const panel = document.querySelector('.beat-panel');
-        return panel.scrollHeight <= panel.clientHeight + 1;
-    }), 'the beat panel should not clip its controls');
+        const rows = document.querySelector('.chapter-scene-strip-rows');
+        return rows.scrollHeight <= rows.clientHeight + 1 || getComputedStyle(rows).overflowY === 'auto';
+    }), 'the chapter strip should scroll its rows rather than clipping them');
+    const chapterText = await box(page, '.chapter-text');
+    assert.ok(chapterText.left >= -1 && chapterText.right <= PHONE.width + 1,
+        `the chapter's text should fit the phone, saw ${JSON.stringify(chapterText)}`);
+    assert.ok(chapterText.bottom <= strip.bottom + 1,
+        'and it should sit inside the strip, not over the prose below');
 
     // The carousel arrows sat outside the card, off the screen, on anything under ~1000px.
     await page.evaluate(async () => {

@@ -8,16 +8,9 @@ const { run, openProject } = require('./browser-fixture');
 const DRAFT = '.summary-panel .chapter-draft-button';
 const CANCEL = '.summary-panel .chapter-draft-cancel';
 const HINT = '.summary-panel .sheet-field-draft .sheet-field-hint';
-const STATUS = '.summary-panel .sheet-field-status';
-const CREATE = '.summary-panel .sheet-field-actions .btn';
+const STATUS = '.summary-panel .chapter-draft-status';
 
 const BEATS = ['Open on the bell ringing', 'She counts the accounts twice', 'The tide turns at midnight'];
-
-// Answer the next confirmation ourselves, so the test can let Create scenes run.
-const answerConfirm = (page, choice = true) => page.evaluate(choice => {
-    window.__confirmMessage = '';
-    window.confirm = message => { window.__confirmMessage = message; return choice; };
-}, choice);
 
 const statusText = async page => (await page.locator(STATUS).textContent()).trim();
 
@@ -65,8 +58,6 @@ const scenesOf = (page, projectId, chapterId) => page.evaluate(async ({ projectI
     return rows;
 }, { projectId, chapterId });
 
-const beatsField = page => page.locator('.summary-panel .sheet-field-row', { hasText: 'Beats' }).locator('textarea');
-
 // Wait for the scenes a run just made: a read can arrive before the write.
 async function settled(page) {
     await page.waitForFunction(() => window.__test.getApp().chapterScenesBusy === false);
@@ -90,13 +81,21 @@ run(async page => {
     }, first.id);
     await page.waitForFunction(id => window.__test.getApp().currentScene?.id === id, first.id);
 
-    // Make the chapter's scenes from its beats: the two it had, one already
-    // written, plus one scene per beat.
-    await openChapter(page, chapter.id);
-    await answerConfirm(page);
-    await beatsField(page).fill(BEATS.join('\n'));
-    await page.locator(CREATE).click();
+    // The chapter's scenes, as the planner lands them: the two it already had, one
+    // of them written, plus one scene per beat of its outline. The beats go onto
+    // the chapter's own outline, which is the plan the draft writes to.
+    await page.evaluate(async ({ projectId, chapterId, beats }) => {
+        const app = window.__test.getApp();
+        await db.chapters.update(chapterId, {
+            fields: { Beats: beats.join('\n') }, modified: new Date(), updatedAt: Date.now()
+        });
+        for (const beat of beats) {
+            await window.__test.seedScene(projectId, chapterId, beat);
+        }
+        await app.loadChapters();
+    }, { projectId: project.id, chapterId: chapter.id, beats: BEATS });
     await settled(page);
+    await openChapter(page, chapter.id);
     assert.equal((await scenesOf(page, project.id, chapter.id)).length, 5);
 
     // The button says what it is about to write before anything happens.
@@ -234,7 +233,7 @@ run(async page => {
     await page.waitForSelector('.summary-panel.open .sheet-fields');
     await page.locator(DRAFT).click();
     await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === true);
-    await page.waitForFunction(() => (document.querySelector('.sheet-field-status')?.textContent || '')
+    await page.waitForFunction(() => (document.querySelector('.chapter-draft-status')?.textContent || '')
         .startsWith('Writing'));
     assert.equal(await page.locator(CANCEL).isVisible(), true, 'Cancel is offered while a draft runs');
     assert.equal(await page.locator('.chapter-scene-strip-row.writing').count(), 1,

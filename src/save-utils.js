@@ -37,7 +37,6 @@
             pov: app.pov || scene.pov || '3rd person limited',
             tense: app.tense || scene.tense || 'past'
         };
-        const mentions = Object.values(app.beatCompendiumMap || {});
         const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
 
         app.isSaving = true;
@@ -52,7 +51,9 @@
                             sceneId: scene.id,
                             text,
                             settings,
-                            mentions,
+                            // A scene's links are resolved from the beat it is written
+                            // from at draft time: a save carries no mentions.
+                            mentions: [],
                             loadedUpdatedAt: scene.loadedUpdatedAt,
                             contentLoadedUpdatedAt: scene.contentLoadedUpdatedAt,
                             overwrite

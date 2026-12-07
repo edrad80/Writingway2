@@ -21,8 +21,8 @@ function createAppState() {
         showPromptsPanel: false,
         showPromptHistory: false,
         promptHistoryList: [],
-        // The prompt that will be sent for the current beat, part by part, and how
-        // big it is. See src/modules/context-budget.js.
+        // The prompt the chapter draft would send for the open scene, part by part,
+        // and how big it is. See src/modules/context-budget.js.
         showPromptPreview: false,
         promptPreview: null,
         promptPreviewCopied: false,
@@ -60,7 +60,6 @@ function createAppState() {
         showWorkshopChat: false,
         showEmbeddedWorkshop: false,
         workshopSplitterPosition: 50, // percentage
-        beatPanelHeight: 280, // pixels - height of the beat panel
         workshopSessions: [],
         currentWorkshopSessionIndex: 0,
         workshopInput: '',
@@ -128,36 +127,17 @@ function createAppState() {
         scenes: [], // flattened scenes list for quick access
         currentChapter: null,
 
-        // ========== Beat Input & Generation ==========
-        beatInput: '',
-        // The beat panel's secondary actions (special characters, prompt history,
-        // scene options, context panel) stay behind one More actions button.
-        showBeatMore: false,
-        isGenerating: false,
+        // ========== Saving ==========
+        // True for a moment after a draft writes a scene, so the prose that just
+        // arrived on the page is what the eye lands on (src/motion.js).
+        showGeneratedHighlight: false,
         isSaving: false,
         saveStatus: 'Saved',
         saveError: '',
         saveTimeout: null,
-
-        // ========== Generation Acceptance Flow ==========
-        generationResult: null,
-        generationPreview: '',
-        generationError: '',
-        showGeneratedHighlight: false,
-
-        // ========== Quick Search for Compendium Mentions (@) ==========
-        showQuickSearch: false,
-        quickSearchMatches: [],
-        quickSearchSelectedIndex: 0,
-        quickInsertedCompendium: [],
-        beatCompendiumMap: {}, // {'Title': 'id123'}
-
-        // ========== Scene Mention Search (#) ==========
-        showSceneSearch: false,
-        sceneSearchMatches: [],
-        sceneSearchSelectedIndex: 0,
-        quickInsertedScenes: [],
-        beatSceneMap: {}, // {'Scene 1': 'id456'}
+        // The editor toolbar's tools (special characters, prompt history, scene
+        // options, context panel) stay behind one More actions button.
+        showBeatMore: false,
 
         // ========== Scene Generation Options ==========
         showSceneOptions: false,
@@ -177,8 +157,18 @@ function createAppState() {
         // A chapter's outline: the sheet's columns, its beats and its scene titles
         chapterOutlineFields: {},
         chapterOutlineFieldNames: [],
-        chapterScenesBusy: false, // Create scenes is making the chapter's scenes
+        chapterScenesBusy: false, // Generate scenes is planning the chapter's scenes
+        // How the last scene plan went, shown under the chapter's scenes.
+        scenePlanStatus: '',
+        scenePlanTone: '',
         sceneStripStatus: '', // Result of the last save of a scene row above the editor
+        // The chapter as one piece of prose, under its scenes: the box the writer
+        // edits, the chapter the box was taken from, and the copy last saved. See
+        // syncChapterText/onChapterTextInput/saveChapterText in src/app.js.
+        chapterText: '',
+        chapterTextSourceId: '',
+        chapterTextSaved: '',
+        chapterTextTimer: null,
         // Chapter draft: writing the chapter's prose from its scenes, one scene
         // at a time
         chapterDraftBusy: false,
@@ -204,12 +194,6 @@ function createAppState() {
             tags: [], // Array of scene tag strings
             compendiumTags: [] // Array of compendium tag strings
         },
-
-        // What this beat probably needs but does not name, offered in the Context
-        // Panel. See src/modules/beat-suggestions.js.
-        beatSuggestions: [],
-        beatSuggestionsBusy: false,
-        beatSuggestionsTimer: null,
 
         // ========== Prompts / Codex State ==========
         prompts: [],
@@ -292,6 +276,7 @@ function createAppState() {
         aiTaskSettings: {
             writing: { provider: '', model: '', temperature: null },
             drafting: { provider: '', model: '', temperature: null },
+            scenes: { provider: '', model: '', temperature: null },
             workshop: { provider: '', model: '', temperature: null },
             feedback: { provider: '', model: '', temperature: null },
             summary: { provider: '', model: '', temperature: null }
@@ -371,19 +356,6 @@ function createAppState() {
         feedbackSource: '',
         feedbackTruncated: false,
         feedbackCharacters: 0,
-
-        // Alternative next moves for the beat: the cards on screen, the run in
-        // flight, and the beat the writer had before a card was used. See
-        // src/modules/beat-brainstorm.js.
-        showBrainstorm: false,
-        brainstormCards: [],
-        brainstormBusy: false,
-        brainstormStatus: '',
-        brainstormTone: '',
-        // Five until the writer chooses otherwise: the point of the strip is to
-        // choose between different kinds of turn, and three cards rarely span them.
-        brainstormCount: 5,
-        brainstormPrevious: '',
 
         // ========== Available Models Per Provider ==========
         // Only models the provider still serves. A retired or deprecated model

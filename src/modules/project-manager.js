@@ -152,12 +152,14 @@
             const proj = await db.projects.get(projectId);
             if (!proj || (!restored && !await window.Save.flush(app))) return false;
             window.Generation.leaveScene(app);
-            if (app.currentProject?.id !== projectId) {
-                app.beatInput = '';
-                app.beatCompendiumMap = {};
-                app.beatSceneMap = {};
-            }
+            // A run belongs to the project being left: stop the chapter draft and
+            // the scene plan rather than let them land on the new one.
+            window.ChapterDraft?.cancel(app);
+            window.ScenePlanner?.cancel(app);
             app.currentScene = null;
+            // The chapter in hand belongs to the project being left: loadChapters
+            // opens the new project's first one.
+            app.currentChapter = null;
             app.saveStatus = 'Saved';
             app.currentProject = proj;
             window.StoryDetails?.load(app);
@@ -283,7 +285,10 @@
             app.currentProject = null;
             window.StoryDetails?.load(app);
             app.showProjectsView = true;
-            window.Generation.cancel(app);
+            // A run belongs to the project being left: stop the chapter draft and
+            // the scene plan rather than let them land on the next one.
+            window.ChapterDraft?.cancel(app);
+            window.ScenePlanner?.cancel(app);
             clearTimeout(app.saveTimeout);
             app.saveTimeout = null;
 

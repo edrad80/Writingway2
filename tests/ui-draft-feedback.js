@@ -317,13 +317,13 @@ run(async page => {
     await page.locator(`${PANEL} .modal-header button`).click();
     await page.waitForFunction(() => window.__test.getApp().showDraftFeedback === false);
     await page.evaluate(() => { window.__test.getApp().showAISettings = true; });
-    await page.waitForFunction(() => document.querySelectorAll('[x-text="task.name"]').length >= 5);
+    await page.waitForFunction(() => document.querySelectorAll('[x-text="task.name"]').length >= 6);
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[x-text="task.name"]')]
         .map(element => element.textContent.trim())), [
-        'Draft writing', 'Chapter draft', 'Workshop chat', 'Draft feedback', 'Summaries'
-    ], 'AI Configuration offers a draft feedback feature of its own');
-    assert.equal(await page.locator('[x-model="aiTaskSettings[task.id].provider"]').count(), 5,
-        'each of the five features has its own provider picker');
+        'Draft writing', 'Chapter draft', 'Scene planning', 'Workshop chat', 'Draft feedback', 'Summaries'
+    ], 'AI Configuration offers a feature of its own for every step');
+    assert.equal(await page.locator('[x-model="aiTaskSettings[task.id].provider"]').count(), 6,
+        'each of the six features has its own provider picker');
 
     console.log('Draft feedback: the checklist, the streamed notes and Copy passed.');
 });

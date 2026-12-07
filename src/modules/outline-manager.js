@@ -7,8 +7,8 @@
 //
 // A chapter also carries the outline it is written from: its beats and its scene
 // titles are chapter fields, shown and edited in the Chapter outline panel, and
-// Create scenes on the chapter makes them into scenes at any time, by the same
-// rules an import uses.
+// given back to it when the scenes are planned (see src/modules/scene-planner.js)
+// or imported.
 (function () {
     // Result line shown under the editor header after an outline import or export
     let noticeTimer = null;
@@ -173,6 +173,8 @@
     const OutlineManager = {
         summary,
         planScenes,
+        landScenes,
+        settle,
 
         /**
          * Show the result of an import or export, above the editor
@@ -357,82 +359,6 @@
             };
         },
 
-        /**
-         * Make the scenes a chapter's own outline names: one scene per beat, a
-         * scene the chapter already holds updated instead of duplicated, and the
-         * beats and the scene titles written back onto the chapter, so it stays
-         * linked to the outline it was built from. Nothing is deleted.
-         * @param {Object} app - Alpine app instance
-         * @param {Object} chapter
-         * @param {{ fields?: Object, confirmLabel?: string }} [options] - fields
-         *  overrides what the chapter holds, for beats not saved yet
-         * @returns {Promise<Object>} - Whether it ran, and the counts that landed
-         */
-        async createChapterScenes(app, chapter, options = {}) {
-            const empty = { ok: false, cancelled: true, total: 0, addedScenes: 0, changedScenes: 0 };
-            if (!app.currentProject || !window.OutlineCsv || !chapter) return empty;
-            const fields = options.fields || chapter.fields || {};
-            const beats = window.OutlineCsv.beatsIn(fields);
-            if (!beats.length) return { ...empty, reason: 'no-beats' };
-
-            const projectId = app.currentProject.id;
-            const chapterScenes = async () => (await db.scenes.where('projectId').equals(projectId).toArray())
-                .filter(scene => scene.chapterId === chapter.id)
-                .sort((one, other) => (one.order || 0) - (other.order || 0));
-            const held = await chapterScenes();
-            // The beats name the scenes here. The chapter's own Scenes field is the
-            // list of scenes it holds, not a name for each beat, so it plays no part.
-            // The beats name the scenes here. The chapter's own Scenes field is the
-            // list of scenes it holds, not a name for each beat, so it plays no part.
-            const plan = planScenes(window.OutlineCsv.scenesFromBeats(beats), held);
-            const added = plan.filter(item => !item.scene).length;
-            const changed = plan.length - added;
-            const counts = [added ? `${added} new` : '', changed ? `${changed} updated` : '']
-                .filter(Boolean).join(', ');
-            const label = options.confirmLabel || `Create the scenes for "${chapter.title}"`;
-            if (!window.confirm(`${label}? (${counts})`)) return { ...empty, total: plan.length };
-
-            // The scenes are written after the prose in hand, the way an import is.
-            if (window.Save && typeof window.Save.flush === 'function') await window.Save.flush(app);
-            const stamp = Date.now();
-            const landed = await landScenes(app, chapter, plan, {
-                settings: window.OutlineCsv.povSettings(fields),
-                // Only the scenes this run adds: a scene the chapter already held is
-                // reached through the plan, and never claimed twice.
-                known: new Map(),
-                stamp,
-                idPrefix: `${chapter.id}-`,
-                nextOrder: held.reduce((max, scene) => Math.max(max, (scene.order || 0) + 1), 0)
-            });
-
-            // What the chapter holds now, so the panel and a second run agree with it.
-            const saved = {
-                ...fields,
-                [window.OutlineCsv.BEATS_COLUMN]: beats.join('\n'),
-                [window.OutlineCsv.SCENES_COLUMN]: (await chapterScenes()).map(scene => scene.title)
-                    .filter(Boolean).join('\n')
-            };
-            await db.chapters.update(chapter.id, { fields: saved, modified: new Date(), updatedAt: Date.now() });
-
-            await settle(app, projectId, stamp);
-            // What happened, as the notice above the editor says it.
-            const scenes = count(plan.length, 'scene', 'scenes');
-            const message = landed.added && landed.changed
-                ? `Made ${scenes} for "${chapter.title}" (${counts})`
-                : landed.added
-                    ? `Created ${scenes} for "${chapter.title}" (${counts})`
-                    : `Updated ${scenes} for "${chapter.title}" (${counts})`;
-            this.setNotice(app, message, 'success');
-            return {
-                ok: true,
-                cancelled: false,
-                total: plan.length,
-                addedScenes: landed.added,
-                changedScenes: landed.changed,
-                fields: saved,
-                message
-            };
-        }
     };
 
     // Export to window

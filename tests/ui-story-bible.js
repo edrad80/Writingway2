@@ -304,19 +304,15 @@ run(async page => {
         return mine.id;
     });
     await page.waitForFunction(id => window.__test.getApp().currentScene?.id === id, scene);
-    await page.evaluate(() => {
-        window.__beatPrompts = [];
-        window.Generation.streamGeneration = async (prompt, emit) => {
-            const messages = Array.isArray(prompt) ? prompt : prompt.messages;
-            window.__beatPrompts.push(messages.find(message => message.role === 'user').content);
-            emit('She counted the accounts twice.');
-            return { text: 'She counted the accounts twice.' };
-        };
+    // The prose is written scene by scene now, so the prompt the chapter draft
+    // would send for this scene is the one the bible rides with.
+    const passage = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const chapter = (app.chapters || []).find(row => row.title === '1 - Twelve Accounts');
+        const prompt = await window.ChapterDraft.promptForScene(
+            app, chapter, app.currentScene.id, chapter.fields || {});
+        return prompt.messages.find(message => message.role === 'user').content;
     });
-    await page.locator('.beat-input').fill('Mira counts the accounts twice.');
-    await page.locator('.beat-actions .beat-generate').click();
-    await page.waitForFunction(() => window.__beatPrompts.length === 1);
-    const passage = await page.evaluate(() => window.__beatPrompts[0]);
     assert.ok(passage.includes('THE STORY BIBLE'), 'the bible rides with the passage');
     assert.ok(passage.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.\n' +
         '- Thorne — The man the town believes drowned.'), 'with the cast on file, one line each');

@@ -738,8 +738,6 @@
         }
     }
 
-    const active = new WeakMap();
-
     /**
      * The prompt for one beat, with everything the app knows that belongs in it:
      * the prose prompt, the story details, the compendium entries and the scenes
@@ -810,142 +808,19 @@
         return prompt;
     }
 
-    function clearResult(app) {
-        app.generationResult = null;
-        app.showGeneratedHighlight = false;
-    }
-
-    function cancel(app) {
-        active.get(app.instanceKey || app)?.abort();
-    }
-
+    // Leaving a scene puts the editor's own tools away with it: a rewrite modal
+    // and a prompt preview both belong to prose that is no longer on screen. The
+    // chapter draft runs on across scenes by design, so it is not touched here;
+    // its own Stop button cancels it.
     function leaveScene(app) {
-        cancel(app);
-        if (app.showRewriteModal) window.Editor.discardRewrite(app);
-        clearResult(app);
-        app.generationError = '';
-        app.generationPreview = '';
-    }
-
-    function resultMatches(app, result) {
-        return result && result.sceneId === app.currentScene?.id &&
-            result.projectId === app.currentProject?.id &&
-            app.currentScene.content.startsWith(result.prefix + result.text);
-    }
-
-    async function retry(app) {
-        const result = app.generationResult;
-        if (!resultMatches(app, result)) {
-            app.generationError = 'The generated passage changed. Edit it directly to keep your revisions safe.';
-            return;
-        }
-        return generateFromBeat(app, result);
-    }
-
-    async function discard(app) {
-        if (app.isGenerating) return;
-        const result = app.generationResult;
-        if (!resultMatches(app, result)) {
-            app.generationError = 'The generated passage changed. Edit it directly to keep your revisions safe.';
-            return;
-        }
-        app.currentScene.content = result.prefix +
-            app.currentScene.content.slice(result.prefix.length + result.text.length);
-        clearResult(app);
-        return app.saveScene();
-    }
-
-    // Why a click on Generate did not start anything, in one line.
-    function whyNotStarted(app, { beat, scene, projectId }) {
-        if (!beat || !String(beat).trim()) return 'Write what happens next in the beat box, then generate.';
-        if (!projectId) return 'Open a project first.';
-        if (!scene) return 'Open the scene this passage belongs to.';
-        if (app.aiKeyMissing) {
-            const name = (window.AISettings && window.AISettings.providerName &&
-                window.AISettings.providerName(app.aiProvider)) || app.aiProvider || 'this provider';
-            return `No ${name} API key is set on this deployment. Add your own in AI Settings to write here.`;
-        }
-        if (app.aiStatus === 'loading') return 'Still connecting to the model. Give it a moment, then generate again.';
-        if (app.aiStatus !== 'ready') return 'AI is not set up yet: generation needs an API key. Add one in AI Settings.';
-        return 'That is already running.';
-    }
-
-    async function generateFromBeat(app, previous = null) {
-        const beat = previous?.beat || app.beatInput;
-        const scene = app.currentScene;
-        const projectId = app.currentProject?.id;
-        if (!beat?.trim() || !scene || !projectId || app.aiStatus !== 'ready' || app.isGenerating || (!previous && app.generationResult)) {
-            // A click that cannot start anything says why; a button that looks
-            // live and does nothing is what makes the panel feel broken.
-            if (!previous) app.generationError = whyNotStarted(app, { beat, scene, projectId });
-            return;
-        }
-        const original = scene.content || '';
-        const prefix = previous?.prefix ?? original;
-        const suffix = previous ? original.slice(prefix.length + previous.text.length) : '';
-        const controller = new AbortController();
-        const { signal } = controller;
-        const stillHere = () => app.currentScene === scene && app.currentProject?.id === projectId;
-        active.set(app.instanceKey || app, controller);
-        app.isGenerating = true;
-        app.generationPreview = '';
-        app.generationError = '';
-        try {
-            const prompt = previous?.prompt || await buildBeatPrompt(app, beat, prefix);
-            signal.throwIfAborted();
-            if (!stillHere()) return;
-
-            let text = '';
-            await window.Generation.streamGeneration(prompt, token => {
-                signal.throwIfAborted();
-                if (!stillHere()) {
-                    controller.abort();
-                    signal.throwIfAborted();
-                }
-                text += token;
-                app.generationPreview = text;
-            }, app, { signal, task: 'writing' });
-            signal.throwIfAborted();
-            if (!stillHere()) return;
-            if (!text.trim()) throw new Error('The model returned no prose.');
-            if (scene.content !== original) throw new Error('The scene changed during generation. Your edits have been kept.');
-
-            scene.content = prefix + text + suffix;
-            app.generationResult = { sceneId: scene.id, projectId, prefix, text, beat, prompt };
-            const result = app.generationResult;
-            app.$nextTick(() => {
-                if (!stillHere() || app.generationResult !== result) return;
-                const editor = document.querySelector('.editor-textarea');
-                editor?.setSelectionRange(prefix.length, prefix.length + text.length);
-            });
-            setTimeout(() => {
-                if (app.generationResult === result) app.showGeneratedHighlight = false;
-            }, 5000);
-            app.showGeneratedHighlight = true;
-            if (!previous && app.beatInput === beat) app.beatInput = '';
-            await app.saveScene();
-            if (!stillHere()) return;
-
-            try {
-                await db.promptHistory.add({
-                    id: Date.now().toString() + '-' + Math.random().toString(36).slice(2, 9),
-                    projectId, sceneId: scene.id, timestamp: new Date(), beat, prompt: prompt.asString()
-                });
-            } catch (error) {
-                console.warn('Failed to save prompt history:', error);
-            }
-        } catch (error) {
-            if (!signal.aborted && stillHere()) app.generationError = error.message || 'Generation failed';
-        } finally {
-            active.delete(app.instanceKey || app);
-            app.isGenerating = false;
-            app.generationPreview = '';
-        }
+        if (app.showRewriteModal && window.Editor) window.Editor.discardRewrite(app);
+        app.showPromptPreview = false;
+        app.promptPreview = null;
+        app.promptPreviewCopied = false;
     }
 
     window.Generation = {
-        buildPrompt, buildBeatPrompt, streamGeneration, loadPromptHistory, generateFromBeat,
-        clearResult, cancel, leaveScene, retry, discard,
+        buildPrompt, buildBeatPrompt, streamGeneration, loadPromptHistory, leaveScene,
         povMechanism, buildSummaryPrompt,
         // The app's own summary instruction, read from src/modules/instructions.js
         // when it is asked for rather than copied at load time.

@@ -926,45 +926,13 @@ document.addEventListener('alpine:init', () => {
                 return { chapter: this.summaryChapter(), fields: this.chapterOutlineFields || {} };
             },
 
-            // What Create scenes would do: one scene per beat, a scene the chapter
-            // already holds updated rather than added a second time. The beats name
-            // the scenes; the Scenes field is the list of scenes the chapter holds.
-            chapterScenePlan(where) {
-                const empty = { total: 0, added: 0, changed: 0 };
-                if (!window.OutlineManager || !window.OutlineCsv) return empty;
-                const { chapter, fields } = this.chapterSceneTarget(where);
-                const plan = window.OutlineManager.planScenes(
-                    window.OutlineCsv.scenesFromBeats(window.OutlineCsv.beatsIn(fields)),
-                    (chapter && chapter.scenes) || []);
-                return {
-                    total: plan.length,
-                    added: plan.filter(item => !item.scene).length,
-                    changed: plan.filter(item => item.scene).length
-                };
-            },
+            // ---- Generate scenes: the chapter's scenes, planned from the bible ----
+            // How many scenes a chapter needs is the model's to decide: it reads
+            // the story bible, the chapter's own plan and the chapter before it.
+            // See src/modules/scene-planner.js.
 
-            chapterScenesReady(where) {
-                return !this.chapterScenesBusy && this.chapterScenePlan(where).total > 0;
-            },
-
-            // The button says what it is about to do
-            chapterScenesLabel(where) {
-                const scenes = n => `${n} scene${n === 1 ? '' : 's'}`;
-                const plan = this.chapterScenePlan(where);
-                if (!plan.total) return 'Create scenes';
-                if (!plan.added) return `Update ${scenes(plan.total)}`;
-                return `Create ${scenes(plan.added)}` + (plan.changed ? `, update ${plan.changed}` : '');
-            },
-
-            chapterScenesHint(where) {
-                const plan = this.chapterScenePlan(where);
-                if (!plan.total) return 'Add the chapter\'s beats to its outline first';
-                return `One scene per beat: ${plan.added} new, ${plan.changed} updating a scene the chapter already has`;
-            },
-
-            // The scenes the chapter holds, as the chapter panel lists them: the
-            // titles and the beat each one plays, to correct before the chapter is
-            // drafted from them.
+            // The scenes the chapter holds, as the strip and the panel list them:
+            // the titles and the beat each one plays.
             chapterSceneRows(where) {
                 const { chapter } = this.chapterSceneTarget(where);
                 return (chapter && chapter.scenes) || [];
@@ -975,37 +943,118 @@ document.addEventListener('alpine:init', () => {
                 return total ? `${total} scene${total === 1 ? '' : 's'}` : '';
             },
 
-            // Make the scenes the chapter outline names, and keep the outline it was
-            // built from on the chapter.
-            async createChapterScenes(where) {
+            chapterScenesReady(where) {
+                const { chapter } = this.chapterSceneTarget(where);
+                return !this.chapterScenesBusy && !!chapter && !!this.currentProject
+                    && this.aiStatus === 'ready';
+            },
+
+            // The button says what it is about to do
+            chapterScenesLabel(where) {
+                if (this.chapterScenesBusy) return 'Planning…';
+                return this.chapterSceneRows(where).length ? 'Generate scenes again' : 'Generate scenes';
+            },
+
+            // What the button does, or what it is waiting for
+            chapterScenesHint(where) {
+                const { chapter } = this.chapterSceneTarget(where);
+                if (!this.currentProject) return 'Open a project first';
+                if (!chapter) return 'Open a chapter first';
+                if (this.aiStatus !== 'ready') {
+                    return 'Add an API key in AI Settings to plan the scenes';
+                }
+                if (this.chapterScenesBusy) return this.scenePlanStatus || 'Planning the scenes…';
+                const held = this.chapterSceneRows(where).length;
+                if (!held) {
+                    return 'The AI reads the story bible, this chapter\'s plan and the chapter ' +
+                        'before it, and decides how many scenes the chapter needs';
+                }
+                return `Replaces the chapter's ${held === 1 ? 'scene' : `${held} scenes`} with scenes ` +
+                    'planned from the story bible';
+            },
+
+            // Plan the chapter's scenes and land them on it
+            async generateChapterScenes(where) {
                 const { chapter, fields } = this.chapterSceneTarget(where);
-                if (!chapter || !window.OutlineManager) return;
-                this.chapterScenesBusy = true;
-                try {
-                    const result = await window.OutlineManager.createChapterScenes(this, chapter, { fields });
-                    if (result.ok) {
-                        // The beats and the scene titles as they were just written,
-                        // with anything else typed left as it is. The chapter may have
-                        // been reloaded, so the outline goes back onto the fresh copy.
-                        const held = (this.chapters || []).find(item => item.id === chapter.id) || chapter;
-                        held.fields = { ...result.fields };
-                        if (where !== 'editor') this.chapterOutlineFields = { ...result.fields };
-                    } else if (result.total) {
-                        window.OutlineManager.setNotice(this, 'Nothing was added', 'info', 3000);
-                    }
-                } finally {
-                    this.chapterScenesBusy = false;
+                if (!chapter || !window.ScenePlanner) return '';
+                return window.ScenePlanner.run(this, chapter, { fields });
+            },
+
+            cancelChapterScenes() {
+                if (window.ScenePlanner) window.ScenePlanner.cancel(this);
+            },
+
+            // ---- The chapter's own text ----
+            // The chapter as one piece of prose, under its scenes: assembled from
+            // them when the chapter is generated, and the writer's to edit from
+            // there on. The scenes keep their own prose either way.
+
+            // The box takes the chapter's text when the chapter in hand changes,
+            // and when something else writes it (a draft, a plan).
+            syncChapterText(chapter) {
+                const id = (chapter && chapter.id) || '';
+                const held = (chapter && chapter.text) || '';
+                if (id !== this.chapterTextSourceId) {
+                    this.chapterTextSourceId = id;
+                    this.chapterTextSaved = held;
+                    this.chapterText = held;
+                    return;
+                }
+                if (held !== this.chapterTextSaved && held !== this.chapterText) {
+                    this.chapterTextSaved = held;
+                    this.chapterText = held;
                 }
             },
 
-            // The chapter the editor is on: the one the open scene belongs to
+            onChapterTextInput() {
+                const chapter = this.openChapter();
+                if (!chapter) return;
+                chapter.text = this.chapterText;
+                clearTimeout(this.chapterTextTimer);
+                // Saved a moment after the writer stops, the way a scene is.
+                const id = chapter.id;
+                this.chapterTextTimer = setTimeout(() => { this.saveChapterText(id); }, 900);
+            },
+
+            async saveChapterText(id) {
+                clearTimeout(this.chapterTextTimer);
+                this.chapterTextTimer = null;
+                const chapters = this.chapters || [];
+                const open = this.openChapter();
+                const wanted = id || (open && open.id) || '';
+                const chapter = chapters.find(item => item.id === wanted);
+                if (!chapter) return;
+                const value = open && open.id === chapter.id ? this.chapterText : (chapter.text || '');
+                chapter.text = value;
+                if (value === this.chapterTextSaved) return;
+                try {
+                    await db.chapters.update(chapter.id, {
+                        text: value,
+                        modified: new Date(),
+                        updatedAt: Date.now()
+                    });
+                    this.chapterTextSaved = value;
+                    this.sceneStripStatus = 'Chapter text saved';
+                } catch (error) {
+                    console.error('Failed to save the chapter text:', error);
+                    this.sceneStripStatus = 'The chapter text could not be saved';
+                }
+            },
+
+            // The chapter the writer is in: the open scene's chapter, or the one
+            // the workspace was opened on when no scene is open at all (a chapter
+            // just made has no scenes yet, and is still the chapter in hand).
             openChapter() {
                 const scene = this.currentScene;
-                if (!scene) return null;
                 const chapters = this.chapters || [];
-                return chapters.find(chapter => chapter.id === scene.chapterId)
-                    || chapters.find(chapter => (chapter.scenes || []).some(item => item.id === scene.id))
-                    || null;
+                const inProject = chapter => !chapter || !chapter.projectId
+                    || !this.currentProject || chapter.projectId === this.currentProject.id;
+                if (scene) {
+                    const owner = chapters.find(chapter => chapter.id === scene.chapterId)
+                        || chapters.find(chapter => (chapter.scenes || []).some(item => item.id === scene.id));
+                    if (owner) return owner;
+                }
+                return inProject(this.currentChapter) ? (this.currentChapter || null) : null;
             },
 
             // The scenes of that chapter, in order: the strip above the editor
@@ -1083,7 +1132,7 @@ document.addEventListener('alpine:init', () => {
             },
 
             // A beat the writer edited above the editor replaces the same beat in
-            // the chapter's own outline, so the panel and a later Create scenes do
+            // the chapter's own outline, so the panel and a later Generate scenes do
             // not put the old wording back.
             async followBeat(scene, previous, next) {
                 const csv = window.OutlineCsv;
@@ -1144,7 +1193,7 @@ document.addEventListener('alpine:init', () => {
             chapterDraftHint(where) {
                 const plan = this.chapterDraftPlan(where);
                 if (!this.currentProject) return 'Open a project first';
-                if (!plan.total) return 'This chapter has no scenes yet: use Create scenes first';
+                if (!plan.total) return 'This chapter has no scenes yet: use Generate scenes first';
                 if (!plan.write.length) return `Every one of the ${plan.total} scenes already has prose`;
                 if (this.aiStatus !== 'ready') return 'AI is not configured yet';
                 const held = plan.skip.length
@@ -1470,11 +1519,9 @@ document.addEventListener('alpine:init', () => {
             },
 
             saveContextPanel() {
-                // The prompt for the current beat is built from what the panel
-                // holds, so its size is measured again whenever the panel changes.
+                // The prompt for the open scene is built from what the panel holds,
+                // so its size is measured again whenever the panel changes.
                 this.schedulePromptSize();
-                // And what the panel now holds is what the suggestions leave out.
-                this.scheduleBeatSuggestions();
                 if (!this.currentProject) return;
                 try {
                     const key = `writingway:contextPanel:${this.currentProject.id}`;
@@ -2092,6 +2139,14 @@ document.addEventListener('alpine:init', () => {
                     this.scenes.push(...scenesForChapter);
                 }
 
+                // The chapter in hand is one of these: a reload rebuilds them from
+                // the database, so hold the new record rather than the one whose
+                // scenes and fields have just been replaced.
+                if (this.currentChapter) {
+                    this.currentChapter = this.chapters.find(chapter => chapter.id === this.currentChapter.id)
+                        || this.currentChapter;
+                }
+
                 // If there are no chapters, create a default one and migrate orphan scenes
                 if (this.chapters.length === 0) {
                     const chapter = {
@@ -2141,23 +2196,35 @@ document.addEventListener('alpine:init', () => {
                 await window.ChapterManager.createChapter(this, this.newChapterName);
             },
 
+            // Bring a chapter into the workspace: its scenes are in the strip, its
+            // text is in the box, and Generate scenes has a chapter to plan. A
+            // chapter just made has no scenes, so there is no scene to open.
+            async openChapterWorkspace(chapterId) {
+                const chapter = (this.chapters || []).find(item => item.id === chapterId);
+                if (!chapter) return null;
+                if (window.Save && typeof window.Save.flush === 'function') await window.Save.flush(this);
+                this.currentChapter = chapter;
+                const first = (chapter.scenes || [])[0];
+                if (first) {
+                    await this.loadScene(first.id);
+                } else {
+                    if (window.Generation && typeof window.Generation.leaveScene === 'function') {
+                        window.Generation.leaveScene(this);
+                    }
+                    this.currentScene = null;
+                }
+                return chapter;
+            },
+
             async loadScene(sceneId) {
                 await window.SceneManager.loadScene(this, sceneId);
-                // Another scene is another prompt, so whatever beat is in the box
-                // is measured against the scene now on screen.
+                // Another scene is another prompt: the size line measures the one
+                // the chapter draft would send for the scene now on screen.
                 this.schedulePromptSize();
-                // The scene is what the suggestions lean on: its POV and its tags.
-                this.scheduleBeatSuggestions();
                 // Notes read from another scene are notes about prose that is no
                 // longer on screen.
                 this.feedbackNotes = [];
                 if (this.showDraftFeedback) await this.refreshFeedbackPreview();
-                // Cards were for the other scene's beat, and the beat the writer
-                // had before clicking one belongs to it too.
-                if (this.brainstormBusy && window.BeatBrainstorm) window.BeatBrainstorm.cancel(this);
-                this.brainstormCards = [];
-                this.brainstormPrevious = '';
-                this.brainstormStatus = '';
             },
 
             async moveSceneToChapter(sceneId, targetChapterId) {
@@ -2427,98 +2494,51 @@ document.addEventListener('alpine:init', () => {
                 }, 2000);
             },
 
-            // Beat quick-search handlers: detect @tokens (compendium) and #tokens (scenes)
-            async onBeatInput(e) {
-                await window.BeatMentions.onBeatInput(this, e);
-                // The beat is part of the prompt, so the size line follows it.
-                this.schedulePromptSize();
-                // And it is what the suggestions are read from.
-                this.scheduleBeatSuggestions();
-            },
+            // A mention in a scene's beat (@Name, #Scene) is resolved here: the
+            // beat the chapter draft writes from is the one that carries them.
 
-            async handleSceneSearch(query) {
-                await window.BeatMentions.handleSceneSearch(this, query);
-            },
-
-            onBeatKey(e) {
-                window.BeatMentions.onBeatKey(this, e);
-            },
-
-            selectQuickMatch(item) {
-                window.BeatMentions.selectQuickMatch(this, item);
-            },
-
-            selectSceneMatch(scene) {
-                window.BeatMentions.selectSceneMatch(this, scene);
-            },
-
-            // Parse beatInput for @[Title] mentions and return resolved compendium rows
+            // Parse a beat for @[Title] mentions and return resolved compendium rows
             async resolveCompendiumEntriesFromBeat(beatText) {
                 return window.ContextPanel ? await window.ContextPanel.resolveCompendiumEntriesFromBeat(this, beatText) : [];
             },
 
-            // Parse beatInput for #[Title] mentions and return resolved scene summaries
+            // Parse a beat for #[Title] mentions and return resolved scene summaries
             async resolveSceneSummariesFromBeat(beatText) {
                 return window.ContextPanel ? await window.ContextPanel.resolveSceneSummariesFromBeat(this, beatText) : [];
             },
 
 
 
-            // What the beat panel says about AI, so a button that cannot run is
-            // never simply dead: the reason is on screen, with the one place that
-            // fixes it beside it.
-            beatReadyText() {
-                if (this.aiKeyMissing) {
-                    return `No API key for ${this.providerLabel(this.aiProvider)} is set on this ` +
-                        'deployment. Add your own key in AI Settings to write here.';
-                }
-                if (this.aiStatus === 'ready') return 'AI is ready. The open scene is what the prompt carries.';
-                if (this.aiStatus === 'loading') return 'Connecting to the model…';
-                if (this.aiStatus === 'error') return 'The model could not be reached. Check AI Settings.';
-                return 'AI is not set up yet: generation needs an API key. Add one in AI Settings.';
-            },
-
-            // A provider's name as a writer reads it ("Anthropic", not "anthropic").
-            providerLabel(provider) {
-                const names = window.AISettings && window.AISettings.PROVIDER_NAMES;
-                return (names && names[provider]) || provider || 'this provider';
-            },
-
-            beatReadyTone() {
-                if (this.aiKeyMissing) return 'warn';
-                if (this.aiStatus === 'ready') return 'ok';
-                if (this.aiStatus === 'loading') return 'wait';
-                return 'warn';
-            },
-
-            // Whether that line should carry the way to fix it
-            beatNeedsSetup() {
-                return this.aiKeyMissing
-                    || this.aiStatus === 'not-configured'
-                    || this.aiStatus === 'error';
-            },
-
-            // Show the exact prompt that will be sent to the LLM for the current
-            // beat: how big it is, what each part of it costs, and the text itself.
-            // This honors POV, tense, selected prose prompt, and scene context, so
-            // what the writer reads here is what goes out.
+            // Show the exact prompt the chapter draft would send to write the open
+            // scene: how big it is, what each part of it costs, and the text itself.
+            // This honours POV, tense, the prose prompt, the story bible and the
+            // chapter's plan, so what the writer reads here is what goes out.
             async previewPrompt() {
-                if (!this.beatInput) {
-                    this.generationError = 'Write what happens next in the beat box, then preview the prompt.';
+                const chapter = this.openChapter();
+                const say = message => {
+                    if (window.Save && typeof window.Save.setNotice === 'function') {
+                        window.Save.setNotice(this, message, 'error', 6000);
+                    }
+                };
+                if (!this.currentScene || !chapter || !window.ChapterDraft) {
+                    say('Open a scene in a chapter, then preview the prompt.');
                     return;
                 }
 
                 try {
-                    const prompt = await window.Generation.buildBeatPrompt(
-                        this, this.beatInput, this.currentScene?.content || '', true
+                    const prompt = await window.ChapterDraft.promptForScene(
+                        this, chapter, this.currentScene.id, chapter.fields || {}
                     );
+                    if (!prompt) {
+                        say('There is no prompt to show for this scene yet.');
+                        return;
+                    }
                     this.promptPreview = this.readPromptPreview(prompt);
                     this.promptPreviewCopied = false;
                     this.showPromptPreview = true;
                 } catch (e) {
                     console.error('previewPrompt error', e);
-                    this.generationError = 'Could not build the prompt preview: ' +
-                        ((e && e.message) || 'unknown error');
+                    say('Could not build the prompt preview: ' + ((e && e.message) || 'unknown error'));
                 }
             },
 
@@ -2595,14 +2615,14 @@ document.addEventListener('alpine:init', () => {
                 setTimeout(() => { this.promptPreviewCopied = false; }, 1400);
             },
 
-            // The line beside the beat input: how big this beat's prompt is.
-            // Measuring builds the same prompt the button sends, so it waits for
-            // the writer to stop typing, and is skipped while one is being written.
+            // The line beside the editor: how big the prompt is that the chapter
+            // draft would send to write the open scene. Measuring builds the same
+            // prompt the draft sends, so the number is the one that goes out.
             schedulePromptSize() {
                 clearTimeout(this.promptSizeTimer);
                 this.promptSizeTimer = null;
-                if (!this.beatInput || !this.currentScene || this.aiStatus !== 'ready'
-                    || this.isGenerating || this.chapterDraftBusy) {
+                if (!this.currentScene || !this.openChapter() || this.aiStatus !== 'ready'
+                    || this.chapterDraftBusy || this.chapterScenesBusy) {
                     this.promptSize = null;
                     this.promptSizeText = '';
                     this.promptSizeBusy = false;
@@ -2614,20 +2634,21 @@ document.addEventListener('alpine:init', () => {
 
             async measurePromptSize() {
                 this.promptSizeTimer = null;
-                const beat = this.beatInput;
-                if (!beat || !this.currentScene || !window.Generation) {
+                const scene = this.currentScene;
+                const chapter = this.openChapter();
+                if (!scene || !chapter || !window.ChapterDraft) {
                     this.promptSize = null;
                     this.promptSizeText = '';
                     this.promptSizeBusy = false;
                     return;
                 }
                 try {
-                    const prompt = await window.Generation.buildBeatPrompt(
-                        this, beat, this.currentScene.content || '', true
+                    const prompt = await window.ChapterDraft.promptForScene(
+                        this, chapter, scene.id, chapter.fields || {}
                     );
-                    // The writer may have typed on while this ran; their next
-                    // keystroke schedules its own measurement.
-                    if (this.beatInput !== beat) return;
+                    // Another scene may be on screen by now: its own measurement is
+                    // on its way, and this one is about prose that has left the page.
+                    if (!prompt || !this.currentScene || this.currentScene.id !== scene.id) return;
                     this.promptSize = prompt.budget || null;
                     this.promptSizeText = prompt.budget && window.ContextBudget
                         ? window.ContextBudget.summaryText(prompt.budget) : '';
@@ -2654,7 +2675,7 @@ document.addEventListener('alpine:init', () => {
             // one whose window counts. See src/modules/model-budgets.js.
             budgetInfo() {
                 if (!window.ModelBudgets) return null;
-                return window.ModelBudgets.forTask(this, 'writing', {
+                return window.ModelBudgets.forTask(this, 'drafting', {
                     manual: this.promptBudget, follow: this.followModelBudget !== false
                 });
             },
@@ -2673,56 +2694,10 @@ document.addEventListener('alpine:init', () => {
             },
 
             // The budget and the trim switch change how prompts are sized, so the
-            // settings are saved and the current beat measured again.
+            // settings are saved and the open scene's prompt measured again.
             onPromptBudgetChange() {
                 this.saveGenerationParams();
                 this.schedulePromptSize();
-            },
-
-            // What this beat probably needs but does not name, for the Context
-            // Panel to offer. See src/modules/beat-suggestions.js.
-            scheduleBeatSuggestions() {
-                clearTimeout(this.beatSuggestionsTimer);
-                this.beatSuggestionsTimer = null;
-                // The suggestions are only shown in the Context Panel, so they are
-                // only worked out while it is open.
-                if (!this.showContextPanel || !this.currentScene) {
-                    this.beatSuggestions = [];
-                    this.beatSuggestionsBusy = false;
-                    return;
-                }
-                this.beatSuggestionsBusy = true;
-                this.beatSuggestionsTimer = setTimeout(() => { this.refreshBeatSuggestions(); }, 600);
-            },
-
-            async refreshBeatSuggestions() {
-                this.beatSuggestionsTimer = null;
-                if (!window.BeatSuggestions || !this.currentScene) {
-                    this.beatSuggestions = [];
-                    this.beatSuggestionsBusy = false;
-                    return [];
-                }
-                try {
-                    this.beatSuggestions = await window.BeatSuggestions.suggest(this, this.beatInput);
-                } catch (e) {
-                    console.warn('Could not work out what this beat needs:', e);
-                    this.beatSuggestions = [];
-                } finally {
-                    this.beatSuggestionsBusy = false;
-                }
-                return this.beatSuggestions;
-            },
-
-            // One click, one piece of context in the prompt.
-            includeSuggestion(item) {
-                if (!item || !window.BeatSuggestions) return;
-                window.BeatSuggestions.include(this, item);
-                this.beatSuggestions = this.beatSuggestions
-                    .filter(other => !(other.id === item.id && other.kind === item.kind));
-            },
-
-            includeAllSuggestions() {
-                for (const item of this.beatSuggestions.slice()) this.includeSuggestion(item);
             },
 
             // The feedback panel: notes on the scene on screen, or on its whole
@@ -2846,61 +2821,6 @@ document.addEventListener('alpine:init', () => {
                 this.feedbackCopiedTimer = setTimeout(() => { this.feedbackCopied = false; }, 1400);
             },
 
-            // ---------------------------------------------------- brainstorm cards
-            // A few different things that could happen next, to pick from instead
-            // of the beat already in the box. See src/modules/beat-brainstorm.js.
-
-            async openBrainstorm() {
-                if (!window.BeatBrainstorm) return '';
-                this.showBrainstorm = true;
-                // Cards already on screen are about the beat in the box. Nothing
-                // on screen means the writer is asking for the first time.
-                if (!this.brainstormCards.length && !this.brainstormBusy) {
-                    return window.BeatBrainstorm.run(this);
-                }
-                return '';
-            },
-
-            // Hiding the strip keeps the cards: the button brings them back.
-            closeBrainstorm() {
-                if (this.brainstormBusy && window.BeatBrainstorm) window.BeatBrainstorm.cancel(this);
-                this.showBrainstorm = false;
-            },
-
-            // Cancelling keeps the strip: the cards that already arrived are still
-            // worth reading.
-            cancelBrainstorm() {
-                if (window.BeatBrainstorm) window.BeatBrainstorm.cancel(this);
-            },
-
-            async runBrainstorm() {
-                if (!window.BeatBrainstorm) return '';
-                return window.BeatBrainstorm.run(this);
-            },
-
-            async setBrainstormCount(value) {
-                this.brainstormCount = window.BeatBrainstorm
-                    ? window.BeatBrainstorm.chosenCount(this, value)
-                    : 3;
-                this.saveGenerationParams();
-            },
-
-            // Clicking a card puts it in the beat box, and the beat that was there
-            // is kept so it can be put back.
-            useBrainstormCard(card) {
-                if (window.BeatBrainstorm) window.BeatBrainstorm.use(this, card);
-            },
-
-            // Whether a card is the one in the beat box now, so the strip can say so
-            // without keeping a second copy of the answer.
-            brainstormCardInBeat(card) {
-                return !!window.BeatBrainstorm && window.BeatBrainstorm.isUsed(this, card);
-            },
-
-            restoreBrainstormBeat() {
-                if (window.BeatBrainstorm) window.BeatBrainstorm.restore(this);
-            },
-
             // Resolve the prose prompt content by id: check in-memory prompts then fall back to DB read.
             async resolveProsePromptText() {
                 try {
@@ -2926,22 +2846,6 @@ document.addEventListener('alpine:init', () => {
 
             async saveScene(options) {
                 return window.Save.saveScene(this, options);
-            },
-
-            acceptGeneration() {
-                window.Generation.clearResult(this);
-            },
-
-            async retryGeneration() {
-                return window.Generation.retry(this);
-            },
-
-            async discardGeneration() {
-                return window.Generation.discard(this);
-            },
-
-            cancelGeneration() {
-                window.Generation.cancel(this);
             },
 
             countWords(text) {
@@ -2981,19 +2885,44 @@ document.addEventListener('alpine:init', () => {
                 }
             },
 
+            // A beat from the prompt history goes back on the scene it was written
+            // for, so the same ask can be written from again. The draft reads a
+            // scene's own beat, so that is where it goes: the row above the editor
+            // and the chapter's outline both follow the edit.
+            async reuseHistoryBeat(item) {
+                if (!item) return;
+                const beat = String(item.beat || '').trim();
+                if (!beat) return;
+                const id = item.sceneId || (this.currentScene && this.currentScene.id) || '';
+                const chapters = this.chapters || [];
+                const owner = chapters.find(chapter =>
+                    (chapter.scenes || []).some(scene => scene.id === id));
+                const scene = owner
+                    ? (owner.scenes || []).find(entry => entry.id === id)
+                    : null;
+                if (!scene) {
+                    if (window.Save) {
+                        window.Save.setNotice(this, 'That scene is gone, so its beat has nowhere to go',
+                            'error', 6000);
+                    }
+                    return;
+                }
+                scene.summary = beat;
+                if (this.currentScene && this.currentScene.id === scene.id) {
+                    this.currentScene.summary = beat;
+                }
+                await this.saveSceneRow(scene);
+                this.showPromptHistory = false;
+                if (window.Save) {
+                    window.Save.setNotice(this,
+                        `The beat is back on "${scene.title || 'the scene'}"`, 'success', 5000);
+                }
+            },
+
             // Build context from context panel settings
             async buildContextFromPanel() {
                 return window.ContextPanel ? await window.ContextPanel.buildContextFromPanel(this) : { compendiumEntries: [], sceneSummaries: [] };
             },
-
-            async generateFromBeat() {
-                if (window.Generation && typeof window.Generation.generateFromBeat === 'function') {
-                    return window.Generation.generateFromBeat(this);
-                }
-                // fallback: do nothing
-            },
-
-
 
             // Normalize chapter and scene order fields to be consecutive integers.
             async normalizeAllOrders() {

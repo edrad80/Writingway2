@@ -6,9 +6,10 @@
  * those bindings change and animates on top of the final state:
  *
  *   - inserted nodes:   modals (x-if) and newly rendered list rows
- *   - class flips:      .slide-panel-right.open (side panels) and the generated-text highlight
- *   - style flips:      x-show elements becoming visible (generated preview, generation
- *                       error, expandable containers such as .chapter-scenes)
+ *   - class flips:      .slide-panel-right.open (side panels), the error tone on a status
+ *                       line, and the highlight flashed over prose the chapter just wrote
+ *   - style flips:      x-show elements becoming visible (a step's status line, expandable
+ *                       containers such as .chapter-scenes)
  *
  * The layer is optional by design. It stays inert when GSAP is missing, when the user asked
  * for reduced motion (prefers-reduced-motion: reduce) or when it is turned off at runtime with
@@ -26,8 +27,11 @@
     const ROW_SELECTORS = ['.chapter-item', '.scene-item', '.comp-entry'];
     const LIST_ROW_SELECTOR = ROW_SELECTORS.join(', ');
     const DIRECT_ROW_SELECTOR = ROW_SELECTORS.map(selector => `:scope > ${selector}`).join(', ');
-    const PREVIEW_SELECTOR = '.generation-preview';
-    const ERROR_SELECTOR = '.generation-error';
+    // A status line the app shows when a step starts or finishes: the scenes being
+    // planned in the editor strip, and the same in the chapter panel. An error on
+    // one of them arrives with a slide of its own.
+    const PREVIEW_SELECTOR = '.chapter-scene-plan, .sheet-field-status';
+    const ERROR_SELECTOR = '.chapter-scene-plan.scene-plan-error, .sheet-field-status.story-status-error';
     const EDITOR_CLASS = 'editor-textarea';
     const HIGHLIGHT_CLASS = 'has-generated-text';
 
@@ -51,6 +55,7 @@
     let visibleStates;
     let revealStates;
     let highlightStates;
+    let errorStates;
     let animatedRows;
     // How many rows of each kind the document last showed in a settled state. It is only as
     // fresh as the last quiet frame, so it is read as a lower bound: a list that just appeared
@@ -62,6 +67,7 @@
         visibleStates = new WeakMap();
         revealStates = new WeakMap();
         highlightStates = new WeakMap();
+        errorStates = new WeakMap();
         animatedRows = new WeakSet();
     };
     forgetStates();
@@ -316,20 +322,33 @@
         if (on) highlightIn(el);
     };
 
+    // True on the flip into the error tone. A step's status line keeps the same node
+    // from start to finish, so the error is a class on it rather than a second
+    // element; it is also what an error line carries the moment it first appears.
+    const syncError = el => {
+        const on = el.matches(ERROR_SELECTOR);
+        const previous = errorStates.get(el);
+        if (previous === on) return false;
+        errorStates.set(el, on);
+        return on;
+    };
+
     const handleAttribute = (record, filled) => {
         const el = record.target;
         if (record.attributeName === 'class') {
             if (el.matches(PANEL_SELECTOR)) syncPanel(el);
             else if (el.classList.contains(EDITOR_CLASS)) syncHighlight(el);
+            else if (syncError(el)) errorIn(el);
             return;
         }
 
         if (el.matches(MODAL_SELECTOR)) {
             if (appeared(el)) modalIn(el);
         } else if (el.matches(PREVIEW_SELECTOR)) {
-            if (appeared(el)) previewIn(el);
-        } else if (el.matches(ERROR_SELECTOR)) {
-            if (appeared(el)) errorIn(el);
+            if (appeared(el)) {
+                if (syncError(el)) errorIn(el);
+                else if (!el.matches(ERROR_SELECTOR)) previewIn(el);
+            }
         } else {
             const revealed = revealedFromHidden(el);
             // A container that just received rows inside it is being re-rendered, not opened.

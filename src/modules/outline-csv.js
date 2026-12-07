@@ -16,8 +16,9 @@
 // the block is parsed into the same fields, and its Beats become the scenes.
 //
 // The beats and the scene titles are stored on the chapter, so a chapter keeps
-// the outline row it was built from: the Chapter outline panel shows them, and
-// the Create scenes button on the chapter makes the scenes from them.
+// the outline row it was built from: the Chapter outline panel shows them, an
+// imported sheet makes its scenes from them, and Generate scenes plans the
+// chapter's scenes from the story bible instead.
 (function () {
     // RFC 4180 reading and writing is shared with the compendium sheets
     // (src/modules/csv-format.js, loaded first).

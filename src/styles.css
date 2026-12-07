@@ -1,11 +1,3 @@
-/* Scene options/generation panel scroll fix */
-.beat-panel {
-    max-height: calc(100vh - 180px);
-    /* Adjust 180px if your header/toolbars are taller/shorter */
-    overflow-y: auto;
-    min-height: 0;
-}
-
 * {
     margin: 0;
     padding: 0;
@@ -177,36 +169,23 @@ html.light-mode .modal-overlay {
 
 /* Light mode - text with text-shadow for better readability on varied backgrounds */
 html.light-mode .sidebar-header h1,
-html.light-mode .chapter-header,
-html.light-mode .beat-panel h3 {
+html.light-mode .chapter-header {
     text-shadow: none;
 }
 
-/* Light mode - beat input field */
-html.light-mode .beat-input,
-.light-mode .beat-input {
+/* Light mode - the chapter's text box, the way the scene rows are made readable */
+html.light-mode .chapter-text,
+.light-mode .chapter-text {
     background: rgba(255, 255, 255, 0.9);
     border-color: rgba(37, 99, 235, 0.3);
     color: #212529;
 }
 
-html.light-mode .beat-input:focus,
-.light-mode .beat-input:focus {
+html.light-mode .chapter-text:focus,
+.light-mode .chapter-text:focus {
     background: #ffffff;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
-}
-
-html.light-mode .beat-input::placeholder,
-.light-mode .beat-input::placeholder {
-    color: #6c757d;
-}
-
-/* Light mode - beat panel background */
-html.light-mode .beat-panel,
-.light-mode .beat-panel {
-    background: linear-gradient(180deg, var(--bg-secondary) 0%, rgba(248, 249, 250, 0.95) 100%);
-    border-top-color: rgba(37, 99, 235, 0.15);
 }
 
 body {
@@ -974,7 +953,7 @@ body {
     min-height: 132px;
 }
 
-/* Create scenes, under the chapter outline's fields */
+/* Generate scenes, under the chapter outline's fields */
 .sheet-field-actions {
     display: flex;
     align-items: center;
@@ -989,7 +968,7 @@ body {
     color: var(--text-secondary);
 }
 
-/* Drafting the whole chapter from its scenes, under Create scenes */
+/* Drafting the whole chapter from its scenes, under Generate scenes */
 .sheet-field-draft {
     display: flex;
     align-items: center;
@@ -1127,299 +1106,6 @@ body {
 
 .chapter-summary-details .sheet-field-input {
     margin-top: 8px;
-}
-
-/* How big the prompt for the current beat is, beside the beat input */
-.beat-size-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 6px;
-    font-size: 11px;
-    line-height: 1.4;
-}
-
-.beat-size {
-    color: var(--text-secondary);
-}
-
-.beat-size.prompt-size-over {
-    color: var(--danger, #ef4444);
-    font-weight: 600;
-}
-
-.beat-size.prompt-size-trimmed {
-    color: var(--warning, #ffb74d);
-}
-
-.beat-size-details {
-    padding: 2px 8px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    background: transparent;
-    color: var(--text-secondary);
-    font-family: inherit;
-    font-size: 11px;
-    cursor: pointer;
-}
-
-.beat-size-details:hover {
-    border-color: var(--accent);
-    color: var(--text-primary);
-}
-
-.beat-size-hint {
-    color: var(--warning, #ffb74d);
-}
-
-/* What the beat probably needs but does not name, offered in the Context Panel */
-.beat-suggestions {
-    margin-bottom: 16px;
-    padding: 12px 14px;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--accent);
-    border-radius: 8px;
-}
-
-.beat-suggestions-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 6px;
-}
-
-.beat-suggestions-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-.beat-suggestions-all {
-    margin-left: auto;
-    padding: 4px 10px;
-    font-size: 11px;
-}
-
-.beat-suggestions-busy,
-.beat-suggestions-empty {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--text-tertiary);
-}
-
-.beat-suggestions-empty {
-    margin: 6px 0 0;
-}
-
-.beat-suggestion {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 6px 8px;
-    border-radius: 6px;
-    font-size: 13px;
-}
-
-.beat-suggestion:hover {
-    background: var(--bg-tertiary);
-}
-
-.beat-suggestion-kind {
-    padding: 2px 6px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    color: var(--text-secondary);
-    font-size: 10px;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    white-space: nowrap;
-}
-
-.beat-suggestion-name {
-    color: var(--text-primary);
-    font-weight: 600;
-}
-
-.beat-suggestion-reason {
-    flex: 1;
-    color: var(--text-secondary);
-    font-size: 11px;
-}
-
-.beat-suggestion-include {
-    margin-left: auto;
-    padding: 4px 10px;
-    font-size: 11px;
-    white-space: nowrap;
-}
-
-/* The cards float above the beat panel rather than sitting in it: the panel is a
-   fixed height the writer drags and the cards do not fit inside it, so in the flow
-   they push the buttons under the beat box off the bottom of the screen, where
-   nothing can scroll to them. Each card clicks into the beat box
-   (see src/modules/beat-brainstorm.js). */
-.beat-panel-strip {
-    position: relative;
-}
-
-.brainstorm {
-    position: absolute;
-    left: 30px;
-    right: 30px;
-    bottom: 100%;
-    z-index: 40;
-    display: flex;
-    flex-direction: column;
-    max-height: min(42vh, 340px);
-    margin-bottom: 8px;
-    padding: 10px 12px;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.35);
-}
-.brainstorm {
-    margin-top: 8px;
-    padding: 10px 12px;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--accent);
-    border-radius: 8px;
-}
-
-.brainstorm-head {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 6px;
-}
-
-.brainstorm-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-.brainstorm-busy {
-    font-size: 12px;
-    color: var(--text-tertiary);
-}
-
-.brainstorm-count {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 11px;
-    color: var(--text-secondary);
-}
-
-.brainstorm-count select {
-    padding: 2px 4px;
-    font-size: 11px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    color: var(--text-primary);
-}
-
-.brainstorm-head .btn {
-    padding: 4px 10px;
-    font-size: 11px;
-}
-
-.brainstorm-head .brainstorm-again {
-    margin-left: auto;
-}
-
-.brainstorm-status {
-    margin: 0 0 6px;
-    font-size: 12px;
-    color: var(--text-secondary);
-}
-
-.brainstorm-status.brainstorm-success {
-    color: var(--success);
-}
-
-.brainstorm-status.brainstorm-error {
-    color: var(--warning);
-}
-
-.brainstorm-empty {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--text-tertiary);
-}
-
-/* The cards scroll among themselves, so a long answer does not make the strip taller
-   than the panel the writer has room for */
-.brainstorm-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
-    gap: 8px;
-    min-height: 0;
-    max-height: 26vh;
-    overflow-y: auto;
-}
-
-.brainstorm-card {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-}
-
-.brainstorm-card-used {
-    border-color: var(--accent);
-}
-
-.brainstorm-card-name {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--accent);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-.brainstorm-card-move {
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.45;
-    color: var(--text-primary);
-}
-
-.brainstorm-card-use {
-    margin-top: auto;
-    align-self: flex-start;
-    padding: 4px 10px;
-    font-size: 11px;
-}
-
-.brainstorm-restore {
-    margin: 8px 0 0;
-}
-
-.brainstorm-restore-btn {
-    padding: 2px 0;
-    background: none;
-    border: none;
-    color: var(--text-secondary);
-    font-size: 11px;
-    text-decoration: underline;
-    cursor: pointer;
-}
-
-.brainstorm-restore-btn:hover {
-    color: var(--accent);
 }
 
 /* The prompt preview: what each part of the prompt costs, and the text itself */
@@ -1755,12 +1441,15 @@ body {
     }
 }
 
-/* The chapter's scenes, just above the prose: a title and a beat per row */
+/* The chapter above the prose: its scene rows, then the chapter's own text.
+   The strip takes what it needs up to a share of the window, and the editor
+   below keeps the rest. */
 .chapter-scene-strip {
     flex: 0 0 auto;
     display: flex;
     flex-direction: column;
-    max-height: 26vh;
+    max-height: 46vh;
+    overflow: hidden;
     border-bottom: 1px solid var(--border);
     background: var(--bg-secondary);
 }
@@ -1786,7 +1475,11 @@ body {
     color: var(--success);
 }
 
+/* The rows give up their room first, scrolling among themselves: a chapter of
+   eight scenes must not push the chapter's own text out of the strip. */
 .chapter-scene-strip-rows {
+    flex: 1 1 auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -1872,10 +1565,69 @@ body {
     color: #ff6b6b;
 }
 
-/* Create scenes, said where the scenes it makes are listed */
-.chapter-scenes-make {
+/* Generate scenes, said where the scenes it plans are listed */
+.chapter-scenes-make,
+.chapter-scenes-stop {
     padding: 3px 10px;
     font-size: 11px;
+}
+
+/* How that plan went: under the rows it replaces */
+.chapter-scene-plan {
+    margin: 0;
+    padding: 0 20px 8px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-tertiary);
+    overflow-wrap: anywhere;
+}
+
+.chapter-scene-plan.scene-plan-success {
+    color: var(--success, #4caf50);
+}
+
+.chapter-scene-plan.scene-plan-error {
+    color: var(--danger, #ef4444);
+}
+
+/* The chapter as one piece of prose, under its scenes: written from them, and
+   the writer's own box from there on */
+.chapter-text-label {
+    padding: 2px 20px 4px;
+    font-size: 11px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.chapter-text {
+    flex: 0 0 auto;
+    min-height: 72px;
+    margin: 0 20px 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Georgia', serif;
+    font-size: 14px;
+    line-height: 1.7;
+    resize: vertical;
+}
+
+.chapter-text:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+/* A chapter with no scenes yet: how to give it some */
+.chapter-empty {
+    margin: 0;
+    padding: 14px 20px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-secondary);
 }
 
 /* The chapter's prose, written from the scenes above it */
@@ -1900,14 +1652,21 @@ body {
 
 @media (max-width: 768px) {
     .chapter-scene-strip {
-        max-height: 34vh;
+        max-height: 52vh;
     }
 
     .chapter-scene-strip-head,
     .chapter-scene-strip-rows,
+    .chapter-scene-plan,
+    .chapter-text-label,
     .chapter-draft-bar {
         padding-left: 12px;
         padding-right: 12px;
+    }
+
+    .chapter-text {
+        margin-left: 12px;
+        margin-right: 12px;
     }
 
     .chapter-scene-strip-head,
@@ -2345,6 +2104,15 @@ html.light-mode .backup-warning-banner,
     overflow: visible;
 }
 
+/* The open scene's own prose, under the chapter's text: the find bar, the
+   editor and the preview take the room the chapter above leaves them */
+.editor-scene-pane {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
 .editor-textarea {
     flex: 1;
     padding: 50px 60px;
@@ -2439,67 +2207,29 @@ html.light-mode .backup-warning-banner,
     color: var(--text-secondary);
 }
 
-.beat-panel {
-    background: linear-gradient(180deg, var(--bg-secondary) 0%, rgba(26, 26, 26, 0.95) 100%);
-    border-top: 1px solid rgba(74, 158, 255, 0.15);
-    padding: 16px 30px 16px 30px;
+/* The prompt tools in the editor's formatting toolbar: how big the prompt for
+   the open scene would be, the way to read it whole, and the tools a passage
+   needs less often behind More actions (see .beat-more-actions). */
+.editor-tools {
     display: flex;
-    flex-direction: column;
-    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3);
-    flex-shrink: 0;
-    /* Prevent the beat panel from shrinking */
-    overflow: visible;
-    /* Allow popups to extend beyond panel bounds */
-}
-
-.beat-panel h3 {
-    font-size: 13px;
-    margin-bottom: 12px;
-    color: var(--accent);
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    font-weight: 700;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-}
-
-.beat-input-group {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 10px;
-    /* Prevent the group from expanding upward when textarea is resized */
-    align-items: flex-start;
-}
-
-/* Push beat controls to the bottom of the beat panel without extra spacing */
-.beat-controls {
-    width: 100%;
-    margin-top: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    align-items: flex-start;
-    /* The panel is a fixed height the writer can drag, so the controls scroll
-       rather than spill out of it */
-    min-height: 0;
-    overflow-y: auto;
-}
-
-/* The actions row: the primary one first, the two a passage needs next, and the
-   rest of the tools behind More actions (see .beat-more-actions). */
-.beat-actions {
-    display: flex;
-    gap: 8px;
     align-items: center;
     flex-wrap: wrap;
-    width: 100%;
+    gap: 8px;
+    flex: 1 1 100%;
 }
 
-.beat-actions .beat-generate {
-    min-width: 150px;
+.prompt-size {
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--text-tertiary);
 }
 
-.beat-more-toggle {
-    margin-left: auto;
+.prompt-size-over {
+    color: var(--danger, #ef4444);
+}
+
+.prompt-size-trimmed {
+    color: var(--warning, #ffb74d);
 }
 
 /* The tools a passage needs less often, out of the way until asked for */
@@ -2513,6 +2243,25 @@ html.light-mode .backup-warning-banner,
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid var(--border);
     border-radius: 8px;
+}
+
+/* The prose prompt the passage is written with, at the head of More actions */
+.beat-more-prompt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.beat-more-prompt select {
+    padding: 6px 8px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
 }
 
 .beat-more-item {
@@ -2547,108 +2296,6 @@ html.light-mode .backup-warning-banner,
     margin-top: 8px;
     padding-top: 8px;
     border-top: 1px solid var(--border);
-}
-
-/* What the panel is waiting for, and the one place that fixes it */
-.beat-status {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    min-height: 18px;
-    width: 100%;
-}
-
-.beat-ready {
-    font-size: 12px;
-    color: var(--text-secondary);
-}
-
-.beat-ready-wait,
-.beat-ready-warn {
-    color: var(--warning, #f0b429);
-}
-
-.beat-ready-action {
-    background: none;
-    border: none;
-    color: var(--accent);
-    font-size: 12px;
-    text-decoration: underline;
-    cursor: pointer;
-    padding: 0;
-}
-
-.beat-input {
-    flex: 1;
-    padding: 14px;
-    background: rgba(58, 58, 58, 0.6);
-    border: 1px solid rgba(74, 158, 255, 0.2);
-    border-radius: 8px;
-    color: var(--text-primary);
-    font-size: 14px;
-    font-family: inherit;
-    /* allow vertical resizing so users can make the beat field taller */
-    resize: vertical;
-    min-height: 56px;
-    max-height: 480px;
-    transition: border-color 0.2s ease, background 0.2s ease;
-    /* Prevent the textarea from pushing content above it when resizing */
-    align-self: flex-start;
-}
-
-/* Mirror overlay to render styled tokens above the textarea. The textarea's text is kept transparent so the mirror shows through. */
-.beat-input-group {
-    position: relative;
-}
-
-.beat-input {
-    position: relative;
-    z-index: 1;
-    color: var(--text-primary);
-    caret-color: var(--text-primary);
-    line-height: 20px;
-}
-
-.beat-input:focus {
-    outline: none;
-    border-color: var(--accent);
-    background: rgba(58, 58, 58, 0.8);
-    box-shadow: 0 0 0 3px rgba(74, 158, 255, 0.15);
-}
-
-/* thin visual separator between editor and beat panel */
-.beat-separator {
-    height: 10px;
-    background: transparent;
-    margin: 0;
-    padding: 4px 30px;
-    cursor: row-resize;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition: background 0.2s;
-}
-
-.beat-separator:hover {
-    background: rgba(74, 158, 255, 0.1);
-}
-
-.beat-separator::before {
-    content: '';
-    width: 100%;
-    max-width: 640px;
-    height: 2px;
-    background: var(--border);
-    border-radius: 2px;
-    opacity: 0.9;
-    transition: background 0.2s;
-}
-
-.beat-separator:hover::before {
-    background: var(--accent);
-    opacity: 1;
 }
 
 /* Rewrite modal removed */
@@ -3917,40 +3564,6 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
         line-height: 1.75;
     }
 
-    /* ---- Beat panel ----
-       The drag handle writes an inline height (280px by default). On a phone the
-       panel sizes to its content instead, capped so the editor keeps a share. */
-    .beat-panel {
-        height: auto !important;
-        min-height: 0 !important;
-        max-height: 55dvh !important;
-        padding: 12px;
-    }
-
-    /* The cards float in the panel's own padding, which is narrower here */
-    .brainstorm {
-        left: 12px;
-        right: 12px;
-    }
-
-    .beat-separator {
-        display: none;
-    }
-
-    .beat-panel h3 {
-        font-size: 11px;
-        margin-bottom: 6px;
-    }
-
-    .beat-input {
-        padding: 10px;
-    }
-
-    .beat-panel .btn {
-        padding: 8px 12px;
-        font-size: 13px;
-    }
-
     /* ---- Embedded workshop: full-width overlay instead of a squeeze pane ---- */
     .workshop-splitter {
         display: none;
@@ -4119,24 +3732,6 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
 
     .project-carousel-next {
         right: 4px;
-    }
-}
-
-@media (max-width: 768px) and (orientation: landscape) {
-    /* A landscape phone has no room for the editor and a content-height beat
-       panel at once, so cap it and let the panel scroll. */
-    .beat-panel {
-        max-height: 45dvh !important;
-        overflow-y: auto !important;
-    }
-
-    /* With the panel scrolling there is no room above it for the cards to float:
-       they ride inside the panel, which is scrolled to reach them. */
-    .brainstorm {
-        position: static;
-        max-height: none;
-        margin-bottom: 0;
-        margin-top: 8px;
     }
 }
 

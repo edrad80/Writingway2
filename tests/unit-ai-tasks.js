@@ -283,6 +283,7 @@ test('each step asks at its own temperature, unless the writer gave it one', () 
     // Prose wants room to surprise; a read of the draft wants the same answer twice.
     assert.equal(resolveTask(makeApp(), 'writing').temperature, 0.9);
     assert.equal(resolveTask(makeApp(), 'drafting').temperature, 0.9);
+    assert.equal(resolveTask(makeApp(), 'scenes').temperature, 0.4);
     assert.equal(resolveTask(makeApp(), 'workshop').temperature, 0.8);
     assert.equal(resolveTask(makeApp(), 'feedback').temperature, 0.3);
     assert.equal(resolveTask(makeApp(), 'summary').temperature, 0.2);

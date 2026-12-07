@@ -11,11 +11,15 @@
     const AI_TASKS = [
         {
             id: 'writing', name: 'Draft writing', temperature: 0.9,
-            hint: 'Scene generation, continuation, and rewrites'
+            hint: 'Rewriting a selected passage'
         },
         {
             id: 'drafting', name: 'Chapter draft', temperature: 0.9,
             hint: 'Writing a whole chapter from its scenes'
+        },
+        {
+            id: 'scenes', name: 'Scene planning', temperature: 0.4,
+            hint: 'Breaking a chapter into the scenes it is written as'
         },
         {
             id: 'workshop', name: 'Workshop chat', temperature: 0.8,
@@ -548,10 +552,6 @@
                     // (src/modules/draft-feedback.js).
                     feedbackAspects: Array.isArray(app.feedbackAspects) ? app.feedbackAspects : [],
                     feedbackScope: app.feedbackScope === 'chapter' ? 'chapter' : 'scene',
-                    // How many alternatives a brainstorm run asks for
-                    // (src/modules/beat-brainstorm.js).
-                    brainstormCount: [3, 5].includes(Number(app.brainstormCount))
-                        ? Number(app.brainstormCount) : 5,
                     tasks: app.aiTaskSettings,
                     providerEndpoints: providerEndpoints,
                     // Keys are only kept on this browser when the user asked for that
@@ -753,8 +753,6 @@
                         ? settings.feedbackAspects.slice()
                         : null;
                     app.feedbackScope = settings.feedbackScope === 'chapter' ? 'chapter' : 'scene';
-                    app.brainstormCount = [3, 5].includes(Number(settings.brainstormCount))
-                        ? Number(settings.brainstormCount) : 5;
 
                     // Restore per-feature choices, keeping defaults for anything absent
                     const tasks = {};

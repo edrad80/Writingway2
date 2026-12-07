@@ -51,6 +51,17 @@
         return text(scene && scene.summary) || text(scene && scene.title);
     }
 
+    // The scene a draft has just written glows in the editor for a moment, so the
+    // prose that just arrived on the page is what the eye lands on. Only the scene
+    // on screen: a draft walks the scenes, and every one of them is shown in turn.
+    let highlightTimer = null;
+    function flashWritten(app, scene) {
+        if (!app.currentScene || app.currentScene.id !== scene.id) return;
+        clearTimeout(highlightTimer);
+        app.showGeneratedHighlight = true;
+        highlightTimer = setTimeout(() => { app.showGeneratedHighlight = false; }, 1400);
+    }
+
     /**
      * What a draft of this chapter would do, before any of it happens.
      * @param {Object} chapter - The chapter, with its scenes attached
@@ -122,6 +133,60 @@
         }
     }
 
+    // The chapter's own text, assembled from the scenes it was written from. It
+    // is what the chapter box under the scene rows holds, and what the writer
+    // edits from there on: the scenes keep their own prose either way.
+    async function saveChapterText(app, chapter, value) {
+        const held = text(value);
+        if (!held || held === text(chapter.text)) return;
+        chapter.text = held;
+        const live = (app.chapters || []).find(item => item.id === chapter.id);
+        if (live) live.text = held;
+        try {
+            await db.chapters.update(chapter.id, {
+                text: held,
+                modified: new Date(),
+                updatedAt: Date.now()
+            });
+        } catch (error) {
+            console.warn('Failed to save the chapter text:', error);
+        }
+    }
+
+    /**
+     * The prompt a draft would send to write one scene of a chapter, built the
+     * way run() builds it: what the size line and the prompt preview show, so a
+     * writer can read the prompt that goes out for the scene on screen.
+     * @param {Object} app - Alpine app instance
+     * @param {Object} chapter - The chapter the scene belongs to
+     * @param {string} sceneId - The scene to build the prompt for
+     * @param {Object} [fields] - The chapter's outline fields
+     * @returns {Promise<Object|null>} - The prompt, or null when there is none
+     */
+    async function promptForScene(app, chapter, sceneId, fields) {
+        if (!app || !chapter || !sceneId || !window.Generation) return null;
+        const entries = await readScenes(app, chapter);
+        const at = entries.findIndex(entry => entry.scene.id === sceneId);
+        if (at === -1) return null;
+        const chapterPlan = plan(chapter, fields);
+        const perScene = chapterPlan.targetWords > 0 && entries.length
+            ? Math.max(1, Math.round(chapterPlan.targetWords / entries.length))
+            : SCENE_WORDS;
+        const before = entries.slice(0, at)
+            .map(entry => entry.text.trim()).filter(Boolean).join('\n\n');
+        return window.Generation.buildBeatPrompt(app, beatOf(entries[at].scene), '', false, {
+            chapterSoFar: soFar(before),
+            wordTarget: perScene,
+            // The chapter draft is its own feature, with its own provider and
+            // model, so its prompts follow that model's window.
+            task: 'drafting',
+            scenePosition: { index: at + 1, total: entries.length },
+            chapterTitle: text(chapter.title) || 'this chapter',
+            chapter,
+            chapterFields: fields && Object.keys(fields).length ? fields : (chapter.fields || {})
+        });
+    }
+
     /**
      * Write the chapter's prose from its scenes, one scene at a time.
      * @param {Object} app - Alpine app instance
@@ -137,7 +202,7 @@
         const title = text(chapter.title) || 'this chapter';
         const before = plan(chapter, options.fields);
         if (!before.total) {
-            setStatus(app, 'This chapter has no scenes yet. Use Create scenes first.', 'error');
+            setStatus(app, 'This chapter has no scenes yet. Use Generate scenes first.', 'error');
             return '';
         }
         if (!before.write.length) {
@@ -220,12 +285,18 @@
                 if (!prose.trim()) throw new Error(`The model returned no prose for "${entry.scene.title}".`);
 
                 await window.Save.writeSceneText(app, entry.scene, prose.trim());
+                flashWritten(app, entry.scene);
                 await remember(app, entry.scene, beat, prompt);
                 entry.text = prose.trim();
                 written += (written ? '\n\n' : '') + entry.text;
                 done++;
                 setStatus(app, `Wrote scene ${done} of ${write.length} in "${title}"`, 'info');
             }
+
+            // The chapter as one piece of prose, from the scenes it was written
+            // from, in the order it tells them.
+            await saveChapterText(app, chapter,
+                entries.map(entry => entry.text.trim()).filter(Boolean).join('\n\n'));
 
             const message = `Wrote ${count(done, 'scene', 'scenes')} in "${title}"`;
             setStatus(app, message, 'success', 8000);
@@ -252,7 +323,7 @@
         active.get(app.instanceKey || app)?.abort();
     }
 
-    const ChapterDraft = { plan, beatOf, run, cancel, SCENE_WORDS };
+    const ChapterDraft = { plan, beatOf, run, cancel, promptForScene, SCENE_WORDS };
 
     window.ChapterDraft = ChapterDraft;
 

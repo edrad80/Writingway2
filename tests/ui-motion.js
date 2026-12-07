@@ -65,23 +65,22 @@ run(async page => {
 
     await openProject(page);
 
-    // Writing feedback: the streamed preview fades in as it starts.
+    // A step's status line fades in as the step starts, in the strip above the editor.
     const previewFrames = await sampleFrames(page,
-        "app.isGenerating = true; app.generationPreview = 'Partial text';",
-        "Number(getComputedStyle(document.querySelector('.generation-preview')).opacity)");
-    assert.ok(intermediate(previewFrames), `preview should fade in, saw ${previewFrames.join(', ')}`);
+        "app.scenePlanStatus = 'Planning the scenes…'; app.scenePlanTone = '';",
+        "Number(getComputedStyle(document.querySelector('.chapter-scene-plan')).opacity)");
+    assert.ok(intermediate(previewFrames), `status line should fade in, saw ${previewFrames.join(', ')}`);
+
+    // ...and the same line turning into an error arrives with a short slide.
+    const errorFrames = await sampleFrames(page,
+        "app.scenePlanStatus = 'The scenes could not be planned'; app.scenePlanTone = 'error';",
+        "Number(getComputedStyle(document.querySelector('.chapter-scene-plan')).opacity)");
+    assert.ok(intermediate(errorFrames), `error line should animate in, saw ${errorFrames.join(', ')}`);
     await page.evaluate(() => {
         const app = window.__test.getApp();
-        app.isGenerating = false;
-        app.generationPreview = '';
+        app.scenePlanStatus = '';
+        app.scenePlanTone = '';
     });
-
-    // ...and a generation error arrives with a short slide instead of appearing flat.
-    const errorFrames = await sampleFrames(page,
-        "app.generationError = 'Generation failed';",
-        "Number(getComputedStyle(document.querySelector('.generation-error')).opacity)");
-    assert.ok(intermediate(errorFrames), `error notice should animate in, saw ${errorFrames.join(', ')}`);
-    await page.evaluate(() => { window.__test.getApp().generationError = ''; });
 
     // Expanding a chapter reveals its scenes with a short stagger. The chapter is opened and
     // closed again first so the collapse is something the layer has actually observed.
@@ -130,5 +129,5 @@ run(async page => {
         return panel.classList.contains('open') && getComputedStyle(panel).transform === 'matrix(1, 0, 0, 1, 0, 0)';
     });
 
-    console.log('GSAP motion layer: panels, modals, list rows, generation feedback and reduced motion passed.');
+    console.log('GSAP motion layer: panels, modals, list rows, step status lines and reduced motion passed.');
 });

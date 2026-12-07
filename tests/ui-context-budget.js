@@ -1,14 +1,22 @@
-// Context budget: the size of the prompt for the current beat, what it is made
-// of, what is given up when the writer asks for it to fit the budget, and the
-// preview panel that shows all three.
+// Context budget: the size of the prompt the chapter draft would send for the
+// scene on screen, what it is made of, what is given up when the writer asks for
+// it to fit the budget, and the preview panel that shows all three.
 const assert = require('node:assert/strict');
 const { run, openProject } = require('./browser-fixture');
 
-const SIZE = '.beat-size-row .beat-size';
-const HINT = '.beat-size-hint';
-const DETAILS = '.beat-size-details';
+const SIZE = '.prompt-size';
 const MODAL = '.prompt-preview-modal';
-const PREVIEW = '.beat-actions button:has-text("Preview Prompt")';
+const PREVIEW = '.editor-tools button:has-text("Preview Prompt")';
+
+// The beat the draft writes from is the scene's own, saved on it the way the strip
+// above the editor saves an edit.
+const setBeat = (page, beat) => page.evaluate(async value => {
+    const app = window.__test.getApp();
+    const scene = app.currentScene;
+    await db.scenes.update(scene.id, { summary: value, modified: new Date(), updatedAt: Date.now() });
+    scene.summary = value;
+    app.schedulePromptSize();
+}, beat);
 
 // What the app holds about the prompt the current beat would send.
 const size = page => page.evaluate(() => {
@@ -26,8 +34,10 @@ const tone = async page => page.locator(SIZE).evaluate(el =>
 run(async page => {
     const { project } = await openProject(page);
 
-    // With no beat there is nothing to size, so the line stays away.
-    assert.equal(await page.locator(SIZE).isVisible(), false);
+    // The line measures the scene on screen: the draft writes from that scene's
+    // beat, whichever scene the writer is in.
+    await page.waitForFunction(() => !!window.__test.getApp().promptSizeText);
+    assert.equal(await page.locator(SIZE).isVisible(), true);
 
     // A long compendium entry in the context panel, so the prompt has reference
     // material in it that can be given up.
@@ -41,19 +51,21 @@ run(async page => {
         app.saveContextPanel();
     }, project.id);
 
-    // The size line appears once the writer stops typing, and part by part the
-    // prompt is what was asked for.
-    await page.locator('.beat-input').fill('Sable counts the accounts twice.');
-    await page.waitForFunction(() => !!window.__test.getApp().promptSizeText);
+    // The size line follows the beat the writer leaves on the scene, and part by
+    // part the prompt is what was asked for.
+    await setBeat(page, 'Sable counts the accounts twice.');
+    await page.waitForFunction(() => {
+        const line = document.querySelector('.prompt-size');
+        return !!line && line.textContent.startsWith('≈') && !line.classList.contains('prompt-size-over');
+    });
     assert.match((await page.locator(SIZE).textContent()).trim(), /^≈[\d,]+ tokens · [\d,]+ words$/);
     assert.equal(await tone(page), 'prompt-size-ok');
-    assert.equal(await page.locator(HINT).isVisible(), false);
 
     const fitted = await size(page);
     assert.equal(fitted.fits, true, 'the default budget takes this prompt');
     assert.equal(fitted.trimmed, false, 'so nothing was given up');
     assert.deepEqual(fitted.blocks.map(block => block.label), [
-        'System prompt', 'Current scene', 'Compendium references', 'How to write this passage', 'The beat'
+        'System prompt', 'Compendium references', 'How to write this passage', 'The beat'
     ], 'the parts of the prompt are named in the order they are sent');
 
     // A budget the prompt cannot fit is called out beside the beat.
@@ -71,8 +83,8 @@ run(async page => {
     assert.deepEqual(over.dropped, []);
     assert.ok(over.tokens > 600, 'and the prompt is over the budget');
     assert.equal(await tone(page), 'prompt-size-over');
-    assert.equal(await page.locator(HINT).isVisible(), true, 'the line says what to do about it');
-    assert.ok((await page.locator(SIZE).textContent()).includes('over the 600-token budget'));
+    assert.ok((await page.locator(SIZE).textContent()).includes('over the 600-token budget'),
+        'the line says the prompt is over the budget');
 
     // Turning trimming on gives up the reference material, and says so.
     await page.evaluate(() => {
@@ -93,8 +105,9 @@ run(async page => {
     assert.equal(await tone(page), 'prompt-size-trimmed');
     assert.ok((await page.locator(SIZE).textContent()).includes('within the 600-token budget'));
 
-    // Details opens the panel: the size, a row per part, and the prompt itself.
-    await page.locator(DETAILS).click();
+    // Preview Prompt opens the panel: the size, a row per part, and the prompt
+    // itself.
+    await page.locator(PREVIEW).click();
     await page.waitForSelector(MODAL);
     assert.ok((await page.locator(`${MODAL} .prompt-preview-size`).textContent())
         .includes('within the 600-token budget'));
@@ -118,7 +131,8 @@ run(async page => {
     assert.ok(shown.startsWith('SYSTEM:\n'), 'the text starts with the system prompt');
     assert.ok(shown.includes('USER:\n'), 'and then what the writer asked for');
     assert.ok(shown.includes('Sable counts the accounts twice.'), 'the beat is in it');
-    assert.ok(shown.includes('Manuscript.'), 'so is the scene being written');
+    assert.ok(shown.includes('This is scene 1 of 2 in "First chapter".'),
+        'the prompt says which scene of the chapter it is writing');
     assert.ok(!shown.includes('Sable Sable'), 'and the reference material that was given up is not');
 
     // Copy hands the prompt over as one piece of text.
@@ -140,7 +154,7 @@ run(async page => {
     await page.waitForFunction(() => window.__test.getApp().showPromptPreview === false);
     assert.equal(await page.evaluate(() => window.__test.getApp().promptPreview), null);
 
-    // The Preview Prompt button opens the same panel, and Escape closes it.
+    // Escape closes it as well.
     await page.locator(PREVIEW).click();
     await page.waitForSelector(MODAL);
     await page.keyboard.press('Escape');
@@ -167,8 +181,13 @@ run(async page => {
         JSON.parse(localStorage.getItem('writingway:aiSettings')).trimPromptContext), false,
         'and so is the switch');
 
-    // Nothing is measured for an empty beat.
-    await page.locator('.beat-input').fill('');
+    // A scene with nothing open has no prompt to size, and the line goes with it.
+    // The draft writes one scene at a time, so the line follows the scene.
+    await page.evaluate(() => {
+        const app = window.__test.getApp();
+        app.currentScene = null;
+        app.schedulePromptSize();
+    });
     await page.waitForFunction(() => window.__test.getApp().promptSizeText === '');
     assert.equal(await page.locator(SIZE).isVisible(), false);
 
@@ -181,13 +200,19 @@ run(async page => {
     assert.equal(await page.evaluate(() => window.__test.getApp().promptBudget), 2500);
     assert.equal(await page.evaluate(() => window.__test.getApp().trimPromptContext), false);
 
+    // And back to a scene: the line measures the scene on screen again.
+    await page.evaluate(() => {
+        const app = window.__test.getApp();
+        return app.loadScene(app.scenes[0].id);
+    });
+    await page.waitForFunction(() => !!window.__test.getApp().promptSizeText);
+    assert.equal(await page.locator(SIZE).isVisible(), true);
+
     // A phone gets the panel inside its own width: the share column steps aside,
     // the parts table fits without a sideways scroll and nothing runs off screen.
     await page.setViewportSize({ width: 390, height: 800 });
     await page.evaluate(async () => {
-        const app = window.__test.getApp();
-        app.beatInput = 'Sable counts the accounts twice.';
-        await app.previewPrompt();
+        await window.__test.getApp().previewPrompt();
     });
     await page.waitForSelector(MODAL);
     const phone = await page.evaluate(() => {
