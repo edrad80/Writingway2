@@ -639,11 +639,13 @@ outline's previous row. Each button names the row it would link to, and the seco
 pressed when the chapter is the outline's first. Below them, **or pick any row of the outline** lists
 every row, so any row can be chosen and **Link** pressed instead.
 
-A project that has never been handed an outline sheet still has one: every chapter carries the outline it
-was written from, so the first time a chapter's Options dialog asks for the rows, they are read off the
-chapters — one row per chapter, in order, with that chapter's beats and scene titles — and kept on the
-project like the rows an import would leave. Its chapters can then be linked and re-imported against the
-same way.
+The list is the whole book's outline as the project holds it. An import or a generated outline leaves its
+rows on the project, and a chapter those rows do not cover — a project that has never been handed a sheet,
+or a chapter written after the last row — is given a row built from the chapter itself, with its beats and
+its scene titles read off its scenes or its own outline fields. The rows are read from the chapters the
+project holds whenever the dialog opens, so the list is never shorter than the book, and they are kept on
+the project like the rows an import would leave, so its chapters can be linked and re-imported against the
+same way. A project whose rows already cover its chapters is not written to.
 
 The row gives the chapter its plan — the sheet's fields, its beats and the scene titles the sheet names —
 and the link is kept on the chapter. A chapter that holds no scenes of its own takes the row's beats as
@@ -1145,7 +1147,7 @@ What is working now:
 - Character and worldbuilding CSV import and export, imported at the step that writes each sheet
 - Chapter outline CSV import and export
 - A chapter's own outline: its beats and scene titles, **Generate scenes** planning the chapter's scenes from the story bible, the scenes listed in the panel with an editable title and beat, and the editable scene rows above the editor
-- A chapter linked to a row of the project's kept outline: **Link to this chapter's outline** and **Link to the preceding chapter's outline** beside the full list of rows in the chapter's Options dialog, the rows read off the chapters when no sheet was ever imported, the row's fields and beats giving the chapter its plan, a chapter with no scenes taking the row's beats as its scenes, and an outline import that finds the chapter by its link after it has been renamed
+- A chapter linked to a row of the project's kept outline: **Link to this chapter's outline** and **Link to the preceding chapter's outline** beside the full list of rows in the chapter's Options dialog, a row built from the chapter for every chapter the kept rows do not cover so the list is the whole book, the row's fields and beats giving the chapter its plan, a chapter with no scenes taking the row's beats as its scenes, and an outline import that finds the chapter by its link after it has been renamed
 - Opening a chapter from its name in the sidebar: the chapter's scenes and its own text with no scene open, and the open scene's editor in place of the chapter's text, so the same prose is never in two boxes at once
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text as each scene lands
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing

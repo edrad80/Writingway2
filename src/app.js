@@ -926,10 +926,12 @@ document.addEventListener('alpine:init', () => {
                 return this.outlineRows().find(row => row.id === chapter.outlineId) || null;
             },
 
-            // A project that has never been handed an outline sheet still has one:
-            // every chapter carries the outline it was written from, so the rows are
-            // read off the chapters and kept the first time a chapter's Options
-            // dialog asks for them (src/modules/outline-manager.js).
+            // The whole book's outline as the project holds it: the rows an import or
+            // a generated outline left on the project, and a row built from the
+            // chapter for every chapter past them, so the rows cover every chapter
+            // the project has made and a chapter always has one to be linked to
+            // (src/modules/outline-manager.js). A project whose rows cover its
+            // chapters is not written to.
             async adoptOutlineRows() {
                 if (!window.OutlineManager || typeof window.OutlineManager.adoptChapters !== 'function') return [];
                 const rows = await window.OutlineManager.adoptChapters(this);
@@ -942,16 +944,9 @@ document.addEventListener('alpine:init', () => {
             // rows are one per chapter, in the order the chapters run.
             chapterOutlinePlace(chapter) {
                 const rows = this.outlineRows();
-                if (!rows.length || !chapter) return -1;
-                const linked = rows.findIndex(row => row.id === chapter.outlineId);
-                if (linked !== -1) return linked;
-                const name = window.OutlineManager
-                    ? window.OutlineManager.rowId(chapter.title || '', rows)
-                    : '';
-                const named = name ? rows.findIndex(row => row.id === name) : -1;
-                if (named !== -1) return named;
-                const at = (this.chapters || []).findIndex(item => item.id === chapter.id);
-                return Math.min(Math.max(at, 0), rows.length - 1);
+                if (!rows.length || !chapter || !window.OutlineManager) return -1;
+                const row = window.OutlineManager.rowOfChapter(chapter, rows, this.chapters || []);
+                return row ? rows.indexOf(row) : -1;
             },
 
             // The outline row a chapter's own link goes to (`back` 0), or the row

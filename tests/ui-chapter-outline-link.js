@@ -263,5 +263,36 @@ run(async page => {
     assert.deepEqual(await sceneTitles(page, fresh.two), ['The letter arrives'],
         'a chapter that has scenes keeps them rather than taking the row\'s beats');
 
+    // The book's outline is every chapter it has: a chapter the kept rows do not
+    // cover is given a row of its own, built from that chapter, the next time the
+    // dialog asks for the rows, so the list is the whole book rather than the rows
+    // an earlier open happened to leave.
+    const third = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        await window.ChapterManager.createChapter(app, 'The last chapter');
+        const chapter = (await db.chapters.where('projectId').equals(app.currentProject.id).toArray())
+            .find(item => item.title === 'The last chapter');
+        await window.__test.seedScene(app.currentProject.id, chapter.id, 'The clock strikes');
+        await app.loadChapters();
+        return chapter.id;
+    });
+    await openChapterOptions(page, 'The last chapter');
+    assert.deepEqual(await page.locator(`${CHOICE} option`).allTextContents(),
+        ['Not linked to the outline', 'Opening chapter', 'A chapter after it', 'The last chapter'],
+        'the rows the dialog offers are every chapter of the book, not only the rows already kept');
+    const whole = await page.evaluate(async id => (await db.projects.get(id)).outline, fresh.project);
+    assert.deepEqual(whole.map(row => [row.name, row.beats]), [
+        ['Opening chapter', ['The bell rings', 'The door opens']],
+        ['A chapter after it', ['The letter arrives']],
+        ['The last chapter', ['The clock strikes']]
+    ], 'and the chapter the kept rows did not cover was given a row built from the chapter');
+    assert.deepEqual(whole.map(row => row.id), [
+        'orow-opening-chapter', 'orow-a-chapter-after-it', 'orow-the-last-chapter'
+    ], 'with the id its name makes, the same one an import of that sheet would find');
+    assert.match(await page.locator('.chapter-outline-near').nth(1).getAttribute('title'),
+        /"A chapter after it"/, 'and the row before it is the chapter before it in the book');
+    assert.ok(!(await chapterOf(page, third)).outlineId,
+        'a row built for a chapter is offered, not made its link: linking stays the writer\'s move');
+
     console.log('Chapter-to-outline linking, its plan and the import that follows it passed.');
 });
