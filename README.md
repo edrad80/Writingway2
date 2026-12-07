@@ -1149,3 +1149,11 @@ The staged update is applied by the launcher on startup.
 
 Only GitHub Gist and Local Versioning are currently implemented.
 OneDrive and Google Drive are placeholders in the UI for future work.
+
+### A generation is refused
+
+The line under the box leads with what the provider said, in its own words: no credit on the account,
+a key it will not take, a rate limit, a model it does not have. The app adds the part the provider
+cannot know — which key is missing on the server, or that the key it was given was refused. Anthropic
+and OpenAI nest that sentence inside an error object, so it is read out of the object and shown as the
+sentence it is.

@@ -605,14 +605,25 @@
         return { text: choice?.delta?.content ?? choice?.message?.content, finishReason: choice?.finish_reason };
     }
 
-    // Why a request failed, in words a writer can act on. The proxy answers a
-    // missing key with 503 and a JSON message (api/ai.js), so whatever it said is
-    // kept and the status only fills in what it did not.
+    // A refused request's own sentence, in whatever shape the body uses. The
+    // providers nest it under `error` and Anthropic as far as `error.message`
+    // ({"type":"error","error":{"type":"invalid_request_error","message":"..."}}),
+    // while the app's proxy puts its sentence at the top level (api/ai.js). Read
+    // the words out of the shape that arrived: an object read as a string is the
+    // one thing a writer cannot act on.
+    function saidSentence(data, depth = 0) {
+        if (typeof data === 'string') return data.trim();
+        if (!data || typeof data !== 'object' || depth > 2) return '';
+        return saidSentence(data.error, depth + 1) || saidSentence(data.message, depth + 1);
+    }
+
+    // Why a request failed, in words a writer can act on. Whatever the provider or
+    // the proxy said is kept and the status only fills in what it did not.
     async function failureMessage(response) {
         let detail = '';
         try {
             const data = await response.clone().json();
-            detail = String((data && (data.error || data.message)) || '').trim();
+            detail = saidSentence(data);
         } catch (e) {
             detail = '';
         }

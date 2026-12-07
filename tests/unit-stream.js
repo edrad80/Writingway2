@@ -72,6 +72,39 @@ test('empty streams and server errors fail even when a stream sends a terminal m
     ]))('beat', () => {}, api), /server reported an error/);
 });
 
+// A provider that refuses a request writes why in a shape of its own, and the
+// writer is owed those words: Anthropic nests them two deep, OpenAI one, and the
+// app's own proxy puts its sentence at the top level. An object read as a string
+// reads as [object Object], which is the one thing nobody can act on.
+test('a refused request says what the provider said, in whatever shape it wrote it', async () => {
+    const refusals = [
+        [400, { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low.' } },
+            /Your credit balance is too low\. The generation request was refused \(HTTP 400\)\./],
+        [400, { error: { message: 'unknown model' } }, /Unknown model\. The generation request was refused \(HTTP 400\)\./],
+        [403, { error: 'key rejected by the provider' }, /Key rejected by the provider\. The API key was refused\./],
+        [503, { error: 'no key here' }, /No key here\. No API key for this provider is set on the server\./],
+        [429, { message: 'slow down' }, /Slow down\. The provider is rate limiting this key\./],
+        [500, {}, /The provider server failed \(HTTP 500\)\./]
+    ];
+    for (const [status, body, expected] of refusals) {
+        const generate = load(async () => Response.json(body, { status }));
+        await assert.rejects(generate('beat', () => {}, api), error => {
+            assert.ok(!error.message.includes('[object Object]'),
+                `the refusal is readable, saw "${error.message}"`);
+            assert.match(error.message, expected);
+            return true;
+        });
+    }
+});
+
+test('a refusal with nothing readable in it still says what happened', async () => {
+    const generate = load(async () => new Response('<html>Bad gateway</html>', { status: 502 }));
+    await assert.rejects(generate('beat', () => {}, api), error => {
+        assert.match(error.message, /^The provider server failed \(HTTP 502\)\./);
+        return true;
+    });
+});
+
 test('cancellation reaches fetch and stops delivery of prose', async () => {
     const controller = new AbortController();
     const generate = load(async (_, request) => {
