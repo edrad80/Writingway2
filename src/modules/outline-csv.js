@@ -4,16 +4,21 @@
 //   Summary               -> the Sudowrite outline block, rebuilt from the fields
 //   Goal and obstacle     -> chapter.fields['Goal and obstacle'] (Constraint split out)
 //   Constraint            -> chapter.fields['Constraint']
+//   Opening line          -> chapter.fields['Opening line']
 //   Beats                 -> chapter.fields['Beats'], one beat per line
+//   Leo thread            -> chapter.fields['Leo thread']
 //   Information released  -> chapter.fields['Information released']
 //   Belief                -> chapter.fields['Belief']
 //   Closing image or hook -> chapter.fields['Closing image or hook']
+//   Style guardrails      -> chapter.fields['Style guardrails']
 //   Length and POV        -> chapter.fields['Length and POV']
 //   POV Character         -> chapter.fields['POV Character']
 //   Scenes                -> chapter.fields['Scenes'], one title per line
 //
 // A sheet with only Name and Summary (what Sudowrite itself exports) works too:
 // the block is parsed into the same fields, and its Beats become the scenes.
+// A block written with its sections one to a line reads the same way, whether
+// the sheet is the app's own export or a writer's own outline sheet.
 //
 // The beats and the scene titles are stored on the chapter, so a chapter keeps
 // the outline row it was built from: the Chapter outline panel shows them, an
@@ -30,23 +35,28 @@
     const SCENES_COLUMN = 'Scenes';
 
     // The chapter fields the outline block carries, in the sheet's order.
-    const FIELD_NAMES = ['Goal and obstacle', 'Constraint', 'Information released',
-        'Belief', 'Closing image or hook', 'Length and POV', 'POV Character'];
+    const FIELD_NAMES = ['Goal and obstacle', 'Constraint', 'Opening line', 'Information released',
+        'Belief', 'Closing image or hook', 'Length and POV', 'POV Character',
+        'Leo thread', 'Style guardrails'];
 
     // Every column the app writes, block columns first so plain Sudowrite sheets
     // and this one look alike.
-    const COLUMNS = [NAME_COLUMN, SUMMARY_COLUMN, 'Goal and obstacle', 'Constraint', BEATS_COLUMN,
-        'Information released', 'Belief', 'Closing image or hook', 'Length and POV', 'POV Character',
-        SCENES_COLUMN];
+    const COLUMNS = [NAME_COLUMN, SUMMARY_COLUMN, 'Goal and obstacle', 'Constraint', 'Opening line',
+        BEATS_COLUMN, 'Leo thread', 'Information released', 'Belief', 'Closing image or hook',
+        'Style guardrails', 'Length and POV', 'POV Character', SCENES_COLUMN];
 
     // How the outline block labels each piece. The belief label names the POV
     // character ("What Clara believes at the end"), so it keeps that name.
     const SECTIONS = [
         { field: 'Goal and obstacle', label: /^goal and obstacle\s*:/i },
+        // "Opening line (the hook, in line one): ..." says what it is in brackets.
+        { field: 'Opening line', label: /^opening line\b[^:]*:/i },
         { field: 'Beats', label: /^beats\s*:/i },
+        { field: 'Leo thread', label: /^leo thread\s*:/i },
         { field: 'Information released', label: /^information released\s*:/i },
         { field: 'Belief', label: /^what\s+([^:]+?)\s+believes at the end\s*:/i, name: 1 },
         { field: 'Closing image or hook', label: /^closing image(?:\s+or\s+hook)?\s*:/i },
+        { field: 'Style guardrails', label: /^style guardrails\s*:/i },
         { field: 'Length and POV', label: /^length and pov(?:\s+reminder)?\s*:/i }
     ];
 
@@ -57,15 +67,18 @@
     const text = value => String(value === undefined || value === null ? '' : value).trim();
 
     /**
-     * The beats of a cell, one per line when the sheet writes them that way, or
-     * split on the separator Sudowrite uses inside a single line.
+     * The beats of a cell: one per line when the sheet writes them that way, or
+     * split on the separator Sudowrite uses inside a single line. A sheet whose
+     * beats are one line of clauses ("...; at 23:44 ...; at 23:50 ...") gives one
+     * beat per clause, so the chapter still gets a scene for each of them.
      * @param {string} value
      * @returns {string[]}
      */
     function splitBeats(value) {
         const source = String(value || '');
-        const parts = source.includes('\n') ? splitLines(source) : source.split(/\s*[;|]\s*/);
-        return parts.map(text).filter(Boolean);
+        const lines = splitLines(source).map(text).filter(Boolean);
+        if (lines.length > 1) return lines;
+        return (lines[0] || '').split(/\s*[;|]\s*/).map(text).filter(Boolean);
     }
 
     // "Goal and obstacle: ... (Constraint: ...)" keeps its constraint apart.
@@ -133,10 +146,13 @@
             text(values.Constraint) ? `(Constraint: ${text(values.Constraint)})` : ''].filter(Boolean).join(' ');
 
         if (goal) sections.push(`Goal and obstacle: ${goal}`);
+        if (text(values['Opening line'])) sections.push(`Opening line: ${text(values['Opening line'])}`);
         if (list.length) sections.push(`Beats: ${list.join('; ')}`);
+        if (text(values['Leo thread'])) sections.push(`Leo thread: ${text(values['Leo thread'])}`);
         if (text(values['Information released'])) sections.push(`Information released: ${text(values['Information released'])}`);
         if (text(values.Belief)) sections.push(`What ${who} believes at the end: ${text(values.Belief)}`);
         if (text(values['Closing image or hook'])) sections.push(`Closing image or hook: ${text(values['Closing image or hook'])}`);
+        if (text(values['Style guardrails'])) sections.push(`Style guardrails: ${text(values['Style guardrails'])}`);
         if (text(values['Length and POV'])) sections.push(`Length and POV reminder: ${text(values['Length and POV'])}`);
         return sections.join('\n\n');
     }

@@ -926,19 +926,6 @@ document.addEventListener('alpine:init', () => {
                 return this.outlineRows().find(row => row.id === chapter.outlineId) || null;
             },
 
-            // The whole book's outline as the project holds it: the rows an import or
-            // a generated outline left on the project, and a row built from the
-            // chapter for every chapter past them, so the rows cover every chapter
-            // the project has made and a chapter always has one to be linked to
-            // (src/modules/outline-manager.js). A project whose rows cover its
-            // chapters is not written to.
-            async adoptOutlineRows() {
-                if (!window.OutlineManager || typeof window.OutlineManager.adoptChapters !== 'function') return [];
-                const rows = await window.OutlineManager.adoptChapters(this);
-                if (this.outlineRows() !== rows) this.currentProject.outline = rows;
-                return rows;
-            },
-
             // The row of the outline a chapter belongs to, by what it is linked to,
             // the row its name makes, or its place among the chapters: the outline's
             // rows are one per chapter, in the order the chapters run.
@@ -997,7 +984,23 @@ document.addEventListener('alpine:init', () => {
                 }
                 return this.outlineRows().length
                     ? 'Not linked to a row of the outline: this chapter\'s plan is its own'
-                    : 'The project keeps no outline yet: import an outline sheet or generate one in the story bible, and its rows can be linked here';
+                    : 'The project keeps no outline yet: load an outline sheet here, import or generate one in the story bible, and its rows can be linked';
+            },
+
+            // Take an outline sheet as the project's outline from the dialog that
+            // links a chapter to a row of it. Only the rows are kept: no chapter and
+            // no scene is written, so a writer whose chapters are already written
+            // can still hand the book's outline over to be linked to.
+            async loadChapterOutlineSheet(event) {
+                const input = event && event.target;
+                const file = input && input.files && input.files[0];
+                if (input) input.value = '';
+                if (!file || !window.OutlineManager) return '';
+                const { message, tone } = await window.OutlineManager.loadOutlineSheet(this, file);
+                this.chapterOutlineChoice = (this.chapterActionsTarget || {}).outlineId || '';
+                this.chapterOutlineStatusTone = tone;
+                this.chapterOutlineStatus = message;
+                return message;
             },
 
             // Link the chapter to one row of the project's outline: the row gives it
@@ -1012,20 +1015,19 @@ document.addEventListener('alpine:init', () => {
                 // as it is now rather than the copy it was opened with.
                 this.chapterActionsTarget = this.chapterActionsChapter();
                 this.chapterOutlineChoice = (this.chapterActionsTarget || {}).outlineId || '';
+                this.chapterOutlineStatusTone = '';
                 this.chapterOutlineStatus = message;
                 return message;
             },
 
             // The dialog a chapter's Options button raises, with the outline row it
             // is linked to ready to be changed
-            async openChapterActions(chapter) {
+            openChapterActions(chapter) {
                 this.chapterActionsTarget = chapter || null;
                 this.chapterOutlineChoice = (chapter && chapter.outlineId) || '';
+                this.chapterOutlineStatusTone = '';
                 this.chapterOutlineStatus = '';
                 this.showChapterActionsModal = !!chapter;
-                // A project whose chapters carry their own outlines still has rows to
-                // link to, even when no sheet was ever imported.
-                if (chapter) await this.adoptOutlineRows();
             },
 
             // The chapter the summary panel is open on

@@ -162,6 +162,8 @@ function createAppState() {
         chapterOutlineChoice: '',
         // How the last link went, said in that dialog
         chapterOutlineStatus: '',
+        // 'error' when that line is a failure rather than something that worked
+        chapterOutlineStatusTone: '',
         chapterScenesBusy: false, // Generate scenes is planning the chapter's scenes
         // How the last scene plan went, shown under the chapter's scenes.
         scenePlanStatus: '',

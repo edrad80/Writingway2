@@ -1744,6 +1744,26 @@ body {
     flex: 0 0 auto;
 }
 
+.chapter-outline-load {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.chapter-outline-load-go {
+    flex: 0 0 auto;
+}
+
+.chapter-outline-load-what {
+    flex: 1 1 140px;
+    min-width: 0;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--text-tertiary);
+}
+
 .chapter-outline-hint {
     margin: 8px 0 0;
     font-size: 11px;
@@ -1753,6 +1773,10 @@ body {
 
 .chapter-outline-done {
     color: var(--success, #4caf50);
+}
+
+.chapter-outline-failed {
+    color: #ef4444;
 }
 
 /* A chapter with no scenes yet: how to give it some */

@@ -51,10 +51,21 @@ test('the beats of a cell are one per line, or split on the separator Sudowrite 
     assert.deepEqual(outline.splitBeats(''), []);
 });
 
+test('a sheet whose beats are one padded line of clauses gives one beat per clause', () => {
+    // A writer's own outline sheet writes the whole chapter's beats as one line,
+    // with blank lines after it: the clauses are the beats, not the blank lines.
+    assert.deepEqual(outline.splitBeats('Line one is the bet; at 23:44 her phone buzzes\n\n\n\n'),
+        ['Line one is the bet', 'at 23:44 her phone buzzes']);
+    assert.deepEqual(outline.splitBeats('One beat\n\nAnother beat\n\n\n'), ['One beat', 'Another beat'],
+        'one beat per line while the sheet writes more than one');
+});
+
 test('a Sudowrite outline block parses into its pieces', () => {
     const { fields, beats } = outline.parseOutlineBlock(CHAPTER_ONE);
-    assert.deepEqual(Object.keys(fields).sort(), [...outline.FIELD_NAMES].sort(),
-        'the block fills every chapter field');
+    for (const name of ['Goal and obstacle', 'Constraint', 'Information released', 'Belief',
+        'Closing image or hook', 'Length and POV', 'POV Character']) {
+        assert.ok(name in fields, `the block fills ${name}`);
+    }
     assert.equal(fields['Goal and obstacle'],
         'Clara wants to know who is betting on a man\'s death and stop the payout if it is real; ' +
         'obstacle: the bet looks legitimate and the system will pay it automatically.');
@@ -74,6 +85,38 @@ test('a Sudowrite outline block parses into its pieces', () => {
 test('the block is written back exactly as it was read', () => {
     const { fields, beats } = outline.parseOutlineBlock(CHAPTER_ONE);
     assert.equal(outline.buildOutlineBlock(fields, beats), CHAPTER_ONE);
+});
+
+test('a writer\'s own sheet reads its extra sections as fields, not as beats', () => {
+    // The sheet a writer brings is its sections one to a line, with blank lines
+    // between them: every section is a field of the chapter, and the beats are the
+    // clauses of the Beats line alone.
+    const block = 'Goal and obstacle: Clara wants the payout stopped; obstacle: the system will pay it. ' +
+        '(Constraint: The bet is the first sentence.)\n\n' +
+        'Opening line (the hook, in line one): At 23:43, twelve linked accounts bet a fortune.\n\n' +
+        'Beats: Line one is the bet; at 23:44 her phone buzzes; at 23:50 the lights drop.\n\n' +
+        'Leo thread: His nightly text is funny first and ominous second.\n\n' +
+        'Information released: The bet and the four-second test.\n\n' +
+        'What Clara believes at the end: Someone arranged it.\n\n' +
+        'Closing image or hook: The headlines are empty.\n\n' +
+        'Style guardrails: Write every time as digits; no \'not X, but Y\' constructions.\n\n' +
+        'Length and POV reminder: ~3,500 words, close third, past tense, only scenes Clara is in.';
+    const { fields, beats } = outline.parseOutlineBlock(block);
+    assert.deepEqual(beats, ['Line one is the bet', 'at 23:44 her phone buzzes', 'at 23:50 the lights drop.'],
+        'the Beats line\'s clauses are the beats');
+    assert.equal(fields['Opening line'], 'At 23:43, twelve linked accounts bet a fortune.');
+    assert.equal(fields['Leo thread'], 'His nightly text is funny first and ominous second.');
+    assert.match(fields['Style guardrails'], /^Write every time as digits;/);
+    assert.equal(fields.Constraint, 'The bet is the first sentence.');
+    // The label's own brackets are the writer's wording: the block keeps every
+    // field and the app writes the plain label back.
+    assert.equal(outline.buildOutlineBlock(fields, beats),
+        block.replace('Opening line (the hook, in line one):', 'Opening line:'),
+        'and the block is written back the same way, one section per line');
+    const cell = value => '"' + value.replace(/"/g, '""') + '"';
+    const { chapters } = outline.csvToChapters(`Name,Summary\r\n"Chapter 1: Twelve Accounts",${cell(block)}\r\n`);
+    assert.deepEqual(chapters[0].beats, beats, 'a sheet of that shape imports the same way');
+    assert.equal(chapters[0].title, 'Chapter 1: Twelve Accounts');
 });
 
 test('a block with no beats or fields writes nothing rather than empty labels', () => {

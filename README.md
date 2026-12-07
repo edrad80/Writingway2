@@ -54,7 +54,7 @@ It gives you:
   The compendium opens as a page of its own now: it fills the window with the editor behind it, from the two Main Menu entries that used to be the panel's halves. Each half has its own address, so it can be linked, reloaded, and left again with Back.
 
 - Chapter outline sheet
-  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Generate scenes** plans the chapter's scenes from the story bible, and the scenes sit above the editor as rows that edit and save each scene's title and beat. Under them, **Generate Chapter** writes the chapter's prose from its scenes in order, one scene at a time. The outline's rows are kept on the project, so a chapter can be linked to the row it was written from and the next import of that sheet updates it by the link rather than by its title (see [Linking a chapter to a row of the outline](#linking-a-chapter-to-a-row-of-the-outline)).
+  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Generate scenes** plans the chapter's scenes from the story bible, and the scenes sit above the editor as rows that edit and save each scene's title and beat. Under them, **Generate Chapter** writes the chapter's prose from its scenes in order, one scene at a time. The outline's rows are kept on the project, so a chapter can be linked to the row it was written from and the next import of that sheet updates it by the link rather than by its title (see [Linking a chapter to a row of the outline](#linking-a-chapter-to-a-row-of-the-outline)). A sheet can also be loaded into the outline alone, its rows kept for that linking and no chapter added, from **Load an outline sheet** in the same dialog.
 
 - Story details
   A project's braindump, synopsis, genre, style, style examples and banned words sit under one heading on the Story Bible page and go out with every prose and workshop prompt, so the model knows what the story is and how it should read. Style examples are passages to write like: the style describes the voice, the examples show it. The banned words are the other half of that, per project: what this story never sounds like.
@@ -570,10 +570,13 @@ this app's export opens as one.
 | `Summary` | the whole outline block, described below |
 | `Goal and obstacle` | the chapter's goal, with the constraint taken out |
 | `Constraint` | the `(Constraint: …)` the goal carried |
+| `Opening line` | the chapter's opening line, the hook |
 | `Beats` | the beats, one per line |
+| `Leo thread` | the thread the sheet tracks alongside the chapter |
 | `Information released` | what the chapter reveals |
 | `Belief` | what the point-of-view character believes at the end |
 | `Closing image or hook` | the closing image |
+| `Style guardrails` | the rules the chapter's prose is written to |
 | `Length and POV` | the length and POV reminder |
 | `POV Character` | the character the chapter follows |
 | `Scenes` | the chapter's scene titles, one per line |
@@ -585,7 +588,11 @@ this app's export opens as one.
 ```text
 Goal and obstacle: What the chapter is after, and what stands in the way. (Constraint: How the chapter must be written.)
 
+Opening line: The hook the chapter opens on.
+
 Beats: First beat; second beat; third beat
+
+Leo thread: The thread that runs beside the chapter.
 
 Information released: What the reader learns
 
@@ -593,17 +600,25 @@ What Clara believes at the end: Where the chapter leaves her
 
 Closing image or hook: The last image
 
+Style guardrails: The rules this chapter's prose is written to.
+
 Length and POV reminder: ~3,500 words, close third, past tense, only scenes Clara is in.
 ```
 
 Every piece of the block is also its own column, and each import reads both. The `(Constraint: …)`
 inside the goal becomes the `Constraint` column, and the character named in
 `What … believes at the end` becomes `POV Character`. A row's own columns win where the two disagree,
-and a sheet with only `Name` and `Summary` — what Sudowrite exports — imports the same way.
+and a sheet with only `Name` and `Summary` — what Sudowrite exports, and what most writers bring — 
+imports the same way. A writer's own block is read too, whether its pieces are separated by blank lines
+or written one after the other, and its own labels are recognised: `Opening line (the hook, in line one):`
+is the opening line, `Leo thread:` and `Style guardrails:` are fields of the chapter rather than beats.
 
 ### Beats, scenes and POV
 
-Every beat becomes one scene of its chapter. The beat's own words become the scene's summary, and the
+Every beat becomes one scene of its chapter. The beats are read one per line when the sheet writes them
+that way, and a `Beats` piece written as a single run of clauses — the way a writer's own sheet often
+writes it — gives one beat per clause, split on `;`, so a chapter still gets a scene for each of them.
+The beat's own words become the scene's summary, and the
 scene title comes from the beat: the lead before its colon when that reads like a short label,
 otherwise the first words, cut at 60 characters with an ellipsis. A row's `Scenes` column supplies
 the titles instead when it lists as many titles as there are beats.
@@ -639,13 +654,19 @@ outline's previous row. Each button names the row it would link to, and the seco
 pressed when the chapter is the outline's first. Below them, **or pick any row of the outline** lists
 every row, so any row can be chosen and **Link** pressed instead.
 
-The list is the whole book's outline as the project holds it. An import or a generated outline leaves its
-rows on the project, and a chapter those rows do not cover — a project that has never been handed a sheet,
-or a chapter written after the last row — is given a row built from the chapter itself, with its beats and
-its scene titles read off its scenes or its own outline fields. The rows are read from the chapters the
-project holds whenever the dialog opens, so the list is never shorter than the book, and they are kept on
-the project like the rows an import would leave, so its chapters can be linked and re-imported against the
-same way. A project whose rows already cover its chapters is not written to.
+The list is the whole book's outline as the project holds it, and only as the project holds it: the rows
+an outline sheet or a generated outline left there, never a row read off a chapter, so a chapter can
+never be linked to a copy of itself. A project that holds no rows has nothing to pick from: the dialog
+says so, the two buttons that name a row are disabled and say why, and the picker is not shown at all.
+The rows are kept on the project like the rows an import leaves, so the chapters can be linked and
+re-imported against the same outline.
+
+**Load an outline sheet** sits under the picker and takes the writer's own sheet straight into the
+outline: its rows are kept for the chapters to be linked to, and nothing else is written — no chapter
+and no scene — so a manuscript that is already under way is not given a second copy of every chapter by
+the import that fills the list. Use **Import Outline** in the Main Menu (or **Import outline** in the
+Story Bible's Outline step) when the chapters themselves are wanted from the sheet: that path makes one
+chapter per row and one scene per beat.
 
 The row gives the chapter its plan — the sheet's fields, its beats and the scene titles the sheet names —
 and the link is kept on the chapter. A chapter that holds no scenes of its own takes the row's beats as

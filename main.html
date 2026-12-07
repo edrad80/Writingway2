@@ -2695,10 +2695,10 @@
                     </button>
 
                     <!-- The outline this chapter is written from: one row of the
-                         project's outline, which an import, a generated outline or
-                         the chapters themselves leave on the project. The link is
-                         what a later outline import follows, so the chapter keeps
-                         its plan by name. -->
+                         project's outline, which an outline sheet or a generated
+                         outline leaves on the project. The link is what a later
+                         outline import follows, so the chapter keeps its plan by
+                         name. -->
                     <div class="chapter-outline-link">
                         <span class="chapter-outline-label">Link to the outline</span>
                         <button type="button" class="btn btn-secondary chapter-outline-near"
@@ -2726,8 +2726,23 @@
                                 </div>
                             </div>
                         </template>
+                        <!-- The book's outline, straight from the writer's sheet: the
+                             rows are kept for the chapters to be linked to, and no
+                             chapter or scene is written, so a manuscript that is
+                             already under way is not given a second copy of itself. -->
+                        <div class="chapter-outline-load">
+                            <button type="button" class="btn btn-secondary chapter-outline-load-go"
+                                @click="$refs.chapterOutlineSheet.click()">Load an outline sheet</button>
+                            <span class="chapter-outline-load-what">its rows are kept to link chapters
+                                to; no chapter is added</span>
+                            <input id="chapterOutlineSheetInput" x-ref="chapterOutlineSheet" type="file"
+                                accept=".csv,text/csv" style="display:none"
+                                @change="loadChapterOutlineSheet($event)">
+                        </div>
                         <p class="chapter-outline-hint" x-text="chapterOutlineLinkText(chapterActionsChapter())"></p>
-                        <p class="chapter-outline-hint chapter-outline-done" x-show="chapterOutlineStatus" x-cloak
+                        <p class="chapter-outline-hint chapter-outline-done"
+                            :class="{ 'chapter-outline-failed': chapterOutlineStatusTone === 'error' }"
+                            x-show="chapterOutlineStatus" x-cloak
                             x-text="chapterOutlineStatus"></p>
                     </div>
 

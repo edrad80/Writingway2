@@ -216,35 +216,6 @@
     }
 
     /**
-     * The outline row one chapter is written from, as a row of the shape keepRows
-     * takes: a chapter carries the outline it was written from in its fields, and
-     * its scenes carry the beats.
-     * @param {Object} chapter
-     * @returns {Object} - The row the chapter describes
-     */
-    function rowForChapter(chapter) {
-        const csv = window.OutlineCsv;
-        const fields = { ...((chapter && chapter.fields) || {}) };
-        const scenes = (chapter && chapter.scenes) || [];
-        const beats = !csv ? []
-            : scenes.length ? csv.beatsOf(scenes) : csv.beatsIn(fields);
-        const sceneTitles = !csv ? []
-            : scenes.length
-                ? scenes.map(scene => text(scene.title)).filter(Boolean)
-                : csv.sceneTitlesIn(fields);
-        return { title: text(chapter && chapter.title), beats, sceneTitles, fields };
-    }
-
-    /**
-     * The outline a project's chapters describe, one row per chapter, in order.
-     * @param {Object} app - Alpine app instance
-     * @returns {Object[]} - Rows of the shape keepRows takes
-     */
-    function rowsFromChapters(app) {
-        return ((app && app.chapters) || []).map(rowForChapter).filter(row => row.title);
-    }
-
-    /**
      * The row of the kept rows a chapter belongs to: the row it is linked to, the
      * row its name makes, or the row in its place among the chapters -- the
      * outline's rows run one per chapter, in the order the chapters run, so a
@@ -269,46 +240,6 @@
         const at = (chapters || []).findIndex(item => item.id === chapter.id);
         if (at === -1) return null;
         return held[Math.min(at, held.length - 1)];
-    }
-
-    /**
-     * The whole book's outline as the project holds it: every row an import or a
-     * generated outline left on the project, and a row built from the chapter
-     * itself for every chapter past those rows, so the rows cover every chapter
-     * the project has made. A chapter that already has a row is left alone, rows
-     * whose chapter is gone stay where they are, and a project whose rows cover
-     * its chapters is not written to at all.
-     * @param {Object} app - Alpine app instance
-     * @returns {Promise<Object[]>} - The rows the project now holds
-     */
-    async function adoptChapters(app) {
-        if (!app || !app.currentProject) return [];
-        const held = app.currentProject.outline || [];
-        const chapters = ((app.chapters) || []).filter(chapter => text(chapter.title));
-        if (!chapters.length) return held;
-        const rows = held.map(row => ({ ...row }));
-        const made = new Set();
-        for (const chapter of chapters) {
-            const at = chapters.indexOf(chapter);
-            const named = chapter.outlineId && rows.some(row => row.id === chapter.outlineId);
-            const titled = titleKey(text(chapter.title));
-            if (named || made.has(titled)) continue;
-            // The row in this chapter's place, and the row its own name makes: a
-            // chapter either already has one of them or is given a row of its own.
-            if (at < rows.length) continue;
-            if (rows.some(row => row.id === rowId(text(chapter.title), rows))) continue;
-            const row = rowForChapter(chapter);
-            rows.push({
-                id: rowId(text(chapter.title), rows),
-                name: text(chapter.title),
-                beats: row.beats,
-                sceneTitles: row.sceneTitles,
-                fields: row.fields
-            });
-            made.add(titled);
-        }
-        if (rows.length === held.length) return held;
-        return saveRows(app, rows);
     }
 
     // What an outline did to a project, as the numbers the two callers report.
@@ -341,9 +272,6 @@
         landScenes,
         settle,
         keepRows,
-        adoptChapters,
-        rowsFromChapters,
-        rowForChapter,
         rowOfChapter,
         rowId,
 
@@ -424,6 +352,41 @@
             } catch (e) {
                 console.error('Failed to import outline CSV:', e);
                 this.setNotice(app, `Import failed: ${e && e.message ? e.message : 'unknown error'}`, 'error');
+            }
+        },
+
+        /**
+         * Take an outline sheet as the project's outline, and nothing else. The
+         * rows are what the Chapter Options dialog links a chapter to, so a writer
+         * whose chapters are already written can hand over the book's outline
+         * without an import making a second chapter for every row. The chapters,
+         * their scenes and their prose are left exactly as they are.
+         * @param {Object} app - Alpine app instance
+         * @param {File} file - The chosen CSV file
+         * @returns {Promise<{message: string, tone: string}>} - What happened, for
+         *   the dialog to say, and whether that is a failure
+         */
+        async loadOutlineSheet(app, file) {
+            if (!app || !app.currentProject || !file || !window.OutlineCsv) {
+                return { message: '', tone: '' };
+            }
+            try {
+                const { chapters } = window.OutlineCsv.csvToChapters(await file.text());
+                if (!chapters.length) {
+                    return { message: 'No rows with a Name found in that file', tone: 'error' };
+                }
+                const rows = await keepRows(app, chapters);
+                return {
+                    message: `The outline now holds ${count(rows.length, 'chapter', 'chapters')} from ` +
+                        `${file.name}: pick the row this chapter is written from`,
+                    tone: 'success'
+                };
+            } catch (e) {
+                console.error('Failed to read the outline sheet:', e);
+                return {
+                    message: `Could not read that sheet: ${e && e.message ? e.message : 'unknown error'}`,
+                    tone: 'error'
+                };
             }
         },
 

@@ -80,7 +80,7 @@ async function openChapterOptions(page, title) {
     const item = page.locator('.chapter-item')
         .filter({ has: page.locator(`.chapter-open:text-is("${title}")`) });
     await item.locator('.chapter-header .menu-button').click();
-    await page.waitForSelector(CHOICE);
+    await page.waitForSelector(MODAL);
 }
 
 const hintText = async page => (await page.locator(HINT).textContent()).trim();
@@ -191,11 +191,9 @@ run(async page => {
     assert.deepEqual(await sceneTitles(page, chapter.id), ['First scene', 'Second scene', ...BEATS],
         'the beats the chapter did not have are the scenes the import added');
     assert.equal((await sceneTitles(page, empty)).length, 3, 'the unlinked chapter is left alone');
-
-    // A project that has never been handed a sheet still has an outline: every
-    // chapter carries the one it was written from, so the rows are read off the
-    // chapters the first time a chapter's Options dialog asks for them, and the
-    // dialog offers this chapter's row and the row before it beside the list.
+    // A project that has never been handed an outline sheet has no outline at all:
+    // the dialog offers no rows rather than a row built from the chapter itself,
+    // and says where the rows come from.
     const fresh = await page.evaluate(async () => {
         const app = window.__test.getApp();
         const project = await window.__test.seedProject('Second manuscript');
@@ -210,89 +208,83 @@ run(async page => {
     assert.deepEqual(await projectOutline(page), [], 'the project holds no outline rows yet');
 
     await openChapterOptions(page, 'Opening chapter');
+    assert.equal(await page.locator(CHOICE).count(), 0,
+        'a project with no outline of its own has no rows to pick from');
+    assert.equal(await hintText(page),
+        'The project keeps no outline yet: load an outline sheet here, import or generate one ' +
+        'in the story bible, and its rows can be linked',
+        'and the dialog says where the rows come from');
+    for (const button of await page.locator('.chapter-outline-near').all()) {
+        assert.equal(await button.isDisabled(), true, 'there is nothing to link this chapter to yet');
+        assert.equal(await button.getAttribute('title'),
+            'The project keeps no outline rows to link to yet');
+    }
+
+    // The book's own outline sheet loads from the dialog that links a chapter to
+    // it: its rows are kept for the chapters to be linked to, and neither a
+    // chapter nor a scene is written.
+    await page.setInputFiles('#chapterOutlineSheetInput', outlineFile('second-outline.csv', [
+        [ROW_NAME, SUMMARY],
+        ['Chapter 2: The Number on the Whiteboard',
+            `Beats: Leo smells peppermint at the door; Pike checks visitor logs\n\n` +
+            'Length and POV reminder: ~3,500 words, close third, past tense, only scenes Leo is in.']
+    ]));
+    const SECOND_ROW = 'Chapter 2: The Number on the Whiteboard';
+    await page.waitForFunction(({ sel, text }) => (document.querySelector(sel)?.textContent || '').includes(text),
+        { sel: DONE, text: 'The outline now holds 2 chapters' });
+    assert.equal(await doneText(page),
+        'The outline now holds 2 chapters from second-outline.csv: pick the row this chapter is written from');
+    assert.deepEqual((await chapterTitles(page, fresh.project)).sort(), ['A chapter after it', 'Opening chapter'],
+        'loading the outline adds no chapter');
+    assert.deepEqual(await sceneTitles(page, fresh.one), ['The bell rings', 'The door opens'],
+        'and no scene');
+    assert.deepEqual((await projectOutline(page)).map(row => [row.id, row.name]),
+        [[ROW_ID, ROW_NAME], ['orow-chapter-2-the-number-on-the-whiteboard', SECOND_ROW]],
+        'the rows the sheet holds are the project\'s outline');
+    assert.deepEqual((await projectOutline(page))[0].beats, BEATS,
+        'each row holds the beats its chapter of the sheet was written from');
+    assert.deepEqual(await page.evaluate(async id => (await db.projects.get(id)).outline.map(row => row.id),
+        fresh.project), [ROW_ID, 'orow-chapter-2-the-number-on-the-whiteboard'],
+        'and the rows are saved, so they outlive the session');
     assert.deepEqual(await page.locator(`${CHOICE} option`).allTextContents(),
-        ['Not linked to the outline', 'Opening chapter', 'A chapter after it'],
-        'the rows the dialog offers are the chapters the project already has');
-    const kept = await page.evaluate(async id => (await db.projects.get(id)).outline, fresh.project);
-    assert.deepEqual(kept.map(row => [row.name, row.beats]), [
-        ['Opening chapter', ['The bell rings', 'The door opens']],
-        ['A chapter after it', ['The letter arrives']]
-    ], 'each row carries the beats of the chapter it stands for');
-    assert.deepEqual(kept.map(row => row.sceneTitles),
-        [['The bell rings', 'The door opens'], ['The letter arrives']],
-        'and the scenes that chapter holds');
-    assert.deepEqual(kept.map(row => row.id), ['orow-opening-chapter', 'orow-a-chapter-after-it'],
-        'with the id its name makes, the same one an import of that sheet would find');
+        ['Not linked to the outline', ROW_NAME, SECOND_ROW],
+        'and the dialog offers them straight away');
 
     const here = page.locator('.chapter-outline-near').first();
     const before = page.locator('.chapter-outline-near').nth(1);
     assert.equal((await here.textContent()).trim(), 'Link to this chapter\'s outline');
-    assert.equal((await before.textContent()).trim(), 'Link to the preceding chapter\'s outline');
     assert.equal(await here.isDisabled(), false);
-    assert.match(await here.getAttribute('title'), /"Opening chapter"/,
+    assert.match(await here.getAttribute('title'), /"Chapter 1: Twelve Accounts"/,
         'the button names the row it would link to');
     assert.equal(await before.isDisabled(), true,
         'the outline\'s first chapter has no row before it');
     assert.match(await before.getAttribute('title'), /first chapter/, 'and the button says why');
 
-    await here.click();
-    // The dialog answers once the write has landed, so its line is the signal.
-    await page.waitForFunction(({ sel, text }) => (document.querySelector(sel)?.textContent || '').includes(text),
-        { sel: DONE, text: 'Linked to "Opening chapter"' });
-    assert.equal(await doneText(page),
-        'Linked to "Opening chapter": the chapter\'s plan is that row of the outline');
-    assert.equal((await chapterOf(page, fresh.one)).outlineId, 'orow-opening-chapter');
-    assert.equal(await page.locator(CHOICE).inputValue(), 'orow-opening-chapter',
-        'and the list shows the link the button made');
+    await link(page, ROW_ID, `Linked to "${ROW_NAME}": the chapter's plan is that row of the outline`);
+    assert.equal((await chapterOf(page, fresh.one)).outlineId, ROW_ID, 'the sheet\'s row is the link');
+    assert.deepEqual(await sceneTitles(page, fresh.one), ['The bell rings', 'The door opens'],
+        'and a chapter that has scenes keeps them rather than taking the row\'s beats');
 
-    // The chapter after it is linked to the row before its own, and keeps the
-    // scenes it already had rather than taking that row's beats.
+    // The chapter after it is linked to the row before its own, by place in the
+    // outline the sheet describes.
     await openChapterOptions(page, 'A chapter after it');
-    const secondBefore = page.locator('.chapter-outline-near').nth(1);
-    assert.equal(await secondBefore.isDisabled(), false, 'the second chapter has a row before it');
-    assert.match(await secondBefore.getAttribute('title'), /"Opening chapter"/);
-    await secondBefore.click();
-    await page.waitForFunction(({ sel, text }) => (document.querySelector(sel)?.textContent || '').includes(text),
-        { sel: DONE, text: 'Linked to "Opening chapter"' });
-    assert.equal(await doneText(page),
-        'Linked to "Opening chapter": the chapter\'s plan is that row of the outline');
-    const after = await chapterOf(page, fresh.two);
-    assert.equal(after.outlineId, 'orow-opening-chapter', 'the preceding chapter\'s row is the link');
-    assert.equal(await hintText(page),
-        'Linked to the outline\'s "Opening chapter", whose 2 beats are its plan');
-    assert.deepEqual(await sceneTitles(page, fresh.two), ['The letter arrives'],
-        'a chapter that has scenes keeps them rather than taking the row\'s beats');
-
-    // The book's outline is every chapter it has: a chapter the kept rows do not
-    // cover is given a row of its own, built from that chapter, the next time the
-    // dialog asks for the rows, so the list is the whole book rather than the rows
-    // an earlier open happened to leave.
-    const third = await page.evaluate(async () => {
-        const app = window.__test.getApp();
-        await window.ChapterManager.createChapter(app, 'The last chapter');
-        const chapter = (await db.chapters.where('projectId').equals(app.currentProject.id).toArray())
-            .find(item => item.title === 'The last chapter');
-        await window.__test.seedScene(app.currentProject.id, chapter.id, 'The clock strikes');
-        await app.loadChapters();
-        return chapter.id;
-    });
-    await openChapterOptions(page, 'The last chapter');
-    assert.deepEqual(await page.locator(`${CHOICE} option`).allTextContents(),
-        ['Not linked to the outline', 'Opening chapter', 'A chapter after it', 'The last chapter'],
-        'the rows the dialog offers are every chapter of the book, not only the rows already kept');
-    const whole = await page.evaluate(async id => (await db.projects.get(id)).outline, fresh.project);
-    assert.deepEqual(whole.map(row => [row.name, row.beats]), [
-        ['Opening chapter', ['The bell rings', 'The door opens']],
-        ['A chapter after it', ['The letter arrives']],
-        ['The last chapter', ['The clock strikes']]
-    ], 'and the chapter the kept rows did not cover was given a row built from the chapter');
-    assert.deepEqual(whole.map(row => row.id), [
-        'orow-opening-chapter', 'orow-a-chapter-after-it', 'orow-the-last-chapter'
-    ], 'with the id its name makes, the same one an import of that sheet would find');
     assert.match(await page.locator('.chapter-outline-near').nth(1).getAttribute('title'),
-        /"A chapter after it"/, 'and the row before it is the chapter before it in the book');
-    assert.ok(!(await chapterOf(page, third)).outlineId,
-        'a row built for a chapter is offered, not made its link: linking stays the writer\'s move');
+        /"Chapter 1: Twelve Accounts"/, 'the second chapter of the book has a row before it');
+    assert.equal(await hintText(page),
+        'Not linked to a row of the outline: this chapter\'s plan is its own');
 
-    console.log('Chapter-to-outline linking, its plan and the import that follows it passed.');
+    // A sheet the outline cannot read says so, marks the line as a failure, and
+    // leaves the rows the project already holds where they are.
+    await page.setInputFiles('#chapterOutlineSheetInput',
+        outlineFile('no-names.csv', [['', 'Notes'], ['', 'More notes']]));
+    await page.waitForFunction(({ sel, text }) => (document.querySelector(sel)?.textContent || '').includes(text),
+        { sel: DONE, text: 'No rows with a Name found in that file' });
+    assert.equal(await doneText(page), 'No rows with a Name found in that file');
+    assert.match(await page.locator(DONE).getAttribute('class'), /chapter-outline-failed/,
+        'and the line reads as a failure rather than as something that worked');
+    assert.deepEqual((await projectOutline(page)).map(row => row.name), [ROW_NAME, SECOND_ROW],
+        'the outline the project already held is untouched');
+    assert.deepEqual((await chapterTitles(page, fresh.project)).sort(), ['A chapter after it', 'Opening chapter']);
+
+    console.log('Chapter-to-outline linking, its plan and the outline sheet loaded from the dialog passed.');
 });
