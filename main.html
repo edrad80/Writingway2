@@ -440,7 +440,8 @@
 
                     <div class="scene-list">
                         <template x-for="chapter in chapters.filter(ch => !sceneSearchQuery || ch.title.toLowerCase().includes(sceneSearchQuery.toLowerCase()) || (ch.scenes && ch.scenes.some(s => s.title.toLowerCase().includes(sceneSearchQuery.toLowerCase()))))" :key="chapter.id">
-                            <div class="chapter-item">
+                            <div class="chapter-item"
+                                :class="{ 'open': openChapter() && openChapter().id === chapter.id }">
                                 <div class="chapter-header" style="align-items:center;gap:8px;">
                                     <div
                                         style="flex:1;display:flex;justify-content:space-between;align-items:center;position:relative;">
@@ -449,7 +450,12 @@
                                                 :class="{ 'has': chapter.summary && !chapter.summaryStale, 'stale': chapter.summaryStale, 'none': !chapter.summary }"
                                                 :title="`${chapter.title}: ${chapter.summary ? (chapter.summaryStale ? 'Summary outdated' : 'Has summary') : 'No summary yet'}`"
                                                 :aria-label="`${chapter.title}: ${chapter.summary ? (chapter.summaryStale ? 'Summary outdated' : 'Has summary') : 'No summary yet'}`"></span>
-                                            <div style="flex:1;" x-text="chapter.title"></div>
+                                            <!-- The chapter's name opens the chapter: its scenes
+                                                 and its own text in the workspace -->
+                                            <button type="button" class="chapter-open"
+                                                @click="openChapterWorkspace(chapter.id); chapter.expanded = true; mobileSidebarOpen = false"
+                                                :title="`Open ${chapter.title}: its scenes and its own text`"
+                                                x-text="chapter.title"></button>
                                             <div
                                                 style="font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;">
                                                 <span x-text="`${chapter.scenes ? chapter.scenes.length : 0}`"></span>
@@ -458,7 +464,7 @@
 
                                         <div class="item-actions" style="margin-left:8px;">
                                             <button class="menu-button" 
-                                                @click.stop="chapterActionsTarget = chapter; showChapterActionsModal = true"
+                                                @click.stop="openChapterActions(chapter)"
                                                 title="Chapter actions">Options
                                             </button>
                                         </div>
@@ -791,14 +797,6 @@
                                                 <p class="chapter-scene-plan" x-show="scenePlanStatus" x-cloak
                                                     :class="scenePlanTone ? 'scene-plan-' + scenePlanTone : ''"
                                                     x-text="scenePlanStatus"></p>
-                                                <!-- The chapter as one piece of prose: written from the
-                                                     scenes when the chapter is generated, and the
-                                                     writer's to edit from there on. -->
-                                                <label class="chapter-text-label" for="chapterText">The chapter's text</label>
-                                                <textarea id="chapterText" class="chapter-text" rows="6"
-                                                    x-model="chapterText" @input="onChapterTextInput()"
-                                                    @change="saveChapterText()"
-                                                    aria-label="The chapter's text"></textarea>
                                             </div>
                                             <!-- Generating the chapter, and what it does -->
                                             <div class="chapter-draft-bar">
@@ -814,7 +812,27 @@
                                                     x-text="chapterDraftHint('editor')"></span>
                                             </div>
                                         </div>
-                                        <!-- The open scene's own prose, below the chapter's text -->
+                                        <!-- The chapter as one piece of prose, from the scenes above
+                                             it: the page while no scene is open. A scene's own
+                                             editor takes its place when one is, so the same prose
+                                             is never in two boxes at once. -->
+                                        <template x-if="openChapter() && !currentScene">
+                                            <div class="chapter-text-pane">
+                                                <p class="chapter-empty" x-show="!openChapterScenes().length"
+                                                    x-cloak>
+                                                    This chapter has no scenes yet. Generate scenes to plan them
+                                                    from the story bible, or add a scene from the sidebar.
+                                                </p>
+                                                <label class="chapter-text-label"
+                                                    for="chapterText">The chapter&#39;s text</label>
+                                                <textarea id="chapterText" class="chapter-text" rows="6"
+                                                    :class="{ 'has-generated-text': showGeneratedHighlight }"
+                                                    x-model="chapterText" @input="onChapterTextInput()"
+                                                    @change="saveChapterText()"
+                                                    aria-label="The chapter's text"></textarea>
+                                            </div>
+                                        </template>
+                                        <!-- The open scene's own prose, in place of the chapter's text -->
                                         <template x-if="currentScene">
                                         <div class="editor-scene-pane">
                                         <!-- Find and replace over this scene's text, and only this scene -->
@@ -859,14 +877,6 @@
                                             style="flex:1;padding:50px 60px;background:var(--bg-primary);overflow-y:auto;direction:ltr;font-family:'Georgia',serif;font-size:17px;line-height:2.0;color:#e8e8e8;">
                                         </div>
                                         </div>
-                                        </template>
-                                        <!-- A chapter with no scenes yet: Generate scenes is the way
-                                             in, and the panel is where its plan is written -->
-                                        <template x-if="!currentScene">
-                                            <p class="chapter-empty">
-                                                This chapter has no scenes yet. Generate scenes to plan them
-                                                from the story bible, or add a scene from the sidebar.
-                                            </p>
                                         </template>
                                     </div>
                                 </template>
@@ -2660,7 +2670,7 @@
             <div class="modal-overlay" @click.self="showChapterActionsModal = false" @keydown.escape.window="showChapterActionsModal = false">
                 <div class="modal" style="max-width:360px;">
                     <h3 style="margin-bottom:16px;display:flex;align-items:center;gap:8px;">
-                        <span x-text="chapterActionsTarget.title"></span>
+                        <span x-text="chapterActionsChapter().title"></span>
                     </h3>
 
                     <!-- Action Buttons Grid -->
@@ -2683,6 +2693,31 @@
                     <button class="btn btn-secondary" style="width:100%;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:16px;"
                         @click="openChapterSummary(chapterActionsTarget.id); showChapterActionsModal = false">Summary
                     </button>
+
+                    <!-- The outline this chapter is written from: one row of the
+                         project's outline, which an import or a generated outline
+                         leaves on the project. The link is what a later outline
+                         import follows, so the chapter keeps its plan by name. -->
+                    <div class="chapter-outline-link">
+                        <label class="chapter-outline-label" for="chapterOutlineChoice">Outlined from</label>
+                        <template x-if="outlineRows().length">
+                            <div style="display:flex;gap:8px;align-items:center;">
+                                <select id="chapterOutlineChoice" class="chapter-outline-select"
+                                    x-model="chapterOutlineChoice"
+                                    aria-label="The outline row this chapter is written from">
+                                    <option value="">Not linked to the outline</option>
+                                    <template x-for="row in outlineRows()" :key="row.id">
+                                        <option :value="row.id" x-text="row.name"></option>
+                                    </template>
+                                </select>
+                                <button type="button" class="btn btn-secondary chapter-outline-link-go"
+                                    @click="linkChapterOutline(chapterActionsTarget.id, chapterOutlineChoice)">Link</button>
+                            </div>
+                        </template>
+                        <p class="chapter-outline-hint" x-text="chapterOutlineLinkText(chapterActionsChapter())"></p>
+                        <p class="chapter-outline-hint chapter-outline-done" x-show="chapterOutlineStatus" x-cloak
+                            x-text="chapterOutlineStatus"></p>
+                    </div>
 
                     <!-- Delete Button (separate, styled as danger) -->
                     <button class="btn" style="width:100%;background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3);"

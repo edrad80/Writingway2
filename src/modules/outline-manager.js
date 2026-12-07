@@ -24,6 +24,7 @@
     const beatKey = beat => String(beat || '').replace(/\s+/g, ' ').trim().toLowerCase();
 
     const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const text = value => String(value === undefined || value === null ? '' : value).trim();
 
     /**
      * The scenes an outline names, each with the scene the chapter already holds
@@ -146,6 +147,61 @@
         }
     }
 
+    // ---- The project's outline: the rows a chapter is written from ----
+    // An import and a generated outline both leave their rows on the project, so a
+    // chapter can be linked to the row it belongs to. The link is what a later
+    // import follows rather than the chapter's title, and the row is where the
+    // chapter's beats and its plan come from.
+
+    // A row's id, taken from its name, so the same row keeps the same id however
+    // often the outline is imported again.
+    function rowId(name, rows) {
+        const slug = String(name || '').trim().toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+        const base = `orow-${slug || 'row'}`;
+        let id = base;
+        for (let n = 2; (rows || []).some(row => row.id === id && titleKey(row.name) !== titleKey(name)); n++) {
+            id = `${base}-${n}`;
+        }
+        return id;
+    }
+
+    /**
+     * Keep the outline's rows on the project: one row per chapter of the outline,
+     * merged by name, so importing the same sheet again updates the rows it holds.
+     * @param {Object} app - Alpine app instance
+     * @param {Object[]} chapters - Rows from OutlineCsv.csvToChapters
+     * @returns {Promise<Object[]>} - The rows the project now holds
+     */
+    async function keepRows(app, chapters) {
+        const project = app && app.currentProject;
+        if (!project) return [];
+        const rows = (project.outline || []).map(row => ({ ...row }));
+        for (const chapter of chapters || []) {
+            const name = text(chapter.title);
+            if (!name) continue;
+            const kept = {
+                id: rowId(name, rows),
+                name,
+                beats: [...(chapter.beats || [])],
+                sceneTitles: [...(chapter.sceneTitles || [])],
+                fields: { ...(chapter.fields || {}) }
+            };
+            const at = rows.findIndex(row => row.id === kept.id || titleKey(row.name) === titleKey(name));
+            if (at === -1) rows.push(kept);
+            else rows[at] = kept;
+        }
+        project.outline = rows;
+        try {
+            await db.projects.update(project.id, {
+                outline: rows, modified: new Date(), updatedAt: Date.now()
+            });
+        } catch (error) {
+            console.warn('Failed to keep the project outline:', error);
+        }
+        return rows;
+    }
+
     // What an outline did to a project, as the numbers the two callers report.
     function totalOf(plan) {
         const newChapters = plan.filter(item => !item.chapter).length;
@@ -175,6 +231,8 @@
         planScenes,
         landScenes,
         settle,
+        keepRows,
+        rowId,
 
         /**
          * Show the result of an import or export, above the editor
@@ -271,6 +329,16 @@
             const projectId = app.currentProject.id;
             const existingChapters = await db.chapters.where('projectId').equals(projectId).toArray();
             const byTitle = new Map((existingChapters || []).map(chapter => [titleKey(chapter.title), chapter]));
+            // The row of this outline each row belongs to, and the chapter linked to
+            // it: a chapter linked to a row is that row's chapter whatever it has
+            // been renamed to, so the link is followed before the title match.
+            const rowIds = new Map();
+            for (const row of chapters) {
+                const id = rowId(row.title, app.currentProject.outline || []);
+                rowIds.set(titleKey(row.title), id);
+                const linked = (existingChapters || []).find(chapter => chapter.outlineId === id);
+                if (linked) byTitle.set(titleKey(row.title), linked);
+            }
             const scenesByChapter = new Map();
             // Scenes a run adds, per chapter: what landScenes matches on, and the
             // only thing it may look a scene up by. A scene the chapter already
@@ -310,10 +378,17 @@
             for (let index = 0; index < plan.length; index++) {
                 const { row, scenes } = plan[index];
                 const fields = row.fields;
+                // The row this chapter is the outline's chapter of: a chapter keeps
+                // the link, so the next import of the same outline finds it again.
+                const link = {
+                    outlineId: rowIds.get(titleKey(row.title)) || '',
+                    outlineName: text(row.title)
+                };
                 let chapter = byTitle.get(titleKey(row.title));
                 if (chapter) {
                     await db.chapters.update(chapter.id, {
                         fields,
+                        ...link,
                         modified: new Date(),
                         updatedAt: Date.now()
                     });
@@ -327,7 +402,8 @@
                         created: new Date(),
                         modified: new Date(),
                         updatedAt: stamp,
-                        fields
+                        fields,
+                        ...link
                     };
                     await db.chapters.add(chapter);
                     byTitle.set(titleKey(row.title), chapter);
@@ -347,6 +423,10 @@
                 nextSceneOrder.set(chapter.id, landed.nextOrder);
             }
 
+            // The outline itself is kept on the project, so its rows can be linked
+            // to chapters now and later
+            await keepRows(app, chapters);
+
             await settle(app, projectId, stamp);
             // The numbers reported are the ones that landed, not the plan.
             return {
@@ -357,6 +437,52 @@
                 addedScenes,
                 changedScenes
             };
+        },
+
+        /**
+         * Link a chapter to a row of the project's outline, or take the link off
+         * with an empty row id. The row gives the chapter its plan -- its beats and
+         * the sheet's own columns -- and a chapter with no scenes of its own takes
+         * the row's beats as its scenes.
+         * @param {Object} app - Alpine app instance
+         * @param {Object} chapter
+         * @param {string} rowId - The row to link to, or '' for no link
+         * @returns {Promise<string>} - What it did, for the dialog to say
+         */
+        async linkChapter(app, chapter, rowId) {
+            if (!app || !app.currentProject || !chapter || !window.OutlineCsv) return '';
+            const row = (app.currentProject.outline || []).find(item => item.id === rowId) || null;
+            // The panel's fields and the chapter's own text are the writer's: land
+            // them before the row's plan takes their place.
+            if (window.Save && typeof window.Save.flush === 'function') await window.Save.flush(app);
+
+            const fields = row ? { ...row.fields } : {};
+            const link = { outlineId: row ? row.id : '', outlineName: row ? row.name : '' };
+            chapter.fields = fields;
+            chapter.outlineId = link.outlineId;
+            chapter.outlineName = link.outlineName;
+            await db.chapters.update(chapter.id, {
+                fields, ...link, modified: new Date(), updatedAt: Date.now()
+            });
+
+            let added = 0;
+            const beats = row ? window.OutlineCsv.scenesFromBeats(row.beats, row.sceneTitles) : [];
+            if (row && beats.length && !(chapter.scenes || []).length) {
+                const landed = await landScenes(app, chapter, planScenes(beats, []), {
+                    settings: window.OutlineCsv.povSettings(fields),
+                    known: new Map(),
+                    stamp: Date.now(),
+                    idPrefix: 'l-',
+                    nextOrder: 0
+                });
+                added = landed.added;
+            }
+
+            await settle(app, app.currentProject.id, Date.now());
+            if (!row) return `"${chapter.title}" is not linked to the outline any more`;
+            return added
+                ? `Linked to "${row.name}": its ${count(added, 'beat', 'beats')} are now this chapter's scenes`
+                : `Linked to "${row.name}": the chapter's plan is that row of the outline`;
         },
 
     };

@@ -41,6 +41,9 @@ It gives you:
 - One row of actions
   The editor's toolbar keeps the passage tools in one row: the prompt-size line, **Preview Prompt**, and **More actions**, which holds the prose-prompt picker, Special Characters, Prompt History, Scene Options and the Context Panel. The action the writer came for is never crowded off the screen.
 
+- Opening a chapter
+  A chapter's name in the sidebar opens the chapter: its scenes in the strip and its own text below them, with no scene open, so the chapter reads as one piece rather than through whichever scene happened to be open. Opening a scene puts that scene's own editor in place of the chapter's text, so the same prose is never in two boxes at once. **Options** beside the chapter's name is where the chapter is linked to the row of the project's outline it is written from.
+
 - Phone layout
   On a phone the sidebar becomes an off-canvas drawer opened from a **Scenes** button, and the editor, the chapter's scene strip and the workshop get the full screen width instead of a squeezed column.
 
@@ -51,7 +54,7 @@ It gives you:
   The compendium opens as a page of its own now: it fills the window with the editor behind it, from the two Main Menu entries that used to be the panel's halves. Each half has its own address, so it can be linked, reloaded, and left again with Back.
 
 - Chapter outline sheet
-  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Generate scenes** plans the chapter's scenes from the story bible, and the scenes sit above the editor as rows that edit and save each scene's title and beat. Under them, **Generate Chapter** writes the chapter's prose from its scenes in order, one scene at a time.
+  A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Generate scenes** plans the chapter's scenes from the story bible, and the scenes sit above the editor as rows that edit and save each scene's title and beat. Under them, **Generate Chapter** writes the chapter's prose from its scenes in order, one scene at a time. The outline's rows are kept on the project, so a chapter can be linked to the row it was written from and the next import of that sheet updates it by the link rather than by its title (see [Linking a chapter to a row of the outline](#linking-a-chapter-to-a-row-of-the-outline)).
 
 - Story details
   A project's braindump, synopsis, genre, style, style examples and banned words sit under one heading on the Story Bible page and go out with every prose and workshop prompt, so the model knows what the story is and how it should read. Style examples are passages to write like: the style describes the voice, the examples show it. The banned words are the other half of that, per project: what this story never sounds like.
@@ -623,6 +626,25 @@ The app asks first and says what it will do. Nothing is ever deleted:
 The result is shown above the editor, as `Imported 2 chapters (2 new, 0 updated) and 9 new scenes` or
 `Exported 3 chapters (11 scenes)`, with a **Dismiss** button to clear it.
 
+An import also leaves the outline's rows on the project, one per row of the sheet, so a chapter can be
+linked to the row it was written from rather than being matched by its name.
+
+### Linking a chapter to a row of the outline
+
+An import and a generated outline both leave their rows on the project. **Options** beside a chapter's
+name opens the Chapter Actions dialog, where **Outlined from** offers those rows: choosing one and
+pressing **Link** makes the chapter the chapter of that row. The row gives it its plan — the sheet's
+fields, its beats and the scene titles the sheet names — and the link is kept on the chapter. A chapter
+that holds no scenes of its own takes the row's beats as its scenes; a chapter that already has scenes
+keeps them, and the row supplies the plan alone. The line under the picker says what the chapter is
+linked to, how many beats that row holds, or that it is not linked to the outline at all. Choosing
+**Not linked to the outline** takes the link off and leaves the chapter's scenes where they are.
+
+That link is what the next import follows: a chapter linked to a row is that row's chapter however it
+has been renamed, so importing the same sheet again updates this chapter instead of adding a second one
+under the row's name. A row's id is made from its name, so the same row keeps the same id every time the
+sheet arrives, and a chapter whose row the project no longer holds says which row it was linked to.
+
 ### A chapter's own outline
 
 A chapter carries the outline it was written from: its beats and its scene titles are stored on the
@@ -638,16 +660,18 @@ below.
 
 ### The scenes above the editor
 
-The chapter's scenes are listed in a strip above the prose editor. Each row edits the title of the scene
-and the beat it plays, and both are saved onto the scene, with the strip showing *Saving*, *Saved* or
-*Save failed*. Editing a beat there updates the matching line of the chapter's outline, and the prose
-already written in a scene is never touched.
+A chapter's name in the sidebar opens the chapter: it comes into the workspace with no scene open, so
+the strip and the chapter's own text below it are what the page shows. The chapter's scenes are listed
+in that strip above the prose editor. Each row edits the title of the scene and the beat it plays, and
+both are saved onto the scene, with the strip showing *Saving*, *Saved* or *Save failed*. Editing a beat
+there updates the matching line of the chapter's outline, and the prose already written in a scene is
+never touched.
 
-The strip takes a share of the window (46vh, 52vh on a phone). When a chapter's scenes and its own
-text do not both fit in that share, the part holding them scrolls: the rows keep their height
-instead of being squeezed to a sliver, and the chapter's name and the buttons at the head and the
-foot of the strip keep their place, so the way to write the chapter from its scenes never scrolls
-out of reach.
+The strip takes a share of the window (46vh, 52vh on a phone) and holds the chapter's scenes. When more
+of them are named than fit, the part holding the rows scrolls: the rows keep their height instead of
+being squeezed to a sliver, and the chapter's name, its count and the buttons at the head and the foot
+of the strip keep their place, so the way to write the chapter from its scenes never scrolls out of
+reach.
 
 ### The outline, the scenes, then the draft
 
@@ -663,9 +687,12 @@ its **Cancel**: the button is **Generate Chapter**, and the line beside it says 
 cannot run. A chapter with no scenes yet explains what the first step is waiting for instead of leaving
 a dead button.
 
-The chapter's own text sits in the workspace above the editor, under its scenes: the prose a draft made
-of them, and the writer's to edit from there on. A draft fills it as it goes, scene by scene, so the
-chapter comes together in that one box as it is written rather than arriving whole at the end.
+The chapter's own text sits below the strip, in the place a scene's own editor takes when a scene is
+open: while no scene is open the chapter is what the page shows, and opening a scene puts that scene's
+prose there instead, so the chapter's words and a scene's words are never in two boxes at once. It holds
+the prose a draft made of the scenes, and it is the writer's to edit from there on. A draft fills it as
+it goes, scene by scene, so the chapter comes together in that one box as it is written rather than
+arriving whole at the end.
 
 ### Drafting the chapter from its scenes
 
@@ -697,12 +724,16 @@ had reached, and the scene in flight is left empty rather than half-written. The
 own provider and model, under **Chapter draft** in **AI Configuration → Model per feature**.
 
 `tests/unit-outline-csv.js` covers the block in both directions, the scene titles and the POV reading,
-`tests/unit-outline-manager.js` covers the scene plan, and `tests/ui-outline-csv.js` covers the two Main
-Menu entries, the beat-to-scene import, the update in place and the chapter outline fields.
+and `tests/unit-outline-manager.js` covers the scene plan and the id a row's name makes.
+`tests/ui-outline-csv.js` covers the two Main Menu entries, the beat-to-scene import, the update in
+place and the chapter outline fields; `tests/ui-chapter-outline-link.js` covers linking a chapter to a
+kept row of the outline, the plan that row gives it, the beats that become a chapter's scenes, and the
+import that finds a chapter by its link after it is renamed.
 `tests/ui-chapter-scenes.js` covers planning the scenes from the bible, the editable rows, the chapter's
-text, a row that drops its scene, and a chapter of six scenes the strip shows whole, and
-`tests/unit-chapter-draft.js` and `tests/ui-chapter-draft.js` cover the plan of a chapter draft, the
-prompts it sends, the scene-by-scene write and the chapter's own text filling as each scene lands.
+own text that takes the page while no scene is open, a row that drops its scene, and a chapter of six
+scenes the strip shows whole, and `tests/unit-chapter-draft.js` and `tests/ui-chapter-draft.js` cover the
+plan of a chapter draft, the prompts it sends, the scene-by-scene write and the chapter's own text
+filling as each scene lands.
 
 ## Rewriting a selection
 
@@ -1102,6 +1133,8 @@ What is working now:
 - Character and worldbuilding CSV import and export, imported at the step that writes each sheet
 - Chapter outline CSV import and export
 - A chapter's own outline: its beats and scene titles, **Generate scenes** planning the chapter's scenes from the story bible, the scenes listed in the panel with an editable title and beat, and the editable scene rows above the editor
+- A chapter linked to a row of the project's kept outline: the **Outlined from** picker in the chapter's Options dialog, the row's fields and beats giving the chapter its plan, a chapter with no scenes taking the row's beats as its scenes, and an outline import that finds the chapter by its link after it has been renamed
+- Opening a chapter from its name in the sidebar: the chapter's scenes and its own text with no scene open, and the open scene's editor in place of the chapter's text, so the same prose is never in two boxes at once
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text as each scene lands
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing
 - Prose prompts that say what to do: the point of view written out as its rule, the writer's own voice read from the scene, six rules for the passage, and the rules restated immediately before the beat

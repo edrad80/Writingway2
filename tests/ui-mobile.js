@@ -59,9 +59,9 @@ run(async page => {
     await page.waitForFunction(() => document.querySelector('.app-container').className === 'app-container');
     assert.ok((await waitForDrawer(page, false)).right <= 1, 'choosing a scene should close the drawer');
 
-    // The chapter above the prose takes a share of the phone's height, and the
-    // scenes and the chapter's text are what scroll inside it: the rows keep their
-    // height, and the head and the button that writes the chapter keep their place.
+    // The chapter above the prose takes a share of the phone's height, and its
+    // scenes are what scroll inside it: the rows keep their height, and the head
+    // and the button that writes the chapter keep their place.
     const strip = await box(page, '.chapter-scene-strip');
     assert.ok(strip.bottom <= PHONE.height + 1, `the chapter strip should stay on screen, saw bottom=${strip.bottom}`);
     assert.equal(await page.evaluate(
@@ -78,11 +78,25 @@ run(async page => {
             return rect.height > 0 && rect.top >= stripBox.top - 1 && rect.bottom <= stripBox.bottom + 1;
         });
     }), 'with the chapter\'s name and the button that writes it still inside the strip');
+    // The chapter's own text takes the room the strip leaves, below it, while no
+    // scene is open: it fits the phone, has room to write in, and the scene's
+    // editor is not on the page beside it.
+    await page.click('.editor-header .mobile-only');
+    await waitForDrawer(page, true);
+    await page.click('.chapter-item .chapter-open');
+    await page.waitForFunction(() => document.querySelector('.app-container').className === 'app-container');
+    assert.equal(await page.evaluate(() => window.__test.getApp().currentScene), null,
+        'opening a chapter from the drawer opens it with no scene');
     const chapterText = await box(page, '.chapter-text');
     assert.ok(chapterText.left >= -1 && chapterText.right <= PHONE.width + 1,
         `the chapter's text should fit the phone, saw ${JSON.stringify(chapterText)}`);
-    assert.ok(chapterText.bottom <= strip.bottom + 1,
-        'and it should sit inside the strip, not over the prose below');
+    assert.ok(chapterText.top >= (await box(page, '.chapter-scene-strip')).bottom - 1,
+        'and it should sit below the strip, where a scene\'s editor goes');
+    assert.ok(chapterText.bottom <= PHONE.height + 1 && chapterText.width >= 300,
+        `with room to write in, saw ${JSON.stringify(chapterText)}`);
+    assert.equal(await box(page, '.editor-textarea'), null,
+        'and the scene\'s editor is not on the page with it');
+    assert.ok((await waitForDrawer(page, false)).right <= 1, 'opening a chapter should close the drawer');
 
     // The carousel arrows sat outside the card, off the screen, on anything under ~1000px.
     await page.evaluate(async () => {
@@ -128,8 +142,14 @@ run(async page => {
     await page.evaluate(() => window.__test.getApp().closeCompendium());
 
     // Desktop keeps the docked sidebar, the roomier editor and its own padding.
+    // A scene is opened again, since the chapter was left open on its own text.
     await page.setViewportSize(DESKTOP);
-    await page.evaluate(() => { window.__test.getApp().showProjectsView = false; });
+    await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        app.showProjectsView = false;
+        const scene = (app.chapters[0].scenes || [])[0];
+        if (scene) await app.loadScene(scene.id);
+    });
     await page.waitForSelector('.editor-textarea');
     const desktopSidebar = await box(page, '.sidebar');
     assert.equal(desktopSidebar.left, 0, 'the sidebar should be docked on desktop');

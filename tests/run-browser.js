@@ -6,7 +6,7 @@ const smoke = ['smoke.js'];
 const ui = ['ui-move-scene.js', 'ui-sidebar.js',
     'ui-projects.js', 'unit-compendium.js', 'unit-normalizeOrders.js', 'unit-saveScene.js', 'ui-project-data.js',
     'ui-motion.js', 'ui-save-db.js', 'ui-mobile.js', 'ui-compendium-panels.js', 'ui-compendium-csv.js',
-    'ui-outline-csv.js', 'ui-chapter-scenes.js', 'ui-chapter-draft.js', 'ui-story-details.js', 'ui-story-bible.js',
+    'ui-outline-csv.js', 'ui-chapter-scenes.js', 'ui-chapter-draft.js', 'ui-chapter-outline-link.js', 'ui-story-details.js', 'ui-story-bible.js',
     'ui-context-budget.js', 'ui-draft-feedback.js', 'ui-model-budget.js',
     'ui-ai-provider-status.js',
     'ui-rewrite.js', 'ui-find-replace.js', 'ui-summary.js', 'ui-batching.js'];

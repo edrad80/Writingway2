@@ -910,6 +910,72 @@ document.addEventListener('alpine:init', () => {
                 return values;
             },
 
+            // ---- The outline a chapter is written from ----
+            // The project keeps the outline's chapter rows, so a chapter can be
+            // linked to the row it belongs to rather than being matched by title.
+            // The rows are kept by src/modules/outline-manager.js.
+
+            // The rows the project's outline holds, in the order they arrived
+            outlineRows() {
+                return (this.currentProject && this.currentProject.outline) || [];
+            },
+
+            // The outline row a chapter is linked to, when the project still holds it
+            chapterOutlineRow(chapter) {
+                if (!chapter || !chapter.outlineId) return null;
+                return this.outlineRows().find(row => row.id === chapter.outlineId) || null;
+            },
+
+            // The chapter the Options dialog is open on, as the chapter list holds it
+            // now: a link reloads the list, and the dialog must not go on reading the
+            // copy it was opened with.
+            chapterActionsChapter() {
+                const target = this.chapterActionsTarget;
+                if (!target) return null;
+                return (this.chapters || []).find(chapter => chapter.id === target.id) || target;
+            },
+
+            // What the chapter's link is, said in the dialog that offers to change it
+            chapterOutlineLinkText(chapter) {
+                const row = this.chapterOutlineRow(chapter);
+                if (row) {
+                    const beats = (row.beats || []).length;
+                    return `Linked to the outline's "${row.name}"`
+                        + (beats ? `, whose ${beats} beat${beats === 1 ? '' : 's'} are its plan` : '');
+                }
+                if (chapter && chapter.outlineName) {
+                    return `Was linked to "${chapter.outlineName}", which the outline no longer holds`;
+                }
+                return this.outlineRows().length
+                    ? 'Not linked to a row of the outline: this chapter\'s plan is its own'
+                    : 'The project keeps no outline yet: import an outline sheet or generate one in the story bible, and its rows can be linked here';
+            },
+
+            // Link the chapter to one row of the project's outline: the row gives it
+            // its beats and its plan, and an outline import then updates this chapter
+            // through the link rather than by matching titles. A chapter with no
+            // scenes of its own takes the row's beats as its scenes.
+            async linkChapterOutline(chapterId, rowId) {
+                const chapter = (this.chapters || []).find(item => item.id === chapterId);
+                if (!chapter || !window.OutlineManager) return '';
+                const message = await window.OutlineManager.linkChapter(this, chapter, rowId || '');
+                // The link reloads the chapter list, so the dialog reads the chapter
+                // as it is now rather than the copy it was opened with.
+                this.chapterActionsTarget = this.chapterActionsChapter();
+                this.chapterOutlineChoice = (this.chapterActionsTarget || {}).outlineId || '';
+                this.chapterOutlineStatus = message;
+                return message;
+            },
+
+            // The dialog a chapter's Options button raises, with the outline row it
+            // is linked to ready to be changed
+            openChapterActions(chapter) {
+                this.chapterActionsTarget = chapter || null;
+                this.chapterOutlineChoice = (chapter && chapter.outlineId) || '';
+                this.chapterOutlineStatus = '';
+                this.showChapterActionsModal = !!chapter;
+            },
+
             // The chapter the summary panel is open on
             summaryChapter() {
                 if (!this.summaryTargetChapterId) return null;
@@ -2191,23 +2257,29 @@ document.addEventListener('alpine:init', () => {
                 await window.ChapterManager.createChapter(this, this.newChapterName);
             },
 
-            // Bring a chapter into the workspace: its scenes are in the strip, its
-            // text is in the box, and Generate scenes has a chapter to plan. A
-            // chapter just made has no scenes, so there is no scene to open.
+            // Bring a chapter into the workspace: its scenes are in the strip and
+            // its own text is the page, so a chapter reads as one piece rather than
+            // only through the scene that happens to be open. Opening a scene puts
+            // that scene's editor back in place of the chapter's text.
             async openChapterWorkspace(chapterId) {
                 const chapter = (this.chapters || []).find(item => item.id === chapterId);
                 if (!chapter) return null;
                 if (window.Save && typeof window.Save.flush === 'function') await window.Save.flush(this);
+                return this.showChapter(chapterId);
+            },
+
+            // The chapter in hand with no scene open: the chapter's scenes above,
+            // its own text below. The editor's scene is put down, so the same prose
+            // is not on the page twice.
+            showChapter(chapterId) {
+                const chapter = (this.chapters || []).find(item => item.id === chapterId)
+                    || this.openChapter();
+                if (!chapter) return null;
                 this.currentChapter = chapter;
-                const first = (chapter.scenes || [])[0];
-                if (first) {
-                    await this.loadScene(first.id);
-                } else {
-                    if (window.Generation && typeof window.Generation.leaveScene === 'function') {
-                        window.Generation.leaveScene(this);
-                    }
-                    this.currentScene = null;
+                if (window.Generation && typeof window.Generation.leaveScene === 'function') {
+                    window.Generation.leaveScene(this);
                 }
+                this.currentScene = null;
                 return chapter;
             },
 

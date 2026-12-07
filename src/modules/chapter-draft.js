@@ -51,12 +51,12 @@
         return text(scene && scene.summary) || text(scene && scene.title);
     }
 
-    // The scene a draft has just written glows in the editor for a moment, so the
-    // prose that just arrived on the page is what the eye lands on. Only the scene
-    // on screen: a draft walks the scenes, and every one of them is shown in turn.
+    // The prose a draft has just written is what the eye should land on. It lands
+    // in the scene and in the chapter's own text, which is the page a chapter
+    // draft writes to, so the chapter's box is what is marked. See .chapter-text
+    // in src/styles.css and src/motion.js.
     let highlightTimer = null;
-    function flashWritten(app, scene) {
-        if (!app.currentScene || app.currentScene.id !== scene.id) return;
+    function flashWritten(app) {
         clearTimeout(highlightTimer);
         app.showGeneratedHighlight = true;
         highlightTimer = setTimeout(() => { app.showGeneratedHighlight = false; }, 1400);
@@ -140,21 +140,8 @@
         return entries.slice(0, upTo).map(entry => entry.text.trim()).filter(Boolean).join('\n\n');
     }
 
-    // Keep the chapter's own text in view while a draft fills it. With a plan of
-    // several scenes the box sits under them in the strip, and a chapter that grows
-    // where the writer cannot see it is no better than one that arrives at the end.
-    // Scrolled by the box's own overflow rather than the page, so nothing else moves.
-    function showChapterText() {
-        const body = document.querySelector('.chapter-scene-strip-body');
-        const box = document.querySelector('.chapter-text');
-        if (!body || !box) return;
-        const room = body.getBoundingClientRect();
-        const held = box.getBoundingClientRect();
-        if (held.bottom > room.bottom) body.scrollTop += held.bottom - room.bottom + 8;
-    }
-
     // The chapter's own text, assembled from the scenes it was written from. It
-    // is what the chapter box under the scene rows holds, and what the writer
+    // is what the chapter box below the scene rows holds, and what the writer
     // edits from there on: the scenes keep their own prose either way.
     async function saveChapterText(app, chapter, value) {
         const held = text(value);
@@ -264,6 +251,11 @@
 
             let written = '';
             let position = 0;
+            // The chapter's own text is the page a chapter draft writes to, so the
+            // pane holds the chapter rather than following one scene at a time: the
+            // chapter comes together in one window, and no scene's editor replaces
+            // the chapter with the scene it is writing.
+            if (typeof app.showChapter === 'function') app.showChapter(chapter.id);
             for (const entry of entries) {
                 signal.throwIfAborted();
                 position++;
@@ -275,9 +267,6 @@
                 }
                 const beat = beatOf(entry.scene);
                 app.chapterDraftSceneId = entry.scene.id;
-                // The editor follows the scene being written, so the chapter reads
-                // itself onto the page as it is drafted.
-                if (typeof app.loadScene === 'function') await app.loadScene(entry.scene.id);
                 setStatus(app, `Writing "${title}"… scene ${done + 1} of ${write.length} (${wordCount(perScene)} words)`);
                 const prompt = await window.Generation.buildBeatPrompt(app, beat, '', false, {
                     chapterSoFar: soFar(written),
@@ -305,7 +294,7 @@
                 if (!prose.trim()) throw new Error(`The model returned no prose for "${entry.scene.title}".`);
 
                 await window.Save.writeSceneText(app, entry.scene, prose.trim());
-                flashWritten(app, entry.scene);
+                flashWritten(app);
                 await remember(app, entry.scene, beat, prompt);
                 entry.text = prose.trim();
                 written += (written ? '\n\n' : '') + entry.text;
@@ -315,7 +304,6 @@
                 // than appearing whole at the end or leaving only the last scene on
                 // the page. A draft the writer stops keeps what it got this far.
                 await saveChapterText(app, chapter, assembled(entries, position));
-                showChapterText();
                 setStatus(app, `Wrote scene ${done} of ${write.length} in "${title}"`, 'info');
             }
 
@@ -323,7 +311,6 @@
             // from, in the order it tells them: this takes in the scenes after the
             // last one written, which already held prose of their own.
             await saveChapterText(app, chapter, assembled(entries, entries.length));
-            showChapterText();
 
             const message = `Wrote ${count(done, 'scene', 'scenes')} in "${title}"`;
             setStatus(app, message, 'success', 8000);

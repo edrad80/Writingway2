@@ -368,6 +368,32 @@ body {
     margin-bottom: 8px;
 }
 
+/* The chapter in hand: its scenes and its own text are the page */
+.chapter-item.open .chapter-header {
+    background: rgba(74, 158, 255, 0.08);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* The chapter's name opens the chapter, the way a scene's name opens the scene */
+.chapter-open {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chapter-open:hover {
+    color: var(--text-primary);
+}
+
 .chapter-header {
     padding: 12px 14px;
     background: transparent;
@@ -1612,11 +1638,19 @@ body {
     color: var(--text-secondary);
 }
 
+/* The chapter's own text, where a scene's editor would be: the page while no
+   scene is open, so it takes the room the chapter's scene list leaves it, and a
+   scene's prose is never in two boxes at once. */
+.chapter-text-pane {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
 .chapter-text {
-    /* Its own six rows are its height, and the body around it scrolls: on a short
-       window the scene rows above keep their height, and this box is a scroll
-       away rather than a box squeezed to nothing. */
-    min-height: 72px;
+    flex: 1 1 auto;
+    min-height: 96px;
     margin: 0 20px 10px;
     padding: 8px 10px;
     border: 1px solid var(--border);
@@ -1626,12 +1660,73 @@ body {
     font-family: 'Georgia', serif;
     font-size: 14px;
     line-height: 1.7;
-    resize: vertical;
+    resize: none;
 }
 
 .chapter-text:focus {
     outline: none;
     border-color: var(--accent);
+}
+
+/* The prose that just arrived in the chapter, the way a written scene's prose
+   glows in the editor (see src/motion.js) */
+.chapter-text.has-generated-text {
+    animation: chapterWritten 1.4s ease-out;
+}
+
+@keyframes chapterWritten {
+    0% {
+        border-color: var(--accent);
+        background: rgba(74, 158, 255, 0.08);
+    }
+
+    100% {
+        border-color: var(--border);
+        background: var(--bg-primary);
+    }
+}
+
+/* The row of the project's outline a chapter is written from, chosen in the
+   chapter's Options dialog */
+.chapter-outline-link {
+    margin-bottom: 16px;
+}
+
+.chapter-outline-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 11px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.chapter-outline-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
+}
+
+.chapter-outline-link-go {
+    flex: 0 0 auto;
+}
+
+.chapter-outline-hint {
+    margin: 8px 0 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-tertiary);
+}
+
+.chapter-outline-done {
+    color: var(--success, #4caf50);
 }
 
 /* A chapter with no scenes yet: how to give it some */

@@ -141,10 +141,17 @@ run(async page => {
     ], 'every unwritten scene holds its own prose, and the written scene is untouched');
     assert.deepEqual((await scenesOf(page, project.id, chapter.id)).map(scene => scene.words),
         [1, 4, 7, 7, 7], 'and each scene knows how long it is');
-    assert.equal(await page.locator('.editor-textarea').inputValue(), 'Prose for The tide turns at midnight.',
-        'the editor follows the scenes as they are written, so the chapter reads onto the page');
-    assert.equal(await page.evaluate(() => window.__test.getApp().currentScene.title), 'The tide turns at midnight',
-        'and the scene on screen is the last one the draft wrote');
+    // The chapter's own text is the page the draft writes to: the pane holds the
+    // chapter rather than following the scenes, so the chapter comes together in
+    // one window instead of scene by scene replacing the one before it.
+    assert.equal(await page.evaluate(() => window.__test.getApp().currentScene), null,
+        'the draft puts the scene down rather than walking the scenes onto the page');
+    assert.equal(await page.locator('.editor-textarea').count(), 0,
+        'so no scene\'s editor takes the chapter\'s place while it is written');
+    assert.equal(await page.locator('.chapter-text').inputValue(),
+        'Manuscript.\n\nProse for Second scene.\n\nProse for Open on the bell ringing.\n\n' +
+        'Prose for She counts the accounts twice.\n\nProse for The tide turns at midnight.',
+        'and the chapter\'s own text holds the whole chapter, its scenes in order');
 
     // What the app asked for: one prompt per scene written, in order, each a
     // scene's worth, each carrying the chapter written so far.
@@ -215,10 +222,14 @@ run(async page => {
     await page.waitForFunction(() =>
         /^Wrote \d+ scenes? in /.test(window.__test.getApp().chapterDraftStatus));
     assert.equal(await statusText(page), 'Wrote 2 scenes in "Sized chapter"');
-    assert.equal(await page.locator('.editor-textarea').inputValue(), 'Prose for Sized two.',
-        'the editor follows the scenes as the draft writes them, so the chapter reads onto the page');
-    assert.equal(await page.evaluate(() => window.__test.getApp().currentScene.title), 'Sized two',
-        'and it rests on the scene the draft finished with');
+    // The draft writes into the chapter's own text and leaves the scene it wrote
+    // as a scene: nothing walks the editor through the chapter as it is written.
+    assert.equal(await page.evaluate(() => window.__test.getApp().currentScene), null,
+        'the draft puts the scene that was open down');
+    assert.equal(await page.locator('.editor-textarea').count(), 0,
+        'so the scene\'s editor does not take the chapter\'s place');
+    assert.equal(await page.locator('.chapter-text').inputValue(), 'Prose for Sized one.\n\nProse for Sized two.',
+        'and the chapter\'s own text holds the whole of what the draft wrote');
     const sizedAsked = (await prompts(page)).slice(4);
     assert.equal(sizedAsked.length, 2);
     for (const user of sizedAsked) {

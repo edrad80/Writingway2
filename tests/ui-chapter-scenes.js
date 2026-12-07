@@ -128,15 +128,30 @@ run(async page => {
     assert.match(await page.locator(MAKE).getAttribute('title'),
         /planned from the story bible/, 'and says where the scenes come from');
 
-    // The chapter's own text is a box of its own under its scenes, and it saves
-    // onto the chapter, not onto any scene.
-    assert.equal(await page.locator(`${STRIP} .chapter-text-label`).textContent(), "The chapter's text");
-    await page.locator(`${STRIP} .chapter-text`).fill('First scene\n\nSecond scene, as one chapter.');
-    await page.locator(`${STRIP} .chapter-text`).blur();
+    // The chapter's own text has a box of its own, in place of the scene's editor:
+    // the chapter's name in the sidebar opens the chapter, the scene's prose leaves
+    // the page with the scene, and the chapter is what the writer reads and edits.
+    await page.locator('.chapter-item .chapter-open').first().click();
+    await page.waitForSelector('.chapter-text-pane .chapter-text');
+    assert.equal(await page.evaluate(() => window.__test.getApp().currentScene), null,
+        'opening a chapter puts the scene down');
+    assert.equal(await page.locator('.editor-textarea').count(), 0,
+        'so the prose it holds is not on the page twice');
+    assert.equal(await page.locator('.chapter-text-pane .chapter-text-label').textContent(),
+        "The chapter's text");
+    await page.locator('.chapter-text-pane .chapter-text').fill('First scene\n\nSecond scene, as one chapter.');
+    await page.locator('.chapter-text-pane .chapter-text').blur();
     await page.waitForFunction(async id => (await db.chapters.get(id)).text ===
         'First scene\n\nSecond scene, as one chapter.', chapter.id);
     assert.equal(await page.evaluate(async id => (await db.chapters.get(id)).text, chapter.id),
         'First scene\n\nSecond scene, as one chapter.');
+
+    // A scene opens again from the sidebar, and its editor takes the place of the
+    // chapter's text.
+    await page.evaluate(async id => window.__test.getApp().loadScene(id), first.id);
+    await page.waitForSelector('.editor-textarea');
+    assert.equal(await page.locator('.chapter-text-pane').count(), 0,
+        'and the chapter\'s text gives way to the scene it holds');
 
     // A title and a beat edited in a row are saved onto the scene.
     const second = page.locator('.chapter-scene-strip-row').nth(1);

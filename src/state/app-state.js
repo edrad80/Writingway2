@@ -157,6 +157,11 @@ function createAppState() {
         // A chapter's outline: the sheet's columns, its beats and its scene titles
         chapterOutlineFields: {},
         chapterOutlineFieldNames: [],
+        // The row of the project's outline the Chapter Options dialog is offering
+        // to link the chapter to (src/modules/outline-manager.js).
+        chapterOutlineChoice: '',
+        // How the last link went, said in that dialog
+        chapterOutlineStatus: '',
         chapterScenesBusy: false, // Generate scenes is planning the chapter's scenes
         // How the last scene plan went, shown under the chapter's scenes.
         scenePlanStatus: '',

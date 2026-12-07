@@ -57,3 +57,14 @@ test('a chapter with no beats plans nothing', () => {
     assert.deepEqual(outline.planScenes([], held({ title: 'Only scene', summary: '' })), []);
     assert.equal(outline.planScenes(csv.scenesFromBeats([]), []).length, 0);
 });
+
+test('an outline row is given the id its name makes, and keeps it however often it is imported', () => {
+    assert.equal(outline.rowId('Chapter 1: Twelve Accounts'), 'orow-chapter-1-twelve-accounts',
+        'the id is the name, slugged');
+    assert.equal(outline.rowId('Chapter 1: Twelve Accounts',
+        [{ id: 'orow-chapter-1-twelve-accounts', name: 'Chapter 1: Twelve Accounts' }]),
+    'orow-chapter-1-twelve-accounts', 'the row it already is keeps its own id');
+    assert.equal(outline.rowId('Act I', [{ id: 'orow-act-i', name: 'Act II' }]),
+        'orow-act-i-2', 'a name that would take another row\'s id keeps one of its own');
+    assert.equal(outline.rowId('', []), 'orow-row', 'a row with no name still has an id');
+});
