@@ -138,9 +138,19 @@ single password protects the whole app.
 
 ```bash
 npm install
-npm run db:migrate   # optional; only needed with a real DATABASE_URL
-npm run dev          # serves http://127.0.0.1:8000
+cp .env.example .env   # fill in DATABASE_URL and APP_PASSWORD
+npm run db:migrate     # optional; only needed with a real DATABASE_URL
+npm run dev            # serves http://127.0.0.1:8000
 ```
+
+`.env` is ignored by git and is the only place a real value belongs: `.env.example`
+is the template the repository keeps, so never commit `.env` and never put a live
+key in the example. `npm run dev` and `npm run db:migrate` read it, one `KEY=value`
+a line with `#` for a comment, and read `.env.local` before it if you keep one; a
+variable already exported in the shell wins over the file. Nothing else reads it:
+the hosted app takes its variables from Vercel, and the browser tests spawn the
+server directly, so a test run keeps to the embedded database whatever the file
+says.
 
 Without `DATABASE_URL`, `npm run dev` uses an embedded PGlite database, which is
 also what the browser tests use. Set `APP_PASSWORD` to exercise the sign-in gate.
@@ -1019,8 +1029,8 @@ This repo includes a small test setup in `package.json`.
 Available scripts:
 
 ```bash
-npm run dev         # local server (Node + PGlite), also the hosted API
-npm run db:migrate  # create the Postgres schema (needs DATABASE_URL)
+npm run dev         # local server (Node + PGlite, or Postgres from .env), also the hosted API
+npm run db:migrate  # create the Postgres schema (DATABASE_URL from .env or the environment)
 npm run smoke
 npm run unit
 npm run test:api    # API/auth/atomic-endpoint tests
