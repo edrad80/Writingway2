@@ -72,6 +72,25 @@ test('empty streams and server errors fail even when a stream sends a terminal m
     ]))('beat', () => {}, api), /server reported an error/);
 });
 
+// Why an answer held no prose is what the writer has to act on: a model that was
+// still thinking when it stopped, one that ran into the length it was given, and
+// one that said nothing at all are three different problems.
+test('an answer with no prose says which way it went wrong', async () => {
+    const stillThinking = load(async () => stream([
+        'data: ' + JSON.stringify({ content: '<think>reasoning that never ends' }) + '\n'
+    ]));
+    await assert.rejects(stillThinking('beat', () => {}, { aiMode: 'local' }),
+        /thinking alone/);
+
+    const ranOut = load(async () => stream([
+        'data:{"choices":[{"delta":{"reasoning_content":"hm"},"finish_reason":"length"}]}\n\ndata:[DONE]\n\n'
+    ]));
+    await assert.rejects(ranOut('beat', () => {}, api), /ran into the length it was given/);
+
+    const nothing = load(async () => stream(['data:[DONE]\n\n']));
+    await assert.rejects(nothing('beat', () => {}, api), /model sent nothing back/);
+});
+
 // A provider that refuses a request writes why in a shape of its own, and the
 // writer is owed those words: Anthropic nests them two deep, OpenAI one, and the
 // app's own proxy puts its sentence at the top level. An object read as a string

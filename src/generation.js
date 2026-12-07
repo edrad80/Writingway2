@@ -670,6 +670,21 @@
         return `${said}The generation request was refused (HTTP ${response.status}).`;
     }
 
+    // Why an answer held no prose. A model that reasoned and was still reasoning
+    // when it stopped, one that ran into the length it was given before any prose
+    // came out, and one that said nothing at all are three different problems, and
+    // the writer can act on the difference: the first two want more Max Length, or
+    // a model that answers rather than reasons.
+    function noProseMessage(provider, thinking, finishReason) {
+        const why = thinking
+            ? 'the answer was thinking alone, and it was still thinking when it stopped'
+            : (finishReason === 'max_tokens' || finishReason === 'length')
+                ? 'the answer ran into the length it was given before any prose came out'
+                : 'the model sent nothing back';
+        return 'The model returned no prose. Check the model or increase Max Length. ' +
+            `(${provider}: ${why}${finishReason ? `, and stopped with "${finishReason}"` : ''}.)`;
+    }
+
     async function readResponse(response, provider, onToken, signal) {
         if (!response.ok) throw new Error(await failureMessage(response));
         let hasProse = false;
@@ -725,7 +740,7 @@
 
         if (!thought) emit(remainder);
         signal?.throwIfAborted();
-        if (!hasProse) throw new Error('The model returned no prose. Check the model or increase Max Length.');
+        if (!hasProse) throw new Error(noProseMessage(provider, thought, finishReason));
         return { finishReason };
     }
 
