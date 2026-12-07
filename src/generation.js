@@ -19,6 +19,13 @@
         deepseek: { reasoning_effort: 'none' }
     };
 
+    // The room a step that thinks is given above the answer it asked for. Thinking
+    // and the answer share one request's output budget — the Anthropic API counts
+    // the thinking inside max_tokens — so a step given only the answer's worth can
+    // spend the whole of it reasoning and come back with a stop_reason of
+    // max_tokens and nothing written at all.
+    const THINKING_ROOM = 6000;
+
     // Which models refuse a temperature, learned from the refusal itself. Asking a
     // model that has deprecated the parameter is a 400 rather than a nudge to the
     // provider's own default: Anthropic's Claude 5 line answers "`temperature` is
@@ -294,8 +301,12 @@
             ? Number(resolved.temperature)
             : (Number(app?.temperature) || 0.8);
         // A caller that asks for a whole scene needs more room than the app's
-        // setting allows for the next couple of paragraphs.
-        const maxTokens = roomFor || app?.maxTokens || 300;
+        // setting allows for the next couple of paragraphs. This is the room for
+        // the answer itself, and a step that thinks is given the thinking room on
+        // top of it (see THINKING_ROOM), so the answer still fits when the model
+        // reasons first.
+        const answerTokens = roomFor || app?.maxTokens || 300;
+        const maxTokens = thinkFirst ? answerTokens + THINKING_ROOM : answerTokens;
 
         // Convert prompt to appropriate format
         let promptStr = prompt;

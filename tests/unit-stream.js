@@ -20,6 +20,18 @@ function stream(chunks) {
 
 const api = { aiMode: 'api', aiProvider: 'openai' };
 
+// Which steps want the model to reason first is the settings module's business, so
+// loading it beside the generation module is what lets a test see the room a
+// thinking step is given.
+function loadWithTasks(fetch) {
+    const sandbox = { window: {}, fetch, TextDecoder, URL };
+    vm.createContext(sandbox);
+    for (const file of ['src/generation.js', 'src/modules/ai-settings.js']) {
+        vm.runInContext(readFileSync(file, 'utf8'), sandbox, { filename: file });
+    }
+    return sandbox.window.Generation.streamGeneration;
+}
+
 test('stream keeps content alongside reasoning and handles a split multibyte character and final event', async () => {
     const bytes = Buffer.from(
         'data: {"choices":[{"delta":{"reasoning_content":"skip","content":"雪"}}]}\r\n\r\n' +
@@ -57,6 +69,25 @@ test('local thinking tags may span events and never reach the prose callback', a
     let output = '';
     await generate('beat', token => { output += token; }, { aiMode: 'local' });
     assert.equal(output, 'Actual prose');
+});
+
+// A step that thinks holds room for the thinking above the answer it asked for: a
+// reasoning model's thinking shares the request's output budget (Anthropic counts
+// it inside max_tokens), so a step given only the answer's worth can spend all of
+// it reasoning and write nothing at all.
+test('a step that thinks is given room for the thinking above the answer', async () => {
+    const bodies = [];
+    const generate = loadWithTasks(async (url, request) => {
+        bodies.push(JSON.parse(request.body));
+        return Response.json({ choices: [{ message: { content: 'Prose' }, finish_reason: 'stop' }] });
+    });
+    const app = { aiMode: 'api', aiProvider: 'openai', aiApiKey: 'private-key', aiModel: 'gpt-6.2-sol' };
+    await generate('beat', () => {}, app, { task: 'drafting', maxTokens: 1000 });
+    await generate('beat', () => {}, app, { task: 'scenes', maxTokens: 1000 });
+    assert.equal(bodies[0].max_tokens, 7000,
+        'the chapter draft holds the scene\'s 1,000 tokens and the thinking room above them');
+    assert.equal(bodies[1].max_tokens, 1000,
+        'and the scene plan, asked for without thinking, holds the answer\'s room alone');
 });
 
 test('empty streams and server errors fail even when a stream sends a terminal marker', async () => {
@@ -163,12 +194,12 @@ test('a model that refuses a temperature is asked again without one, and never w
     assert.equal(bodies.length, 2, 'the request is asked a second time');
     assert.equal(bodies[0].temperature, 0.9, 'the first ask carried the temperature the step asks at');
     assert.ok(!('temperature' in bodies[1]), 'and the second carried none');
-    assert.equal(bodies[1].max_tokens, 300, 'with the rest of the request unchanged');
+    assert.equal(bodies[1].max_tokens, 6300, 'with the rest of the request unchanged');
 
     await generate('beat', () => {}, app);
     assert.equal(bodies.length, 3, 'the model is not asked with a temperature again');
     assert.ok(!('temperature' in bodies[2]), 'for the rest of the session');
-    assert.equal(bodies[2].max_tokens, 300, 'and the room asked for is unaffected');
+    assert.equal(bodies[2].max_tokens, 6300, 'and the room asked for is unaffected');
 });
 
 // The hosted app sends its keyed providers through its own proxy, which passes the

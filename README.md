@@ -974,8 +974,20 @@ model. `` The app reads that refusal, asks again without the temperature, and le
 of the session, so a step runs at the provider's own default instead of failing on a parameter the model
 has moved past.
 
+**Room for the model's thinking.** A step that thinks before it answers has to hold room for the
+thinking as well as for the answer, because both share one request's output budget: the Anthropic API
+counts thinking inside `max_tokens`. A step given only the answer's worth can spend the whole of it
+reasoning and come back with a `stop_reason` of `max_tokens` and nothing written at all. So what a
+caller asks for is the answer — the writer's **Max Length** for the next paragraph, or the words a scene
+or a rewrite is worth — and the steps that think are given 6,000 tokens above it, in
+`src/generation.js`. A step asked for its answer without the thinking (the scene plan, see above) is
+sent the answer's room alone. An answer with no prose at all says which way it went wrong: the thinking
+was all that came back, the answer ran into the room it was given, the model sent nothing, or the model
+refused the request rather than writing it.
+
 `tests/unit-workshop.js` covers the chat prompt, the labelled context block and session naming; the other
-unit suites cover their own step's wording, and `tests/ui-model-budget.js` covers the per-step
+unit suites cover their own step's wording, `tests/unit-stream.js` covers the room a thinking step is
+given and every way an answer can hold no prose, and `tests/ui-model-budget.js` covers the per-step
 temperatures and the app-wide slider setting them all.
 
 ## Prompt size and the context budget
