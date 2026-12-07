@@ -18,9 +18,12 @@
 (function () {
     const INSTRUCTIONS = {
         // ------------------------------------------------------------- prose
-        // The default prose prompt: who the model is, then the point of view, then
-        // the voice to carry and the rules for the passage. The length is asked for
-        // once, in the request itself, so no two instructions can disagree about it.
+        // The default prose prompt, which is the scene generator: who the model is,
+        // then the point of view, then the voice to carry and the rules for the
+        // passage -- dialogue at length when the beat names it, and the body
+        // described in passing when the story reaches for it. The length is asked
+        // for once, in the request itself, so no two instructions can disagree
+        // about it.
         PROSE_ROLE: "You are the author's co-writer on this story. You draft one passage at a time, " +
             'and you answer with prose alone: no headings, no notes, no explanation.',
 
@@ -31,6 +34,24 @@
         PROSE_RULES_HEADING: 'How to write the passage:',
 
         PROSE_RULES: [
+            // What the scene generator is pointed at: a beat that names dialogue is
+            // written as dialogue, at length, and one that names none is written as
+            // both, in whatever the moment needs.
+            "When the beat explicitly references dialogue, build the exchange out at length: a long, " +
+                "natural back-and-forth, the characters' personalities showing in informal, colloquial " +
+                'speech, with the interruptions, the talking over each other and the reactive banter ' +
+                'real conversation has. Keep the narration around it to what carries the exchange.',
+            'Give each character their own voice in it: what they want in this scene, how they have ' +
+                'spoken before, and the words they would actually use. Idiom and a conversational ' +
+                'rhythm count for more here than correct speech.',
+            'Where the beat names no dialogue, use both: narration as the frame and dialogue where the ' +
+                "moment calls for it, with brief narration or the character's own inner context between " +
+                'the lines.',
+            'Where the story describes a body, keep it brief and physical: size, shape and motion. Tie ' +
+                'a simile or a metaphor to how the character moves, and work it into an action or a ' +
+                'gesture rather than stopping the passage for it. Striking, not ornate.',
+            "Where the story mentions a character's age or a plus-sized body, describe it with the " +
+                'same allure as anything else the point-of-view character notices.',
             'Open on something the point-of-view character can see, hear or feel.',
             'Stay inside the beat. End where the beat ends, on a concrete action or image, not a ' +
                 'summary, an aftermath or a moral.',

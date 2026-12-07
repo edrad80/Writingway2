@@ -208,8 +208,11 @@ async function run() {
     assert.equal(over.budget.fits, false, 'but the prompt is reported over the budget');
     assert.equal(over.budget.rawTokens, over.budget.tokens);
 
+    // The budget here sits above what no trim may touch -- the system prompt, the
+    // scene, the story details and the restated block -- so the parts that may go
+    // are the ones that have to.
     const trimmed = buildPrompt('She grabs her coat.', 'Alice sat by the window.', {
-        ...options, budget: 600, trim: true
+        ...options, budget: 900, trim: true
     });
     assert.deepEqual(trimmed.budget.dropped, ContextBudget.TRIM_ORDER,
         'the reference material goes in the documented order');

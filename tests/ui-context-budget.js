@@ -68,10 +68,12 @@ run(async page => {
         'System prompt', 'Compendium references', 'How to write this passage', 'The beat'
     ], 'the parts of the prompt are named in the order they are sent');
 
-    // A budget the prompt cannot fit is called out beside the beat.
+    // A budget the prompt cannot fit is called out beside the beat. It sits above
+    // what no trim may touch -- the system prompt, the rules before the beat and
+    // the beat -- so the reference material is the part that has to give way.
     await page.evaluate(() => {
         const app = window.__test.getApp();
-        app.promptBudget = 600;
+        app.promptBudget = 900;
         app.onPromptBudgetChange();
     });
     await page.waitForFunction(() => {
@@ -81,9 +83,9 @@ run(async page => {
     const over = await size(page);
     assert.equal(over.raw, over.tokens, 'nothing is given up with trimming off');
     assert.deepEqual(over.dropped, []);
-    assert.ok(over.tokens > 600, 'and the prompt is over the budget');
+    assert.ok(over.tokens > 900, 'and the prompt is over the budget');
     assert.equal(await tone(page), 'prompt-size-over');
-    assert.ok((await page.locator(SIZE).textContent()).includes('over the 600-token budget'),
+    assert.ok((await page.locator(SIZE).textContent()).includes('over the 900-token budget'),
         'the line says the prompt is over the budget');
 
     // Turning trimming on gives up the reference material, and says so.
@@ -98,19 +100,19 @@ run(async page => {
     });
     const trimmed = await size(page);
     assert.equal(trimmed.raw, over.raw, 'the prompt is the same size before anything is dropped');
-    assert.ok(trimmed.tokens < 600, 'giving up the references brings it under the budget');
+    assert.ok(trimmed.tokens < 900, 'giving up the references brings it under the budget');
     assert.deepEqual(trimmed.dropped, ['Compendium references']);
     assert.equal(trimmed.blocks.find(block => block.label === 'The beat').included, true,
         'the beat itself is never given up');
     assert.equal(await tone(page), 'prompt-size-trimmed');
-    assert.ok((await page.locator(SIZE).textContent()).includes('within the 600-token budget'));
+    assert.ok((await page.locator(SIZE).textContent()).includes('within the 900-token budget'));
 
     // Preview Prompt opens the panel: the size, a row per part, and the prompt
     // itself.
     await page.locator(PREVIEW).click();
     await page.waitForSelector(MODAL);
     assert.ok((await page.locator(`${MODAL} .prompt-preview-size`).textContent())
-        .includes('within the 600-token budget'));
+        .includes('within the 900-token budget'));
     assert.ok((await page.locator(`${MODAL} .prompt-preview-note`).first().textContent())
         .startsWith('Default prose prompt'), 'the panel says which prose prompt it used');
     assert.ok((await page.locator(`${MODAL} .prompt-preview-dropped`).first().textContent())
@@ -125,7 +127,7 @@ run(async page => {
     const beat = rows.find(row => row[0] === 'The beat');
     assert.deepEqual([beat[1], beat[5]], ['request', 'sent']);
     assert.ok(Number(reference[2].replace(/,/g, '')) > 400, 'and what each part costs in words');
-    assert.ok((await page.locator(`${MODAL} tfoot`).textContent()).includes('budget 600 tokens'));
+    assert.ok((await page.locator(`${MODAL} tfoot`).textContent()).includes('budget 900 tokens'));
 
     const shown = await page.locator(`${MODAL} .prompt-preview-text`).textContent();
     assert.ok(shown.startsWith('SYSTEM:\n'), 'the text starts with the system prompt');
@@ -166,7 +168,7 @@ run(async page => {
     await page.locator('.beat-more-actions button:has-text("Scene Options")').click();
     const budgetField = page.locator('label:has-text("PROMPT BUDGET") input');
     await budgetField.waitFor();
-    assert.equal(await budgetField.inputValue(), '600');
+    assert.equal(await budgetField.inputValue(), '900');
     await budgetField.fill('2500');
     await budgetField.dispatchEvent('change');
     assert.equal(await page.evaluate(() => window.__test.getApp().promptBudget), 2500);

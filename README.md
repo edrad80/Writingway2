@@ -860,11 +860,22 @@ voice, and lists the rules for the passage:
 - **The voice comes from the prose already in the scene**, which is where a model can actually read it:
   match sentence length, how dialogue is punctuated, how formal the words are, and do not reach for a
   fancier word than the scene already uses.
-- **Six rules, each naming the mechanism rather than the quality**: open on something the
-  point-of-view character can see, hear or feel; stay inside the beat and end on a concrete action or
-  image, not a summary, an aftermath or a moral; vary sentence length; describe only what this
-  character would notice; make who is speaking clear from action and voice rather than adverbs on the
-  dialogue tag; and say what a thing is rather than reaching for *not just X, but Y*.
+- **Eleven rules, each naming the mechanism rather than the quality.** The first five are how the scene
+  generator handles the scene's own material. A beat that explicitly references dialogue is built out
+  at length: a long, natural back-and-forth, the characters' personalities showing in informal,
+  colloquial speech, with the interruptions, the talking over each other and the reactive banter real
+  conversation has, and the narration kept to what carries the exchange. Every character keeps their
+  own voice in it, wanting what they want and using the words they would actually use. A beat that
+  names no dialogue is written as both, narration as the frame and dialogue where the moment calls for
+  it. Where the story describes a body, the description stays brief and physical — size, shape and
+  motion, tied to how the character moves and worked into an action or a gesture rather than stopping
+  the passage for it, striking rather than ornate. And a character's age or a plus-sized body is
+  described with the same allure as anything else the point-of-view character notices. The other six
+  are the craft rules: open on something the point-of-view character can see, hear or feel; stay
+  inside the beat and end on a concrete action or image, not a summary, an aftermath or a moral; vary
+  sentence length; describe only what this character would notice; make who is speaking clear from
+  action and voice rather than adverbs on the dialogue tag; and say what a thing is rather than
+  reaching for *not just X, but Y*.
 - **The length is asked for once**, in the request itself (`Write about 500 words:`), so no two
   instructions can disagree about it.
 
