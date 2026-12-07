@@ -355,8 +355,8 @@
                                         title="Add or update chapters and scenes from a CSV outline">📥 Import Outline
                                         (CSV)</button>
                                     <div style="border-top:1px solid var(--border);margin:6px 0"></div>
-                                    <button @click.stop="openCompendium('characters'); mainMenuOpen=false">📚
-                                        Compendium</button>
+                                    <button @click.stop="openCompendium('characters'); mainMenuOpen=false">📖
+                                        Story Bible</button>
                                     <button @click.stop="openCompendium('worldbuilding'); mainMenuOpen=false">🌍
                                         Worldbuilding</button>
                                     <button @click.stop="showWorkshopChat = true; mainMenuOpen=false">💬 Workshop
@@ -420,7 +420,7 @@
                                     @mouseenter="$el.style.background='rgba(74,158,255,0.15)'"
                                     @mouseleave="$el.style.background='transparent'">
                                     <span x-text="currentProject.name"></span>
-                                    <span style="margin-left:8px;opacity:0.7;font-size:16px;">📚</span>
+                                    <span style="margin-left:8px;opacity:0.7;font-size:16px;">📖</span>
                                 </button>
                             </h2>
 
@@ -2275,13 +2275,20 @@
             </div>
         </div>
 
-        <!-- Compendium Slide Panel -->
+        <!-- The story bible page: the Compendium's two halves, each opened as a page
+             of its own over the whole window, with the editor behind it -->
         <div id="compendium-panel" class="slide-panel-right compendium-panel" :class="{ 'open': showCodexPanel }"
-            x-cloak :aria-hidden="!showCodexPanel">
-            <div class="slide-panel-header" style="flex-wrap:wrap;gap:8px;">
-                <h3 style="margin:0;" x-text="codexPanelLabel"></h3>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <span x-show="compendiumDirty" x-cloak style="font-size:12px;color:var(--warning);">Unsaved changes</span>
+            x-cloak :aria-hidden="!showCodexPanel" role="region" :aria-label="codexPanelLabel">
+            <div class="slide-panel-header compendium-page-header">
+                <div class="compendium-page-title">
+                    <h3 x-text="codexPanelLabel"></h3>
+                    <span class="compendium-page-what"
+                        x-text="codexPanelMode === 'worldbuilding'
+                            ? 'Every place, item and piece of lore this story has settled.'
+                            : 'Everything this story has settled: the notes, the cast and the outline.'"></span>
+                </div>
+                <div class="compendium-page-actions">
+                    <span x-show="compendiumDirty" x-cloak class="compendium-page-dirty">Unsaved changes</span>
                     <template x-if="codexPanelMode !== 'worldbuilding'">
                         <button class="btn btn-secondary" @click="exportCharactersCsv()"
                             title="Download every character as a CSV character sheet">Export Characters</button>
@@ -2290,11 +2297,17 @@
                         <button class="btn btn-secondary" @click="exportWorldbuildingCsv()"
                             title="Download every place, item and lore entry as a CSV worldbuilding sheet">Export Worldbuilding</button>
                     </template>
-                    <button class="btn btn-secondary" @click="$refs.compendiumCsvInput.click()"
-                        title="Add or update entries from a CSV character or worldbuilding sheet">Import CSV</button>
-                    <input x-ref="compendiumCsvInput" type="file" accept=".csv,text/csv"
-                        @change="importCsv($event)" style="display:none">
-                    <button class="btn btn-secondary" @click="closeCompendium()">Close</button>
+                    <!-- The worldbuilding half has no steps of its own to import at, so
+                         its import sits here. The story bible page imports each sheet at
+                         the step that writes it. -->
+                    <template x-if="codexPanelMode === 'worldbuilding'">
+                        <button class="btn btn-secondary" @click="$refs.worldbuildingCsvInput.click()"
+                            title="Add or update places, items and lore from a CSV worldbuilding sheet">Import Worldbuilding</button>
+                    </template>
+                    <input x-ref="worldbuildingCsvInput" type="file" accept=".csv,text/csv"
+                        @change="importStepCsv($event, 'world')" style="display:none">
+                    <button class="btn btn-secondary" @click="closeCompendium()"
+                        title="Back to the editor">Back to the editor</button>
                 </div>
             </div>
             <div x-show="compendiumCsvNotice" x-cloak class="comp-csv-notice"
@@ -2357,24 +2370,66 @@
                                 placeholder="Words and phrases this story never uses, separated by commas"
                                 x-model="storyDetails.bannedWords" @change="saveStoryDetails()"></textarea>
                         </div>
-                        <!-- Story bible: each button builds the next part of the story notes -->
+                        <!-- Story bible: one line per step, each either generating the
+                             next part of the notes above or taking the sheet the app
+                             exports for it -->
                         <div class="story-generate">
                             <div class="story-generate-title">Build the story from the notes above</div>
-                            <div class="story-generate-buttons">
-                                <button type="button" class="btn btn-secondary" @click="generateStoryBible('characters')"
-                                    :disabled="!storyBibleReady('characters')" :title="storyBibleHint('characters')"
-                                    x-text="storyBibleBusy && storyBibleStep === 'characters' ? 'Generating…' : 'Generate characters'"></button>
-                                <button type="button" class="btn btn-secondary" @click="generateStoryBible('worldbuilding')"
-                                    :disabled="!storyBibleReady('worldbuilding')" :title="storyBibleHint('worldbuilding')"
-                                    x-text="storyBibleBusy && storyBibleStep === 'worldbuilding' ? 'Generating…' : 'Generate worldbuilding'"></button>
-                                <button type="button" class="btn btn-secondary" @click="generateStoryBible('outline')"
-                                    :disabled="!storyBibleReady('outline')" :title="storyBibleHint('outline')"
-                                    x-text="storyBibleBusy && storyBibleStep === 'outline' ? 'Generating…' : 'Generate outline'"></button>
+                            <div class="story-generate-steps">
+                                <div class="story-step">
+                                    <div class="story-step-what">
+                                        <strong>Characters</strong>
+                                        <span>Who the story is about, one entry per name.</span>
+                                    </div>
+                                    <div class="story-step-actions">
+                                        <button type="button" class="btn btn-secondary story-generate-button"
+                                            @click="generateStoryBible('characters')"
+                                            :disabled="!storyBibleReady('characters')" :title="storyBibleHint('characters')"
+                                            x-text="storyBibleBusy && storyBibleStep === 'characters' ? 'Generating…' : 'Generate characters'"></button>
+                                        <button type="button" class="btn btn-secondary story-import-button"
+                                            @click="$refs.charactersCsvInput.click()" :disabled="storyBibleBusy"
+                                            title="Add or update the cast from a characters CSV sheet">Import characters</button>
+                                        <input x-ref="charactersCsvInput" type="file" accept=".csv,text/csv"
+                                            @change="importStepCsv($event, 'characters')" style="display:none">
+                                    </div>
+                                </div>
+                                <div class="story-step">
+                                    <div class="story-step-what">
+                                        <strong>Worldbuilding</strong>
+                                        <span>The places, items and lore it happens in.</span>
+                                    </div>
+                                    <div class="story-step-actions">
+                                        <button type="button" class="btn btn-secondary story-generate-button"
+                                            @click="generateStoryBible('worldbuilding')"
+                                            :disabled="!storyBibleReady('worldbuilding')" :title="storyBibleHint('worldbuilding')"
+                                            x-text="storyBibleBusy && storyBibleStep === 'worldbuilding' ? 'Generating…' : 'Generate worldbuilding'"></button>
+                                        <button type="button" class="btn btn-secondary story-import-button"
+                                            @click="$refs.worldbuildingCsvInput.click()" :disabled="storyBibleBusy"
+                                            title="Add or update places, items and lore from a worldbuilding CSV sheet">Import worldbuilding</button>
+                                    </div>
+                                </div>
+                                <div class="story-step">
+                                    <div class="story-step-what">
+                                        <strong>Outline</strong>
+                                        <span>Chapters, one scene per beat.</span>
+                                    </div>
+                                    <div class="story-step-actions">
+                                        <button type="button" class="btn btn-secondary story-generate-button"
+                                            @click="generateStoryBible('outline')"
+                                            :disabled="!storyBibleReady('outline')" :title="storyBibleHint('outline')"
+                                            x-text="storyBibleBusy && storyBibleStep === 'outline' ? 'Generating…' : 'Generate outline'"></button>
+                                        <button type="button" class="btn btn-secondary story-import-button"
+                                            @click="$refs.outlineSheetInput.click()" :disabled="storyBibleBusy"
+                                            title="Add or update chapters and scenes from a CSV outline sheet">Import outline</button>
+                                        <input x-ref="outlineSheetInput" type="file" accept=".csv,text/csv"
+                                            @change="importOutlineCsv($event)" style="display:none">
+                                    </div>
+                                </div>
                             </div>
                             <p class="story-generate-hint" x-show="!storyBibleBusy" x-cloak>
-                                Characters and worldbuilding are added as Compendium entries, the outline as
+                                Characters and worldbuilding are added as entries on this page, the outline as
                                 chapters with one scene per beat. Nothing is deleted: a name that already
-                                exists is updated.
+                                exists is updated. Each Import reads the sheet the app exports for that step.
                             </p>
                         </div>
                         <div class="story-status-row">

@@ -7,7 +7,8 @@ const { run, openProject } = require('./browser-fixture');
 
 const PANEL = '#compendium-panel';
 const STATUS = '.story-bible-status';
-const BUTTONS = '.story-generate-buttons .btn';
+const BUTTONS = '.story-generate-steps .story-generate-button';
+const STEP_IMPORTS = '.story-generate-steps .story-import-button';
 const CANCEL = '.story-status-row .btn';
 const BRAINDUMP = '#storyBraindump';
 
@@ -161,11 +162,19 @@ run(async page => {
     await openCompendium(page);
     await page.waitForSelector(`${PANEL} .story-details`, { state: 'visible' });
 
-    // The four steps sit in the Story details section, one row of buttons.
+    // The three later steps are stacked down the page, one card each, and every
+    // card offers the import of the sheet that step writes as well as Generate.
     assert.deepEqual(await page.locator(BUTTONS).allTextContents(),
         ['Generate characters', 'Generate worldbuilding', 'Generate outline'],
-        'the three later steps are one row of buttons');
-    assert.equal((await page.locator('.story-generate-button').textContent()).trim(), 'Generate',
+        'the three later steps are stacked, characters first');
+    assert.deepEqual(await page.locator(STEP_IMPORTS).allTextContents(),
+        ['Import characters', 'Import worldbuilding', 'Import outline'],
+        'each step imports its own sheet');
+    assert.deepEqual(await page.locator('.story-generate-steps .story-step-what strong').allTextContents(),
+        ['Characters', 'Worldbuilding', 'Outline'], 'and each step says what it builds');
+    assert.equal(await page.locator('.story-step .story-generate-button').count(), 3,
+        'the Generate button sits inside its step');
+    assert.equal((await page.locator('.story-label-row .story-generate-button').textContent()).trim(), 'Generate',
         'the synopsis has its own Generate button');
     assert.equal(await page.locator(BUTTONS).first().isDisabled(), true,
         'nothing can be built before the notes are written');
@@ -188,7 +197,7 @@ run(async page => {
     await stubAnswers(page, ANSWERS);
 
     // Synopsis: the answer lands in the field and on the project.
-    await page.locator('.story-generate-button').click();
+    await page.locator('.story-label-row .story-generate-button').click();
     assert.equal(await waitForStatus(page, 'Synopsis written'), 'Synopsis written');
     assert.equal(await page.locator('#storySynopsis').inputValue(), SYNOPSIS_TEXT);
     assert.equal((await savedStory(page, project.id)).synopsis, SYNOPSIS_TEXT,
@@ -276,6 +285,11 @@ run(async page => {
     assert.ok(sent[3].includes('CHAPTERS ALREADY IN THE PROJECT'));
     assert.ok(sent[3].includes('- First chapter'));
 
+    // The page covers the editor while it is open, so it goes before a beat is
+    // written from the editor.
+    await page.locator(`${PANEL} button:text-is("Back to the editor")`).click();
+    await page.waitForFunction(() => !window.__test.getApp().showCodexPanel);
+
     // What a passage written afterwards carries: the bible. The cast, the world and
     // the plan of the chapter the scene is in go with a beat, whether or not the
     // beat names anyone, so the prose keeps to the story the writer built.
@@ -316,6 +330,10 @@ run(async page => {
         'only scenes Mira is in.'), 'including how long the chapter runs');
     assert.ok(passage.indexOf('THE STORY BIBLE') < passage.indexOf('BEAT TO EXPAND:'),
         'and the bible is read before the beat itself');
+
+    // The rest of the story bible steps are driven from the page again.
+    await page.evaluate(async () => { await window.__test.getApp().openCompendium('characters'); });
+    await page.waitForFunction(() => window.__test.getApp().showCodexPanel);
 
     // The other prompts carry the bible too: a read of the draft is against the
     // story as it stands, and so is the chat. A conversation is not a passage, so

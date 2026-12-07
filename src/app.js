@@ -78,6 +78,13 @@ document.addEventListener('alpine:init', () => {
                         event.returnValue = '';
                     }
                 });
+                // The story bible pages answer to the address: Back leaves the page
+                // the app opened, a link or a reload opens it again, and editing the
+                // address by hand opens the half it names. A hash change and a step
+                // back both announce themselves, so both are answered here.
+                const onAddressChange = () => { this.applyCodexPageFromAddress(); };
+                window.addEventListener('popstate', onAddressChange);
+                window.addEventListener('hashchange', onAddressChange);
                 this.updateLoadingScreen(10, 'Initializing...', 'Checking startup method...');
 
                 // Detect if opened via file:// protocol and warn user
@@ -199,6 +206,8 @@ document.addEventListener('alpine:init', () => {
                         this.showAISettings = false;
                         this.showPromptsPanel = false;
                         this.showCodexPanel = false;
+                        // The story bible page's address leaves with it.
+                        if (window.CompendiumManager) window.CompendiumManager.leavePageAddress(this);
                         this.showNewProjectModal = false;
                         this.showRenameProjectModal = false;
                         this.showNewSceneModal = false;
@@ -1483,12 +1492,18 @@ document.addEventListener('alpine:init', () => {
                 if (await this.selectProject(projectId)) {
                     this.showProjectsView = false;
                     this.mobileSidebarOpen = false;
+                    // A link straight to a story bible page opens it with the project.
+                    await this.applyCodexPageFromAddress();
                 }
             },
 
             // Navigate back to projects carousel
             async backToProjects() {
                 if (!await window.Save.flush(this)) return;
+                // The story bible page goes with the project it was showing.
+                if (this.showCodexPanel && window.CompendiumManager) {
+                    window.CompendiumManager.closePageForProject(this);
+                }
                 await window.ProjectManager.closeProject(this);
             },
 
@@ -1731,6 +1746,24 @@ document.addEventListener('alpine:init', () => {
             async openCompendium(mode) {
                 await window.CompendiumManager.openCompendium(this, mode);
             },
+            // The story bible pages are pages of their own: the address says which
+            // one is open, so a link or a reload comes back to it and Back leaves
+            // it. Called on load, after a project opens, and whenever the address
+            // changes.
+            async applyCodexPageFromAddress() {
+                if (!window.CompendiumManager) return;
+                const mode = window.CompendiumManager.pageModeFromAddress();
+                if (mode) {
+                    // The address names a page: open it, or move to the half it
+                    // names if another one is already on screen.
+                    if (this.currentProject && (!this.showCodexPanel || this.codexPanelMode !== mode)) {
+                        await this.openCompendium(mode);
+                    }
+                    return;
+                }
+                // No page in the address: the editor is what is left.
+                if (this.showCodexPanel) window.CompendiumManager.closeCompendium(this, true);
+            },
             async loadCompendiumCounts() {
                 await window.CompendiumManager.loadCompendiumCounts(this);
             },
@@ -1793,6 +1826,18 @@ document.addEventListener('alpine:init', () => {
                 const file = input && input.files ? input.files[0] : null;
                 try {
                     await window.CompendiumManager.importCsv(this, file);
+                } finally {
+                    if (input) input.value = '';
+                }
+            },
+            // The Import beside a story bible step: it takes the sheet that step
+            // writes, so a file for another step is handed back with a word about
+            // where it belongs rather than filed under the wrong categories.
+            async importStepCsv(event, sheet) {
+                const input = event && event.target;
+                const file = input && input.files ? input.files[0] : null;
+                try {
+                    await window.CompendiumManager.importCsv(this, file, { sheet });
                 } finally {
                     if (input) input.value = '';
                 }

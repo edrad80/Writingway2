@@ -1,5 +1,5 @@
 // Story details: the synopsis, genre, style, style examples and banned words
-// edited in the Compendium panel, saved onto the project and sent with every prose
+// edited on the Story Bible page, saved onto the project and sent with every prose
 // and workshop prompt. The same test covers the `notes` category living on as
 // `synopsis`.
 const assert = require('node:assert/strict');
@@ -66,7 +66,7 @@ const BANNED = 'very, suddenly';
 run(async page => {
     const { project } = await openProject(page);
 
-    // The Compendium half carries the story details, above the entry list.
+    // The Story Bible page carries the story details, above the entry list.
     await openCompendium(page);
     await page.waitForSelector(`${PANEL} .story-details`, { state: 'visible' });
     assert.deepEqual(await page.locator('.story-details .story-row label').allTextContents(),
@@ -138,7 +138,7 @@ run(async page => {
     // The worldbuilding half has no story details.
     await openCompendium(page, 'worldbuilding');
     assert.equal(await page.locator('.story-details').isVisible(), false,
-        'the story details belong to the Compendium half');
+        'the story details belong to the characters half');
 
     // Closing and reopening the project brings the saved details back.
     await page.evaluate(async () => { await window.__test.getApp().backToProjects(); });

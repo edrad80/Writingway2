@@ -85,8 +85,8 @@ run(async page => {
     }
     assert.equal(await sidewaysScroll(page), PHONE.width, 'the project library should not scroll sideways');
 
-    // The compendium list is a fixed 40% column beside the editor on desktop; on a
-    // phone it stacks, and the character sheet fields stay inside the panel.
+    // The story bible page fills the window; on a phone it stacks, and the
+    // character sheet fields stay inside the page.
     await page.evaluate(async () => {
         const app = window.__test.getApp();
         await window.__test.seedCompendium(app.currentProject.id, [{

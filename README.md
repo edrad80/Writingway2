@@ -42,13 +42,16 @@ It gives you:
   On a phone the sidebar becomes an off-canvas drawer opened from a **Scenes** button, and the editor, beat panel and workshop get the full screen width instead of a squeezed column.
 
 - Compendium CSV
-  Compendium characters and worldbuilding (places, items and lore) can be exported to a CSV sheet and imported back, one column per field, so a spreadsheet and the app stay in step. Characters and worldbuilding are separate panels, one Main Menu entry each.
+  Compendium characters and worldbuilding (places, items and lore) can be exported to a CSV sheet and imported back, one column per field, so a spreadsheet and the app stay in step. **Story Bible** and **Worldbuilding** are separate pages, one Main Menu entry each, and each hands a sheet to the step that writes it.
+
+- The Story Bible page
+  The compendium opens as a page of its own now: it fills the window with the editor behind it, from the two Main Menu entries that used to be the panel's halves. Each half has its own address, so it can be linked, reloaded, and left again with Back.
 
 - Chapter outline sheet
   A Sudowrite-style outline imports as chapters and scenes: every beat in the sheet becomes a scene, the outline block becomes named chapter fields, and the same sheet exports again. A chapter also carries its own outline: its beats and scene titles are editable in the Chapter outline panel, **Create scenes** turns those beats into scenes, and the chapter's scenes sit above the editor as rows that edit and save each scene's title and beat. From there, **Draft** writes the chapter's prose from its scenes in order, one scene at a time.
 
 - Story details
-  A project's braindump, synopsis, genre, style, style examples and banned words sit under one heading in the Compendium panel and go out with every prose and workshop prompt, so the model knows what the story is and how it should read. Style examples are passages to write like: the style describes the voice, the examples show it. The banned words are the other half of that, per project: what this story never sounds like.
+  A project's braindump, synopsis, genre, style, style examples and banned words sit under one heading on the Story Bible page and go out with every prose and workshop prompt, so the model knows what the story is and how it should read. Style examples are passages to write like: the style describes the voice, the examples show it. The banned words are the other half of that, per project: what this story never sounds like.
 
 - Rewrite styles
   Select a passage in the editor and **Rewrite** asks for it again in a named style — **Tighter**, **More descriptive**, or **Show, don't tell** — in the writer's own words through a custom instruction, or with one of the saved rewrite prompts. The modal shows exactly which prompt it will send, gives a selection as long as a page the room to come back whole, and marks what changed word by word before you accept it. Accepting replaces the passage, saves the scene and leaves the new words selected.
@@ -327,26 +330,32 @@ These appear in the backup provider selector, but are not functional yet:
 - OneDrive
 - Google Drive
 
-## Compendium and worldbuilding
+## The Story Bible and worldbuilding
 
-The Compendium is a slide-over panel with two halves, one Main Menu entry each:
+The compendium opens as a page of its own: it fills the window, with the editor still behind it, and
+the page has its own address. It has two halves, one Main Menu entry each:
 
-- **📚 Compendium** holds `characters` and `synopsis`.
+- **📖 Story Bible** holds `characters` and `synopsis`.
 - **🌍 Worldbuilding** holds `places`, `items` and `lore`.
 
-The free-text category used to be called `notes`; it is now `synopsis`, and entries filed under the
-old name move over the first time a project's panel opens. A sheet that still says `notes` in its
-`Category` column imports into `synopsis` too.
+The address says which half is open — `#story-bible` or `#worldbuilding` — so a link or a reload
+comes back to that half, and Back leaves the page for the editor. Because the page covers the window,
+the way back is Back, the **Back to the editor** button in the page header, or the project name at the
+top of the sidebar, which toggles the half that was open last. Moving between the two halves changes
+the page already in the address rather than adding a second one, so Back always leaves the page.
 
 Each half lists, searches and creates only its own categories, so a place is never listed beside a
-character, and **Options → Move to** only offers the categories of the half that is open. The project
-name at the top of the sidebar toggles the half that was open last, and the two entries in the Main
-Menu switch between them. Asking for the other half, or closing the panel, while an entry has
-unsaved edits asks first, the same as leaving an entry.
+character, and **Options → Move to** only offers the categories of the half that is open. Asking for
+the other half, or closing the page, while an entry has unsaved edits asks first, the same as leaving
+an entry.
+
+The free-text category used to be called `notes`; it is now `synopsis`, and entries filed under the
+old name move over the first time a project's page opens. A sheet that still says `notes` in its
+`Category` column imports into `synopsis` too.
 
 ### Story details
 
-The Compendium half opens with a **Story details** heading holding what the AI should know about the
+The Story Bible half opens with a **Story details** heading holding what the AI should know about the
 story as a whole:
 
 | Field | What it holds | Example |
@@ -385,16 +394,22 @@ details adds nothing, so the prompts of an older project are unchanged.
 
 ### Building the story from the notes
 
-Every field can be built from the ones above it, the way a Story Bible is worked through:
+Every field can be built from the ones above it, the way a Story Bible is worked through, and taken
+back in from a spreadsheet. Under the notes the steps stack in the order the story is built, one card
+each:
 
 - **Generate**, beside `Synopsis`, reads the braindump, genre and style and writes the synopsis back
   into its own field. It asks first when it would replace a synopsis that is already there.
-- **Generate characters**, **Generate worldbuilding** and **Generate outline**, under the notes,
-  read everything above them and add what comes back: the cast and the world as Compendium entries,
-  the outline as chapters with their outline fields and one scene per beat. Every scene carries the
-  beat it plays, so such a chapter opens with the outline it was built from, **Create scenes**
-  turns it into scenes again after the beats are edited, and **Draft** writes the chapter from those
-  scenes.
+- **Generate characters**, **Generate worldbuilding** and **Generate outline**, one per card, read
+  everything above them and add what comes back: the cast and the world as Compendium entries, the
+  outline as chapters with their outline fields and one scene per beat. Every scene carries the beat
+  it plays, so such a chapter opens with the outline it was built from, **Create scenes** turns it
+  into scenes again after the beats are edited, and **Draft** writes the chapter from those scenes.
+- **Import characters**, **Import worldbuilding** and **Import outline** sit beside those buttons and
+  read the sheet that step writes (see [Compendium CSV](#compendium-csv)). The Worldbuilding half has
+  no steps of its own, so its page header carries **Import Worldbuilding** instead. A sheet handed to
+  a step that does not write it is handed straight back with a word about where it belongs, rather
+  than filed under the wrong categories.
 
 A step only runs once the notes it reads are written. Until then its button is disabled and says
 what is missing (`Write a braindump or a synopsis first`). A step that has already run can be run
@@ -449,13 +464,16 @@ draft, `tests/ui-rewrite.js` covers the rewrite, `tests/ui-draft-feedback.js` co
 
 ### Compendium CSV
 
-The Compendium exchanges entries with spreadsheets. The header of each half offers:
+The Compendium exchanges entries with spreadsheets. Each page offers:
 
-- **Export Characters** in the Compendium half downloads every entry of the `characters` category as
+- **Export Characters** on the Story Bible page downloads every entry of the `characters` category as
   `<project> characters.csv`.
-- **Export Worldbuilding** in the worldbuilding half downloads every `places`, `items` and `lore`
+- **Export Worldbuilding** on the worldbuilding page downloads every `places`, `items` and `lore`
   entry as `<project> worldbuilding.csv`, in one table.
-- **Import CSV** in either half reads either file back.
+- **Import characters** takes that character sheet in again at the Characters step, and **Import
+  outline** an outline sheet at the Outline step. The Worldbuilding half imports with **Import
+  Worldbuilding** in its own header, since it has no steps. A step that is handed the other sheet says
+  so and imports nothing.
 
 Both sheets have the same shape: one row per entry, one column per field. Each column is its own text
 field on the entry, so a sheet round trips instead of being flattened into one block of prose.
@@ -510,9 +528,11 @@ the app writes CRLF too. A column outside the sheet's own list is kept as a fiel
 standard columns and offered in the editor, so extra columns survive a round trip.
 
 `tests/unit-compendium-csv.js` covers both formats and the mapping,
-`tests/ui-compendium-csv.js` covers the buttons, the field editor and the import merge, and
-`tests/ui-compendium-panels.js` covers the two Main Menu entries, the categories each half shows and
-the guard when switching halves with unsaved edits.
+`tests/ui-compendium-csv.js` covers the buttons, the field editor, the step imports (a sheet for the
+wrong step included) and the import merge, and
+`tests/ui-compendium-panels.js` covers the two Main Menu entries and the page: its address, Back, the
+categories each half shows, the stacked steps and their imports, and the guard when the address names
+the other half with an edit still open.
 
 ## Chapter outline sheet
 
@@ -1013,8 +1033,8 @@ npm run test
 What is working now:
 
 - Writing and scene management
-- Compendium/worldbuilding
-- Character and worldbuilding CSV import and export
+- Compendium/worldbuilding, each half opened as a page of its own with an address that Back leaves
+- Character and worldbuilding CSV import and export, imported at the step that writes each sheet
 - Chapter outline CSV import and export
 - A chapter's own outline: its beats and scene titles, **Create scenes**, and the editable scene rows above the editor
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder

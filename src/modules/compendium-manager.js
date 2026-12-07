@@ -33,15 +33,27 @@
 
     // The panel is split in two halves, each with its own Main Menu entry:
     // characters and synopsis on one side, worldbuilding (places, items, lore)
-    // on the other.
+    // on the other. Each half opens as a page of its own, so it carries a page
+    // name as well as a label.
     const PANEL_MODES = {
-        characters: { label: 'Compendium', categories: ['characters', 'synopsis'] },
-        worldbuilding: { label: 'Worldbuilding', categories: ['places', 'items', 'lore'] }
+        characters: { label: 'Story Bible', hash: '#story-bible', categories: ['characters', 'synopsis'] },
+        worldbuilding: { label: 'Worldbuilding', hash: '#worldbuilding', categories: ['places', 'items', 'lore'] }
     };
 
     // An unknown mode falls back to the character half.
     function panelMode(mode) {
         return Object.prototype.hasOwnProperty.call(PANEL_MODES, mode) ? mode : 'characters';
+    }
+
+    /**
+     * The half a page address asks for.
+     * @param {string} [hash] - The address to read, the window's by default
+     * @returns {string|null} - 'characters', 'worldbuilding', or null for neither
+     */
+    function pageModeFromAddress(hash) {
+        const wanted = String(hash === undefined ? window.location.hash : hash || '').toLowerCase();
+        if (!wanted) return null;
+        return Object.keys(PANEL_MODES).find(key => PANEL_MODES[key].hash === wanted) || null;
     }
 
     const CompendiumManager = {
@@ -179,12 +191,15 @@
         },
 
         /**
-         * Close the compendium panel with unsaved changes guard
+         * Close the page, with the unsaved changes guard
          * @param {Object} app - Alpine app instance
+         * @param {boolean} [fromAddress] - True when the address has already moved
+         *  on (Back, or the project closing), so it is left alone here
          */
-        closeCompendium(app) {
+        closeCompendium(app, fromAddress = false) {
             this.guardCompendiumAction(app, { type: 'close' }, () => {
                 this._doCloseCompendium(app);
+                if (!fromAddress) this.leavePageAddress(app);
             });
         },
 
@@ -198,6 +213,51 @@
             app.compendiumOriginalEntry = null;
             app.compendiumDirty = false;
         },
+
+        /**
+         * The project is closing, so the page goes with it: the edit it was
+         * holding goes too, as it did when the panel only covered half the window.
+         * @param {Object} app - Alpine app instance
+         */
+        closePageForProject(app) {
+            this._doCloseCompendium(app);
+            this.leavePageAddress(app);
+        },
+
+        /**
+         * Put the open page in the address, so it can be linked, reloaded, and
+         * left again with Back. Moving between the two halves changes the page
+         * that is already in the address rather than adding a second one to step
+         * back through, so Back always leaves the page for the editor.
+         * @param {Object} app - Alpine app instance
+         * @param {string} mode - 'characters' or 'worldbuilding'
+         */
+        showPageAddress(app, mode) {
+            const wanted = (PANEL_MODES[mode] || {}).hash;
+            if (!wanted || window.location.hash === wanted) return;
+            if (pageModeFromAddress()) {
+                window.history.replaceState({ codexPage: wanted }, '', wanted);
+                return;
+            }
+            window.history.pushState({ codexPage: wanted }, '', wanted);
+            app.codexPagePushed = true;
+        },
+
+        /**
+         * Take the page back out of the address: step back when the app is the one
+         * that put it there, and rewrite it when the writer linked straight to a
+         * page, which has no address of its own behind it to step back to.
+         * @param {Object} app - Alpine app instance
+         */
+        leavePageAddress(app) {
+            const pushed = app.codexPagePushed === true;
+            app.codexPagePushed = false;
+            if (!pageModeFromAddress()) return;
+            if (pushed) window.history.back();
+            else window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        },
+
+        pageModeFromAddress,
 
         /**
          * Open the compendium panel on one of its halves, or switch halves
@@ -259,6 +319,8 @@
             app.codexPanelLabel = PANEL_MODES[key].label;
             app.codexPanelCategories = PANEL_MODES[key].categories;
             app.showCodexPanel = true;
+            // The page it is open on goes in the address, so Back leaves it.
+            this.showPageAddress(app, key);
             // Entries filed under the old `notes` category follow the rename.
             await this.migrateSynopsisCategory(app);
             // The open entry belongs to the half it was opened from, and a search
@@ -762,7 +824,7 @@
          * @param {Object} app - Alpine app instance
          * @param {File} file - The chosen CSV file
          */
-        async importCsv(app, file) {
+        async importCsv(app, file, options = {}) {
             if (!app.currentProject || !file || !window.CompendiumCsv) return;
             try {
                 const { entries, disagreements } = window.CompendiumCsv.csvToEntries(await file.text(), {
@@ -771,6 +833,16 @@
                 });
                 if (!entries.length) {
                     this.setCsvNotice(app, 'No rows with a Name found in that file', 'error');
+                    return;
+                }
+                // A step that names its own sheet takes that one only: a file for
+                // the other step is handed back rather than filed under the wrong
+                // categories.
+                if (options.sheet && window.CompendiumCsv.sheetForEntries(entries) !== options.sheet) {
+                    this.setCsvNotice(app, options.sheet === 'world'
+                        ? 'That file holds characters, not worldbuilding. Choose it under Characters'
+                        : 'That file holds worldbuilding, not characters. Choose it under Worldbuilding',
+                    'error');
                     return;
                 }
                 // An import can replace the open entry, so land pending edits first.

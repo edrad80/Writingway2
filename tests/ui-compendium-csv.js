@@ -10,7 +10,10 @@ const PANEL = '#compendium-panel';
 const EXPORT_CHARACTERS = `${PANEL} button:has-text("Export Characters")`;
 const EXPORT_WORLD = `${PANEL} button:has-text("Export Worldbuilding")`;
 const NOTICE = `${PANEL} .comp-csv-notice span`;
-const FILE_INPUT = `${PANEL} input[accept=".csv,text/csv"]`;
+// Each import reads the sheet its own step writes: the characters step carries a
+// character-sheet input, the worldbuilding half imports from its page header.
+const CHARACTERS_INPUT = `${PANEL} .story-step:has-text("Characters") input[accept=".csv,text/csv"]`;
+const WORLD_INPUT = `${PANEL} .compendium-page-header input[accept=".csv,text/csv"]`;
 
 // The character sheet's own columns, plus one the sheet does not have: the
 // importer keeps unknown columns as fields, so an export stays lossless.
@@ -149,7 +152,13 @@ run(async page => {
         'Rumours and leverage,The Marsh Group,Old friend turned rival,Networks and favours,' +
         'The pressure that closes in,She buys the harbour,"Complicates the middle",Always counts the exits,AB-'
     ].join('\r\n'), 'utf8');
-    await page.locator(FILE_INPUT).setInputFiles(charactersFile);
+    // The sheet is taken in the way the writer takes it in: the Characters step
+    // owns the button, and the button owns the hidden input.
+    const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.locator(`${PANEL} .story-step:has-text("Characters") .story-import-button`).click()
+    ]);
+    await chooser.setFiles(charactersFile);
     assert.equal(await waitForNotice(page, 'Imported 2 entries'), 'Imported 2 entries (1 new, 1 updated)');
 
     const after = await page.evaluate(async ({ projectId, other }) => {
@@ -179,6 +188,20 @@ run(async page => {
     assert.equal(after.newNadia, 'characters');
     assert.equal(after.newNadiaFields['Function in Story'], 'Complicates the middle');
     assert.equal(after.countedField, undefined, 'the Notes column is the body, not a field');
+
+    // A step knows which sheet it takes: a worldbuilding sheet handed to the
+    // Characters step comes back with a word on where it belongs, and nothing is
+    // filed under the wrong categories.
+    const wrongSheet = join(tmpdir(), 'ww-wrong-sheet.csv');
+    writeFileSync(wrongSheet, worldSheet([{ Name: 'The Folkestone Tunnel', Role: 'setting' }]), 'utf8');
+    const beforeRefusal = await page.evaluate(projectId =>
+        db.compendium.where('projectId').equals(projectId).count(), project.id);
+    await page.locator(CHARACTERS_INPUT).setInputFiles(wrongSheet);
+    assert.equal(await waitForNotice(page, 'That file holds worldbuilding, not characters'),
+        'That file holds worldbuilding, not characters. Choose it under Worldbuilding');
+    assert.equal(await page.evaluate(projectId =>
+        db.compendium.where('projectId').equals(projectId).count(), project.id), beforeRefusal,
+        'the refused sheet is not filed anyway');
 
     // The panel lists the imported character, and the editor shows its columns.
     await entryTitle(page, 'characters', 'Nadia Cross').click();
@@ -241,7 +264,7 @@ run(async page => {
             'What happened': 'A bomb destroys the convoy' },
         { Name: 'The Deadline', Role: 'lore', Description: 'Forty eight hours' }
     ]), 'utf8');
-    await page.locator(FILE_INPUT).setInputFiles(worldFile);
+    await page.locator(WORLD_INPUT).setInputFiles(worldFile);
     assert.equal(await waitForNotice(page, 'Imported 6 entries'),
         'Imported 6 entries (5 new, 1 updated)');
 
@@ -287,7 +310,7 @@ run(async page => {
     const before = await page.evaluate(projectId =>
         db.compendium.where('projectId').equals(projectId).count(), project.id);
     await page.evaluate(() => { window.__confirm = window.confirm; window.confirm = () => false; });
-    await page.locator(FILE_INPUT).setInputFiles(worldFile);
+    await page.locator(WORLD_INPUT).setInputFiles(worldFile);
     assert.equal(await waitForNotice(page, 'Import cancelled'), 'Import cancelled');
     assert.equal(await page.evaluate(projectId =>
         db.compendium.where('projectId').equals(projectId).count(), project.id), before);

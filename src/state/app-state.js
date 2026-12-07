@@ -235,9 +235,10 @@ function createAppState() {
         compendiumCategories: ['characters', 'places', 'items', 'lore', 'synopsis'],
         // The panel is split in two halves, one Main Menu entry each: characters
         // and synopsis on one side, worldbuilding (places, items, lore) on the
-        // other.
+        // other. Each half opens as a page of its own, with its own address.
         codexPanelMode: 'characters',
-        codexPanelLabel: 'Compendium',
+        codexPanelLabel: 'Story Bible',
+        codexPagePushed: false, // True while the app is the one that put the page in the address
         codexPanelCategories: ['characters', 'synopsis'],
         compendiumCounts: {},
         openCompCategories: [], // Array of open category names (supports multiple)
