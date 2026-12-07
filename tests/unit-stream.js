@@ -3,8 +3,8 @@ const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-function load(fetch) {
-    const sandbox = { window: {}, fetch, TextDecoder, URL };
+function load(fetch, window = {}) {
+    const sandbox = { window, fetch, TextDecoder, URL };
     vm.runInNewContext(readFileSync('src/generation.js', 'utf8'), sandbox);
     return sandbox.window.Generation.streamGeneration;
 }
@@ -139,6 +139,37 @@ test('a model that refuses a temperature is asked again without one, and never w
     assert.equal(bodies.length, 3, 'the model is not asked with a temperature again');
     assert.ok(!('temperature' in bodies[2]), 'for the rest of the session');
     assert.equal(bodies[2].max_tokens, 300, 'and the room asked for is unaffected');
+});
+
+// The hosted app sends its keyed providers through its own proxy, which passes the
+// body on untouched: the refusal arrives in the same shape and is handled the same
+// way, with the app's session and not the writer's key in the request.
+test('a temperature refusal through the hosted proxy is answered without one', async () => {
+    const requests = [];
+    const generate = load(async (url, request) => {
+        const sent = JSON.parse(request.body);
+        requests.push({ url, sent });
+        if (sent.body.temperature !== undefined) {
+            return Response.json({
+                type: 'error',
+                error: { type: 'invalid_request_error', message: '`temperature` is deprecated for this model.' }
+            }, { status: 400 });
+        }
+        return Response.json({ content: [{ type: 'text', text: 'Prose' }] });
+    }, { AISettings: { HOSTED_PROVIDERS: ['anthropic'] } });
+
+    let output = '';
+    await generate('beat', token => { output += token; }, {
+        aiMode: 'api', aiProvider: 'anthropic', aiApiKey: 'private-key',
+        aiModel: 'claude-sonnet-5-5', temperature: 0.9, runtimeInfo: { hosted: true }
+    });
+    assert.equal(output, 'Prose', 'the answer comes back through the proxy');
+    assert.deepEqual(requests.map(request => request.url), ['/api/ai', '/api/ai'],
+        'both asks go to the app\'s own proxy');
+    assert.deepEqual(requests.map(request => request.sent.provider), ['anthropic', 'anthropic'],
+        'naming the provider the browser is not keyed for');
+    assert.equal(requests[0].sent.body.temperature, 0.9);
+    assert.ok(!('temperature' in requests[1].sent.body), 'and the second ask leaves it out');
 });
 
 test('a refusal that is not about the temperature is reported rather than asked again', async () => {
