@@ -90,7 +90,7 @@ document.addEventListener('alpine:init', () => {
                 // Detect if opened via file:// protocol and warn user
                 if (window.location.protocol === 'file:') {
                     const useFileDirect = confirm(
-                        '⚠️ IMPORTANT: Data Storage Location\n\n' +
+                        'IMPORTANT: Data Storage Location\n\n' +
                         'You opened Writingway directly (file://) instead of using start.bat\n\n' +
                         'This means:\n' +
                         '• Your projects are stored in a DIFFERENT database than start.bat\n' +
@@ -105,7 +105,7 @@ document.addEventListener('alpine:init', () => {
                         document.body.innerHTML = `
                         <div style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:#1a1a1a;color:#e0e0e0;font-family:system-ui,-apple-system,sans-serif;padding:20px;">
                             <div style="max-width:600px;background:#2a2a2a;border:2px solid #4a9eff;border-radius:12px;padding:32px;">
-                                <h1 style="margin:0 0 16px 0;color:#4a9eff;font-size:24px;">🚀 How to Start Writingway</h1>
+                                <h1 style="margin:0 0 16px 0;color:#4a9eff;font-size:24px;">How to Start Writingway</h1>
                                 <ol style="line-height:1.8;padding-left:24px;margin:16px 0;">
                                     <li>Close this browser tab</li>
                                     <li>Navigate to your Writingway folder: <code style="background:#1a1a1a;padding:2px 6px;border-radius:4px;">E:\\Writingway2</code></li>
@@ -1037,10 +1037,15 @@ document.addEventListener('alpine:init', () => {
                         modified: new Date(),
                         updatedAt: now
                     });
+                    // The editor strip and the panel row both edit this same scene
+                    // object, so the text the writer has typed is left exactly as it
+                    // is: only the bookkeeping is written back, and a scene typed
+                    // into again during the save keeps that text and saves it on the
+                    // change it fires.
                     for (const item of this.scenes || []) {
-                        if (item.id === scene.id) Object.assign(item, { title, summary, updatedAt: now });
+                        if (item.id === scene.id) item.updatedAt = now;
                     }
-                    Object.assign(scene, { title, summary, updatedAt: now });
+                    scene.updatedAt = now;
                     if (window.TabSync) {
                         window.TabSync.broadcast(window.TabSync.MSG_TYPES.SCENE_SAVED, {
                             id: scene.id,

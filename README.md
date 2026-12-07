@@ -36,7 +36,7 @@ It gives you:
   Panels, modals, list rows and generation feedback move with short GSAP transitions that follow the system's "reduce motion" setting and stay off when GSAP is unavailable.
 
 - Named controls
-  Buttons are labelled with words instead of icon-only glyphs, so nothing depends on guessing what an icon means.
+  Buttons are labelled with words instead of icon-only glyphs, and the rest of the interface follows: headings, panel titles, placeholders, status lines and messages use words rather than decorative symbols, so nothing depends on guessing what a symbol means.
 
 - One row of actions
   The beat panel leads with **Generate Text**, **Brainstorm** and **Preview Prompt** in a single row, so the action the writer came for is never crowded off the panel. Special Characters, Prompt History, Scene Options and the Context Panel wait behind **More actions**, and the line under them says what the panel is waiting for and offers **AI Settings** when no key is set.

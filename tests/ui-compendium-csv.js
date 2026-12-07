@@ -210,7 +210,7 @@ run(async page => {
     assert.equal((await page.locator(`${PANEL} .sheet-field-count`).textContent()).trim(), '20 / 21 filled');
 
     // Searching finds an entry by its sheet columns, not just its title.
-    const search = page.locator(`${PANEL} input[placeholder="🔍 Search entries..."]`);
+    const search = page.locator(`${PANEL} input[placeholder="Search entries..."]`);
     await search.fill('counts the exits');
     const characterList = page.locator(`${PANEL} .comp-category`, { hasText: 'characters' })
         .locator('xpath=following-sibling::div');

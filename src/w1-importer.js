@@ -109,7 +109,7 @@
                 app.showW1ImportModal = false;
                 app.w1ImportInProgress = false;
 
-                alert(`✓ Successfully imported "${projectName}"!\n\n${chapterOrder} chapters and ${totalScenes} scenes imported.\n\nCheck console for details if scenes have no content.`);
+                alert(`Successfully imported "${projectName}"!\n\n${chapterOrder} chapters and ${totalScenes} scenes imported.\n\nCheck console for details if scenes have no content.`);
 
                 // Open the imported project
                 await app.openProject(projectId);

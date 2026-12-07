@@ -987,7 +987,7 @@ p:first-of-type {
                 await this.loadProjects(app);
                 await this.selectProject(app, newProjectId);
 
-                alert(`✓ Project imported successfully!\n\n"${newProject.name}"\n\nChapters: ${metadata.chapters.length}\nScenes: ${metadata.chapters.reduce((sum, ch) => sum + ch.scenes.length, 0)}`);
+                alert(`Project imported successfully!\n\n"${newProject.name}"\n\nChapters: ${metadata.chapters.length}\nScenes: ${metadata.chapters.reduce((sum, ch) => sum + ch.scenes.length, 0)}`);
 
             } catch (e) {
                 console.error('Import failed:', e);

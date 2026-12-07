@@ -302,7 +302,7 @@
 
                 // Show notification
                 if (app.currentScene) {
-                    alert('⚠️ Editor is READ-ONLY\n\nOnly the first tab can edit scenes to prevent conflicts.\n\nYou can still use other features like Settings, Workshop, etc.');
+                    alert('Editor is READ-ONLY\n\nOnly the first tab can edit scenes to prevent conflicts.\n\nYou can still use other features like Settings, Workshop, etc.');
                 }
             } else {
                 editor.style.backgroundColor = '';
@@ -346,7 +346,7 @@
         `;
 
         banner.innerHTML = `
-            <span style="font-size: 20px;">🔒</span>
+            <span style="font-size: 20px;">Read-only</span>
             <span>READ-ONLY MODE: This is not the primary tab. Close other tabs or use the first tab to edit.</span>
         `;
 
@@ -354,8 +354,8 @@
 
         // Update document title
         const originalTitle = document.title;
-        if (!originalTitle.startsWith('🔒')) {
-            document.title = '🔒 READ-ONLY | ' + originalTitle;
+        if (!originalTitle.startsWith('READ-ONLY')) {
+            document.title = 'READ-ONLY | ' + originalTitle;
         }
     }
 
@@ -366,8 +366,8 @@
         }
 
         // Restore document title
-        if (document.title.startsWith('🔒 READ-ONLY | ')) {
-            document.title = document.title.replace('🔒 READ-ONLY | ', '');
+        if (document.title.startsWith('READ-ONLY | ')) {
+            document.title = document.title.replace('READ-ONLY | ', '');
         }
     }
 

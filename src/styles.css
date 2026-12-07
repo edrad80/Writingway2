@@ -3317,16 +3317,6 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
     margin-bottom: 4px;
 }
 
-.workshop-message-icon {
-    font-size: 16px;
-    line-height: 1;
-    width: 20px;
-    height: 20px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
 .workshop-message-role {
     font-size: 12px;
     color: var(--text-secondary);

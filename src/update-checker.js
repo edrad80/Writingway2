@@ -170,7 +170,7 @@
                 if (updateInfo) {
                     await this.showUpdateDialog(app, updateInfo);
                 } else if (!silent) {
-                    alert('✓ You are running the latest version of Writingway!');
+                    alert('You are running the latest version of Writingway!');
                 }
             } catch (error) {
                 if (!silent) {

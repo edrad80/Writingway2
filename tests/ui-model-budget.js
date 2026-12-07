@@ -175,8 +175,8 @@ run(async page => {
     // which the app itself used to start a writer on, retired on October 28, 2025.
     const options = await page.evaluate(() => [...document.querySelector('select[x-model="aiModel"]').options]
         .map(option => option.value + '|' + option.textContent.trim()));
-    assert.ok(options.includes('claude-sonnet-5-5|Claude Sonnet 5.5 ⭐'),
-        'the picker names the model the writer would start on');
+    assert.ok(options.includes('claude-sonnet-5-5|Claude Sonnet 5.5 — recommended'),
+        'the picker names the model the writer would start on, and says it is the one to start on');
     assert.equal(options.some(option => option.includes('claude-3-5-sonnet')), false,
         'and no longer offers the one that retired');
 

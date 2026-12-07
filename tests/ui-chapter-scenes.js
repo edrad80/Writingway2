@@ -283,7 +283,14 @@ run(async page => {
     await firstRow.locator('.chapter-scene-title').fill('The bell rings twice');
     await firstRow.locator('.chapter-scene-beat').fill('She opens the door and the bell rings twice.');
     await firstRow.locator('.chapter-scene-beat').blur();
-    await page.waitForFunction(() => window.__test.getApp().sceneStripStatus === 'Saved');
+    // Leaving the title to reach the beat saves the title on its own, so wait for
+    // the save that carries both corrections, as the database holds it.
+    await page.waitForFunction(async chapterId => {
+        const app = window.__test.getApp();
+        const scenes = await db.scenes.where('projectId').equals(app.currentProject.id).toArray();
+        const row = scenes.find(scene => scene.chapterId === chapterId && scene.title === 'The bell rings twice');
+        return !!row && row.summary === 'She opens the door and the bell rings twice.';
+    }, corrected);
     assert.deepEqual((await scenesOf(page, project.id, corrected)).map(scene => [scene.title, scene.beat]), [
         ['The bell rings twice', 'She opens the door and the bell rings twice.'],
         ['She counts the accounts', 'She counts the accounts']

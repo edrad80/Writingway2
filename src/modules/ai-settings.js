@@ -612,7 +612,7 @@
                                 app.loadingProgress = 100;
                                 app.loadingMessage = 'Connected!';
                                 setTimeout(() => { app.showModelLoading = false; }, 500);
-                                alert(`✓ Connected to local server successfully! (took ${elapsed}s)`);
+                                alert(`Connected to local server successfully! (took ${elapsed}s)`);
                                 break;
                             }
                         } catch (err) {
@@ -668,7 +668,7 @@
                             app.loadingProgress = 100;
                             app.loadingMessage = 'Connected!';
                             setTimeout(() => { app.showModelLoading = false; }, 500);
-                            alert(`✓ Connected to LM Studio! Found ${modelCount} model(s).`);
+                            alert(`Connected to LM Studio! Found ${modelCount} model(s).`);
                         } else {
                             throw new Error(`LM Studio returned status ${response.status}`);
                         }
@@ -703,11 +703,11 @@
                         .filter(task => resolveTask(app, task.id).missingKey)
                         .map(task => `${task.name} (${providerName(resolveTask(app, task.id).provider)})`);
                     if (missing.length) {
-                        alert('✓ API settings saved! Ready to generate.\n\n' +
+                        alert('API settings saved! Ready to generate.\n\n' +
                             'Note: no API key is set for ' + missing.join(', ') +
                             '. Add a key for those providers in AI Settings.');
                     } else {
-                        alert('✓ API settings saved! Ready to generate.');
+                        alert('API settings saved! Ready to generate.');
                     }
                     return;
                 }

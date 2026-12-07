@@ -177,7 +177,7 @@ run(async page => {
         ['Role', 'Other Names', 'Sensory Description', 'Location'], 'a place shows the setting columns');
 
     // A search inside one half does not reach into the other.
-    const search = page.locator(`${PANEL} input[placeholder="🔍 Search entries..."]`);
+    const search = page.locator(`${PANEL} input[placeholder="Search entries..."]`);
     await search.fill('Guarded');
     await page.waitForFunction(() => document.querySelectorAll('#compendium-panel .comp-entry').length === 0);
     await search.fill('');
