@@ -762,38 +762,44 @@
                                                     x-show="chapterScenesBusy" x-cloak
                                                     @click="cancelChapterScenes()">Stop</button>
                                             </div>
-                                            <div class="chapter-scene-strip-rows">
-                                                <template x-for="scene in openChapterScenes()" :key="scene.id">
-                                                    <div class="chapter-scene-strip-row"
-                                                        :class="{ 'active': currentScene && currentScene.id === scene.id, 'writing': chapterDraftSceneId === scene.id }">
-                                                        <input type="text" class="chapter-scene-strip-name"
-                                                            x-model="scene.title" @change="saveSceneRow(scene)"
-                                                            @keydown.enter.prevent="$event.target.blur()"
-                                                            aria-label="Scene title" title="The scene's title">
-                                                        <textarea rows="1" class="chapter-scene-strip-beat"
-                                                            x-model="scene.summary" @change="saveSceneRow(scene)"
-                                                            placeholder="The beat this scene plays"
-                                                            aria-label="The beat this scene plays"
-                                                            title="The beat this scene plays: the chapter is written from it. Name a compendium entry as @[Title] or another scene as #[Title] to write with them."></textarea>
-                                                        <span class="chapter-scene-strip-words"
-                                                            x-text="`${scene.wordCount || 0} words`"></span>
-                                                        <button type="button" class="chapter-scene-strip-remove"
-                                                            @click="removeSceneRow(scene)" title="Delete this scene"
-                                                            aria-label="Delete this scene">Delete</button>
-                                                    </div>
-                                                </template>
+                                            <!-- The scenes and the chapter's own text scroll
+                                                 together, so a chapter of many scenes stays in
+                                                 the writer's hands. The head above them and the
+                                                 button below them keep their place. -->
+                                            <div class="chapter-scene-strip-body">
+                                                <div class="chapter-scene-strip-rows">
+                                                    <template x-for="scene in openChapterScenes()" :key="scene.id">
+                                                        <div class="chapter-scene-strip-row"
+                                                            :class="{ 'active': currentScene && currentScene.id === scene.id, 'writing': chapterDraftSceneId === scene.id }">
+                                                            <input type="text" class="chapter-scene-strip-name"
+                                                                x-model="scene.title" @change="saveSceneRow(scene)"
+                                                                @keydown.enter.prevent="$event.target.blur()"
+                                                                aria-label="Scene title" title="The scene's title">
+                                                            <textarea rows="1" class="chapter-scene-strip-beat"
+                                                                x-model="scene.summary" @change="saveSceneRow(scene)"
+                                                                placeholder="The beat this scene plays"
+                                                                aria-label="The beat this scene plays"
+                                                                title="The beat this scene plays: the chapter is written from it. Name a compendium entry as @[Title] or another scene as #[Title] to write with them."></textarea>
+                                                            <span class="chapter-scene-strip-words"
+                                                                x-text="`${scene.wordCount || 0} words`"></span>
+                                                            <button type="button" class="chapter-scene-strip-remove"
+                                                                @click="removeSceneRow(scene)" title="Delete this scene"
+                                                                aria-label="Delete this scene">Delete</button>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                                <p class="chapter-scene-plan" x-show="scenePlanStatus" x-cloak
+                                                    :class="scenePlanTone ? 'scene-plan-' + scenePlanTone : ''"
+                                                    x-text="scenePlanStatus"></p>
+                                                <!-- The chapter as one piece of prose: written from the
+                                                     scenes when the chapter is generated, and the
+                                                     writer's to edit from there on. -->
+                                                <label class="chapter-text-label" for="chapterText">The chapter's text</label>
+                                                <textarea id="chapterText" class="chapter-text" rows="6"
+                                                    x-model="chapterText" @input="onChapterTextInput()"
+                                                    @change="saveChapterText()"
+                                                    aria-label="The chapter's text"></textarea>
                                             </div>
-                                            <p class="chapter-scene-plan" x-show="scenePlanStatus" x-cloak
-                                                :class="scenePlanTone ? 'scene-plan-' + scenePlanTone : ''"
-                                                x-text="scenePlanStatus"></p>
-                                            <!-- The chapter as one piece of prose: written from the
-                                                 scenes when the chapter is generated, and the
-                                                 writer's to edit from there on. -->
-                                            <label class="chapter-text-label" for="chapterText">The chapter's text</label>
-                                            <textarea id="chapterText" class="chapter-text" rows="6"
-                                                x-model="chapterText" @input="onChapterTextInput()"
-                                                @change="saveChapterText()"
-                                                aria-label="The chapter's text"></textarea>
                                             <!-- Generating the chapter, and what it does -->
                                             <div class="chapter-draft-bar">
                                                 <button type="button" class="btn btn-primary chapter-draft-make"

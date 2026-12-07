@@ -60,6 +60,42 @@ const panelRows = page => page.evaluate(() => [...document.querySelectorAll('.ch
     beat: row.querySelector('.chapter-scene-beat').value
 })));
 
+// What the writer can actually see of the strip: every row the plan holds with its
+// height, how many sit whole inside the part of the strip that shows them, and
+// whether the head that names the chapter and the button that writes it are where
+// they belong. A row counts as reachable when it can be scrolled to whole, clear
+// of the button.
+const stripGeometry = page => page.evaluate(() => {
+    const strip = document.querySelector('.chapter-scene-strip');
+    const body = document.querySelector('.chapter-scene-strip-body');
+    const bar = document.querySelector('.chapter-draft-bar');
+    const box = strip.getBoundingClientRect();
+    const view = body.getBoundingClientRect();
+    const barBox = bar.getBoundingClientRect();
+    const inside = (element, frame) => {
+        const rect = element.getBoundingClientRect();
+        return rect.height > 0 && rect.top >= frame.top - 1 && rect.bottom <= frame.bottom + 1 &&
+            rect.left >= frame.left - 1 && rect.right <= frame.right + 1;
+    };
+    const sceneRows = [...document.querySelectorAll('.chapter-scene-strip-row')];
+    const rowsSeen = sceneRows.filter(row => inside(row, view)).length;
+    const reachable = sceneRows.every(row => {
+        row.scrollIntoView({ block: 'nearest' });
+        return inside(row, view) && row.getBoundingClientRect().bottom <= barBox.top + 1;
+    });
+    return {
+        scenes: sceneRows.length,
+        rowHeights: sceneRows.map(row => Math.round(row.getBoundingClientRect().height)),
+        rowsSeen,
+        rowsReachable: reachable,
+        bodyScrolls: body.scrollHeight > body.clientHeight + 1,
+        bodyOverflow: getComputedStyle(body).overflowY,
+        headInStrip: inside(document.querySelector('.chapter-scene-strip-head'), box),
+        makeInStrip: inside(document.querySelector('.chapter-draft-make'), box),
+        barBelowScenes: barBox.top >= view.bottom - 1
+    };
+});
+
 async function openChapter(page, chapterId) {
     await page.evaluate(async id => window.__test.getApp().openChapterSummary(id), chapterId);
     await page.waitForSelector(`${PANEL}.open .sheet-fields`);
@@ -278,6 +314,54 @@ run(async page => {
         'She counts them twice, then a third time.\nThe water rises over the steps.',
         'the chapter\'s outline follows the correction');
 
+    // A chapter of six scenes used to come out of the strip as a single sliver:
+    // the rows were squeezed to nothing and the chapter's text kept the room. Every
+    // scene the writer asked for, and the button that writes them into a chapter,
+    // has to be readable in the window they work in.
+    await page.evaluate(() => { window.__test.getApp().showSummaryPanel = false; });
+    await page.waitForFunction(() => !document.querySelector('.summary-panel').classList.contains('open'));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await stubPlanner(page, [
+        { title: 'The bell rings', beat: 'She counts the accounts twice.' },
+        { title: 'The tide turns', beat: 'The water rises over the steps.' },
+        { title: 'The ledger burns', beat: 'The harbour office loses its books.' },
+        { title: 'A quiet crossing', beat: 'Nobody follows her out to the shelf.' },
+        { title: 'The pilot\'s fee', beat: 'She is paid in a coin she cannot spend.' },
+        { title: 'The last marker', beat: 'The channel closes behind her.' }
+    ]);
+    await answerConfirm(page);
+    await page.evaluate(() => window.__test.getApp().generateChapterScenes('editor'));
+    await page.waitForFunction(() => window.__test.getApp().chapterScenesBusy === false &&
+        document.querySelectorAll('.chapter-scene-strip-row').length === 6);
+    await page.waitForTimeout(200);
+
+    const strip = await stripGeometry(page);
+    assert.equal(strip.scenes, 6, 'six planned scenes are six rows in the strip');
+    assert.ok(strip.rowHeights.every(height => height >= 30),
+        `every row keeps its own height, saw ${JSON.stringify(strip.rowHeights)}`);
+    assert.equal(strip.bodyOverflow, 'auto', 'the scenes and the chapter\'s text are what scroll');
+    assert.equal(strip.rowsSeen, 6,
+        `all six scenes are in view at 1280x720 without scrolling, saw ${strip.rowsSeen} of 6`);
+    assert.equal(strip.headInStrip, true, 'the chapter\'s name and Generate scenes keep their place');
+    assert.equal(strip.makeInStrip, true, 'and so does the button that writes the chapter from them');
+    assert.equal(strip.barBelowScenes, true, 'below the scenes rather than over them');
+
+    // A short window cannot hold six scenes and the chapter's own text at once. The
+    // scenes keep their height, the part holding them scrolls, and the button stays
+    // where it is: every scene is still one scroll away, and none is ever covered.
+    await page.setViewportSize({ width: 900, height: 500 });
+    await page.waitForTimeout(200);
+    const short = await stripGeometry(page);
+    assert.equal(short.scenes, 6, 'a short window still holds all six rows');
+    assert.ok(short.rowHeights.every(height => height >= 30),
+        `with their height rather than as slivers, saw ${JSON.stringify(short.rowHeights)}`);
+    assert.ok(short.rowsSeen < 6, `and shows fewer of them at once, saw ${short.rowsSeen} of 6`);
+    assert.equal(short.bodyScrolls, true, 'which is what the body scrolls for');
+    assert.equal(short.rowsReachable, true, 'every scene can be scrolled to whole, clear of the button');
+    assert.equal(short.makeInStrip, true, 'while the button that writes the chapter stays in the strip');
+    assert.equal(short.barBelowScenes, true, 'and never covers a scene');
+
     console.log('Chapter scenes: planning from the bible, the editable rows, the chapter\'s text ' +
-        'and a row that drops its scene passed.');
+        'and a row that drops its scene, and a chapter of six scenes the strip shows whole and ' +
+        'scrolls, passed.');
 });

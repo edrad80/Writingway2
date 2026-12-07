@@ -274,8 +274,9 @@ are never re-animated, so filtering or reordering a list does not replay the ent
 Below 768px the sidebar becomes an off-canvas drawer. The editor header grows a **Scenes**
 button, the drawer slides in over the writing area with a tap-out backdrop, and choosing a scene
 closes it. The writing area also takes the full screen width instead of being squeezed beside a
-300px column, the editor and the chapter's scene strip use phone-sized padding, and the strip sizes to its
-content so none of its controls are cut off. The embedded workshop and the workshop chat modal
+300px column, the editor and the chapter's scene strip use phone-sized padding, and the strip takes a
+taller share of the screen (52vh) and scrolls the scenes it holds, so its rows and the button that
+writes the chapter stay in reach. The embedded workshop and the workshop chat modal
 fill the screen (sessions above the chat), the project library stacks with its carousel arrows
 under the card, and form controls render at 16px so iOS Safari does not zoom the page when one
 takes focus. Nothing outside that breakpoint changes; `tests/ui-mobile.js` covers the phone
@@ -642,6 +643,12 @@ and the beat it plays, and both are saved onto the scene, with the strip showing
 *Save failed*. Editing a beat there updates the matching line of the chapter's outline, and the prose
 already written in a scene is never touched.
 
+The strip takes a share of the window (46vh, 52vh on a phone). When a chapter's scenes and its own
+text do not both fit in that share, the part holding them scrolls: the rows keep their height
+instead of being squeezed to a sliver, and the chapter's name and the buttons at the head and the
+foot of the strip keep their place, so the way to write the chapter from its scenes never scrolls
+out of reach.
+
 ### The outline, the scenes, then the draft
 
 The panel is laid out in the order the work is done, as three numbered steps. **1** is **Generate
@@ -687,7 +694,7 @@ in **AI Configuration → Model per feature**.
 `tests/unit-outline-manager.js` covers the scene plan, and `tests/ui-outline-csv.js` covers the two Main
 Menu entries, the beat-to-scene import, the update in place and the chapter outline fields.
 `tests/ui-chapter-scenes.js` covers planning the scenes from the bible, the editable rows, the chapter's
-text and a row that drops its scene, and
+text, a row that drops its scene, and a chapter of six scenes the strip shows whole, and
 `tests/unit-chapter-draft.js` and `tests/ui-chapter-draft.js` cover the plan of a chapter draft, the
 prompts it sends and the scene-by-scene write.
 
@@ -1030,7 +1037,8 @@ out of an answer in any of its shapes, the scenes salvaged from an answer cut sh
 one answer may make, the message for each way an answer holds none, what a regeneration leaves out, and
 the replace that asks first; `tests/unit-ai-tasks.js` covers the scene plan's own temperature and its
 request asking for the answer without the thinking; `tests/ui-chapter-scenes.js` covers the button, the
-plan landing on the chapter, the editable rows, the chapter's own text and a row that drops its scene.
+plan landing on the chapter, the editable rows, the chapter's own text, a row that drops its scene, and
+the geometry of a six-scene strip at a window where its rows used to be squeezed to a sliver.
 
 ## Updates
 

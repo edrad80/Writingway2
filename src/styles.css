@@ -1443,7 +1443,10 @@ body {
 
 /* The chapter above the prose: its scene rows, then the chapter's own text.
    The strip takes what it needs up to a share of the window, and the editor
-   below keeps the rest. */
+   below keeps the rest. A plan of six scenes and the chapter's own text do not
+   both fit in that share, so the part holding them scrolls: hiding the scenes
+   the writer just asked for, or cutting the button that writes the chapter, is
+   worse than a scrollbar. */
 .chapter-scene-strip {
     flex: 0 0 auto;
     display: flex;
@@ -1454,7 +1457,17 @@ body {
     background: var(--bg-secondary);
 }
 
+/* The scenes and the chapter's own text, between the head that names the chapter
+   and the button that writes it. These scroll together; those two keep their
+   place, so neither the chapter's name nor the way to write it goes missing. */
+.chapter-scene-strip-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
 .chapter-scene-strip-head {
+    flex: 0 0 auto;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -1475,15 +1488,13 @@ body {
     color: var(--success);
 }
 
-/* The rows give up their room first, scrolling among themselves: a chapter of
-   eight scenes must not push the chapter's own text out of the strip. */
+/* The rows keep their height whatever else the strip holds: they are the plan
+   the writer just asked for, and a sliver of one row is not a list. The body
+   around them scrolls once they run past it. */
 .chapter-scene-strip-rows {
-    flex: 1 1 auto;
-    min-height: 0;
     display: flex;
     flex-direction: column;
     gap: 4px;
-    overflow-y: auto;
     padding: 0 20px 10px;
 }
 
@@ -1602,7 +1613,9 @@ body {
 }
 
 .chapter-text {
-    flex: 0 0 auto;
+    /* Its own six rows are its height, and the body around it scrolls: on a short
+       window the scene rows above keep their height, and this box is a scroll
+       away rather than a box squeezed to nothing. */
     min-height: 72px;
     margin: 0 20px 10px;
     padding: 8px 10px;
@@ -1630,8 +1643,11 @@ body {
     color: var(--text-secondary);
 }
 
-/* The chapter's prose, written from the scenes above it */
+/* The chapter's prose, written from the scenes above it. It sits at the foot of
+   the strip, outside the part that scrolls: the button is what the scenes are
+   for, and it should not be the thing that goes missing among them. */
 .chapter-draft-bar {
+    flex: 0 0 auto;
     display: flex;
     align-items: center;
     gap: 10px;

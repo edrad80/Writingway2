@@ -59,15 +59,25 @@ run(async page => {
     await page.waitForFunction(() => document.querySelector('.app-container').className === 'app-container');
     assert.ok((await waitForDrawer(page, false)).right <= 1, 'choosing a scene should close the drawer');
 
-    // The chapter above the prose takes a share of the phone's height, with its
-    // rows scrolling among themselves so the chapter's text stays on the screen
-    // and inside the width.
+    // The chapter above the prose takes a share of the phone's height, and the
+    // scenes and the chapter's text are what scroll inside it: the rows keep their
+    // height, and the head and the button that writes the chapter keep their place.
     const strip = await box(page, '.chapter-scene-strip');
     assert.ok(strip.bottom <= PHONE.height + 1, `the chapter strip should stay on screen, saw bottom=${strip.bottom}`);
+    assert.equal(await page.evaluate(
+        () => getComputedStyle(document.querySelector('.chapter-scene-strip-body')).overflowY), 'auto',
+        'the strip should scroll the scenes it holds rather than clipping them');
     assert.ok(await page.evaluate(() => {
         const rows = document.querySelector('.chapter-scene-strip-rows');
-        return rows.scrollHeight <= rows.clientHeight + 1 || getComputedStyle(rows).overflowY === 'auto';
-    }), 'the chapter strip should scroll its rows rather than clipping them');
+        return rows.scrollHeight <= rows.clientHeight + 1 && rows.clientHeight > 0;
+    }), 'and the scene rows should keep their height instead of collapsing');
+    assert.ok(await page.evaluate(() => {
+        const stripBox = document.querySelector('.chapter-scene-strip').getBoundingClientRect();
+        return [...document.querySelectorAll('.chapter-scene-strip-head, .chapter-draft-bar')].every(element => {
+            const rect = element.getBoundingClientRect();
+            return rect.height > 0 && rect.top >= stripBox.top - 1 && rect.bottom <= stripBox.bottom + 1;
+        });
+    }), 'with the chapter\'s name and the button that writes it still inside the strip');
     const chapterText = await box(page, '.chapter-text');
     assert.ok(chapterText.left >= -1 && chapterText.right <= PHONE.width + 1,
         `the chapter's text should fit the phone, saw ${JSON.stringify(chapterText)}`);
