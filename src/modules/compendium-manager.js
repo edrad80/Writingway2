@@ -31,9 +31,10 @@
         };
     }
 
-    // Each Main Menu entry opens a page of its own: the story notes, the cast, the
-    // worldbuilding and the outline. The cast and the worldbuilding pages carry
-    // the entry lists; the notes and the outline are the page alone.
+    // Each Main Menu entry opens a page of its own: the story notes, the
+    // characters, the worldbuilding and the outline. The characters and the
+    // worldbuilding pages carry the entry lists; the notes and the outline are
+    // the page alone.
     const PANEL_MODES = {
         story: {
             label: 'Story Bible',
@@ -44,9 +45,11 @@
             categories: ['synopsis'],
             what: 'The notes every prompt carries: the braindump, the synopsis, the genre and the style.'
         },
+        // The mode key stays 'cast' from when the page was called the Cast; the
+        // page itself, its address and the Main Menu entry all read Characters.
         cast: {
-            label: 'Cast',
-            hash: '#cast',
+            label: 'Characters',
+            hash: '#characters',
             categories: ['characters'],
             what: 'The people this story has settled, and what each of them wants.'
         },
@@ -250,11 +253,11 @@
 
         /**
          * Put the open page in the address, so it can be linked, reloaded, and
-         * left again with Back. Moving between the two halves changes the page
-         * that is already in the address rather than adding a second one to step
-         * back through, so Back always leaves the page for the editor.
+         * left again with Back. Moving between pages changes the page that is
+         * already in the address rather than adding a second one to step back
+         * through, so Back always leaves the page for the editor.
          * @param {Object} app - Alpine app instance
-         * @param {string} mode - 'characters' or 'worldbuilding'
+         * @param {string} mode - 'story', 'cast', 'worldbuilding' or 'outline'
          */
         showPageAddress(app, mode) {
             const wanted = (PANEL_MODES[mode] || {}).hash;

@@ -331,7 +331,7 @@
                                         (.json)</button>
                                     <div style="border-top:1px solid var(--border);margin:6px 0"></div>
                                     <button @click.stop="openCompendium('story'); mainMenuOpen=false">Story Bible</button>
-                                    <button @click.stop="openCompendium('cast'); mainMenuOpen=false">Cast</button>
+                                    <button @click.stop="openCompendium('cast'); mainMenuOpen=false">Characters</button>
                                     <button @click.stop="openCompendium('worldbuilding'); mainMenuOpen=false">Worldbuilding</button>
                                     <button @click.stop="openCompendium('outline'); mainMenuOpen=false">Outline</button>
                                     <button @click.stop="showWorkshopChat = true; mainMenuOpen=false">Workshop
@@ -2183,8 +2183,8 @@
                             title="Download every place, item and lore entry as a CSV worldbuilding sheet">Export Worldbuilding</button>
                     </template>
                     <!-- The worldbuilding half has no steps of its own to import at, so
-                         its import sits here. The cast and the outline import at the
-                         step on their own page. -->
+                         its import sits here. The characters and the outline import at
+                         the step on their own page. -->
                     <template x-if="codexPanelMode === 'worldbuilding'">
                         <button class="btn btn-secondary" @click="$refs.worldbuildingCsvInput.click()"
                             title="Add or update places, items and lore from a CSV worldbuilding sheet">Import Worldbuilding</button>
@@ -2271,17 +2271,21 @@
                         </div>
                     </details>
                 </div>
+                <!-- The page's status line: how the notes are doing (the story page
+                     only) and the last build, whichever page it ran on -->
                 <div class="story-status-row">
-                    <span class="story-save-status" x-text="storySaveStatus"></span>
+                    <span class="story-save-status" x-show="codexPanelMode === 'story'"
+                        x-text="storySaveStatus"></span>
                     <button type="button" class="btn btn-secondary" x-show="storyBibleBusy" x-cloak
                         @click="cancelStoryBible()">Cancel</button>
                 </div>
                 <p class="story-bible-status" x-show="storyBibleStatus" x-cloak
                     :class="storyBibleTone ? 'story-status-' + storyBibleTone : ''" x-text="storyBibleStatus"></p>
 
-                <!-- Each part of the story is built on the page that holds it: the cast on
-                     the Cast page, the worldbuilding on its own, the outline on the Outline
-                     page. The notes all of them read stay on the story bible. -->
+                <!-- Each part of the story is built on the page that holds it: the
+                     characters on the Characters page, the worldbuilding on its own,
+                     the outline on the Outline page. The notes all of them read stay
+                     on the story bible. -->
                 <div class="story-generate panel-build" x-show="codexPanelMode === 'cast'" x-cloak>
                     <div class="story-generate-title">Build the cast from the notes</div>
                     <div class="story-generate-steps">
@@ -2389,9 +2393,8 @@
                         :class="outlinePanelTone ? 'story-status-' + outlinePanelTone : ''"
                         x-text="outlinePanelStatus"></p>
                 </div>
-                <div class="compendium-panel-body" x-show="codexPanelShowsEntries()" x-cloak
-                    style="display:flex;gap:12px;">
-                    <div class="compendium-list" style="width:40%;overflow:auto;">
+                <div class="compendium-panel-body" x-show="codexPanelShowsEntries()" x-cloak>
+                    <div class="compendium-list">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                             <strong style="color:var(--text-primary);">Categories</strong>
                         </div>

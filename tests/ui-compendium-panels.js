@@ -1,8 +1,8 @@
 // The Main Menu opens four pages of the story: the notes every prompt carries
-// (the Story Bible), the cast, the worldbuilding and the outline. Each opens as a
-// full page of its own, with its own address, and lists, searches, creates, moves
-// and exports only its own. The notes page is the notes and nothing else: the
-// cast, the world and the outline are built on the pages that hold them.
+// (the Story Bible), the characters, the worldbuilding and the outline. Each opens
+// as a full page of its own, with its own address, and lists, searches, creates,
+// moves and exports only its own. The notes page is the notes and nothing else:
+// the characters, the world and the outline are built on the pages that hold them.
 const assert = require('node:assert/strict');
 const { run, openProject } = require('./browser-fixture');
 
@@ -61,11 +61,11 @@ run(async page => {
     const menu = await mainMenu(page);
     const entries = await menu.locator('button').allTextContents();
     const storyAt = entries.findIndex(text => text.includes('Story Bible'));
-    const castAt = entries.findIndex(text => text.includes('Cast'));
+    const castAt = entries.findIndex(text => text.includes('Characters'));
     const worldAt = entries.findIndex(text => text.includes('Worldbuilding'));
     const outlineAt = entries.findIndex(text => text.includes('Outline'));
     assert.ok(storyAt !== -1, `the Main Menu lists the Story Bible, saw ${entries.join(' | ')}`);
-    assert.ok(castAt !== -1, 'the Main Menu lists the Cast');
+    assert.ok(castAt !== -1, 'the Main Menu lists the Characters');
     assert.ok(worldAt !== -1, 'the Main Menu lists the Worldbuilding');
     assert.ok(outlineAt !== -1, 'the Main Menu lists the Outline');
     assert.deepEqual([castAt, worldAt, outlineAt], [storyAt + 1, storyAt + 2, storyAt + 3],
@@ -117,19 +117,19 @@ run(async page => {
     assert.equal(await page.locator('.story-label-row .story-generate-button').count(), 1,
         'the synopsis keeps the button that writes it from the notes');
 
-    // The cast page: the character entries, their export, and the step that builds
-    // them from the notes.
+    // The characters page: the character entries, their export, and the step that
+    // builds them from the notes.
     await leave(page);
-    await openFromMenu(page, 'Cast');
-    assert.equal(await title(page), 'Cast');
-    assert.equal(await address(page), '#cast', 'each page has its own address');
-    assert.deepEqual(await categoryLabels(page), ['characters'], 'the cast page shows the cast');
+    await openFromMenu(page, 'Characters');
+    assert.equal(await title(page), 'Characters');
+    assert.equal(await address(page), '#characters', 'each page has its own address');
+    assert.deepEqual(await categoryLabels(page), ['characters'], 'the characters page shows the characters');
     assert.equal(await buttonCount(page, 'Export Characters'), 1);
     assert.equal(await buttonCount(page, 'Export Worldbuilding'), 0,
-        'the cast page offers no worldbuilding export');
+        'the characters page offers no worldbuilding export');
     assert.equal(await buttonCount(page, 'Export Outline'), 0, 'and no outline export');
     const castSteps = page.locator(`${PANEL} .story-generate-steps .story-step:visible`);
-    assert.equal(await castSteps.count(), 1, 'the cast page carries one step');
+    assert.equal(await castSteps.count(), 1, 'the characters page carries one step');
     assert.equal(await castSteps.locator('strong').textContent(), 'Characters');
     assert.equal(await castSteps.locator('.story-generate-button').count(), 1, 'with a Generate');
     assert.equal(await castSteps.locator('.story-import-button:text-is("Import characters")').count(), 1,
@@ -189,9 +189,9 @@ run(async page => {
 
     // Neither page lists the categories of another.
     await leave(page);
-    await openFromMenu(page, 'Cast');
+    await openFromMenu(page, 'Characters');
     assert.equal(await page.locator(`${PANEL} .comp-category:visible`, { hasText: 'places' }).count(), 0,
-        'the cast page hides the place category');
+        'the characters page hides the place category');
     await page.locator(`${PANEL} .comp-category:visible`, { hasText: 'characters' }).click();
     await page.locator(`${PANEL} .comp-entry-title:visible`, { hasText: 'Clara Vance' }).click();
     await page.waitForFunction(() => window.__test.getApp().currentCompEntry?.title === 'Clara Vance');
@@ -256,16 +256,16 @@ run(async page => {
         .fill('The new location');
     await page.waitForFunction(() => window.__test.getApp().compendiumDirty);
 
-    await page.evaluate(() => { window.location.hash = '#cast'; });
+    await page.evaluate(() => { window.location.hash = '#characters'; });
     const modal = page.locator('.modal', { hasText: 'Leave this entry?' });
     await modal.waitFor({ state: 'visible' });
     assert.equal(await title(page), 'Worldbuilding', 'the page does not change until the edit is settled');
     await modal.locator('button:has-text("Leave without saving")').click();
-    await page.waitForFunction(() => window.__test.getApp().codexPanelLabel === 'Cast');
-    assert.equal(await title(page), 'Cast');
-    assert.equal(await address(page), '#cast', 'the address follows the page that is on screen');
+    await page.waitForFunction(() => window.__test.getApp().codexPanelLabel === 'Characters');
+    assert.equal(await title(page), 'Characters');
+    assert.equal(await address(page), '#characters', 'the address follows the page that is on screen');
     assert.deepEqual(await categoryLabels(page), ['characters']);
-    assert.equal(await entryCount(page), 1, 'the cast page shows the character entry');
+    assert.equal(await entryCount(page), 1, 'the characters page shows the character entry');
 
-    console.log('The story notes, the cast, the worldbuilding and the outline are pages of their own.');
+    console.log('The story notes, the characters, the worldbuilding and the outline are pages of their own.');
 });
