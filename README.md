@@ -664,7 +664,8 @@ cannot run. A chapter with no scenes yet explains what the first step is waiting
 a dead button.
 
 The chapter's own text sits in the workspace above the editor, under its scenes: the prose a draft made
-of them, and the writer's to edit from there on.
+of them, and the writer's to edit from there on. A draft fills it as it goes, scene by scene, so the
+chapter comes together in that one box as it is written rather than arriving whole at the end.
 
 ### Drafting the chapter from its scenes
 
@@ -689,10 +690,11 @@ passage](#the-story-bible-in-every-passage)).
 Prompts change as the chapter grows, and it is the tail of the chapter that rides along, so a long
 chapter does not send itself whole. The prose lands in the scene itself, the way a scene written by
 hand does, and the strip above the editor marks the scene being written and shows each scene's new
-length as it is written. A draft can be
-stopped with **Cancel** at any point: the scenes already written stay, and the one in flight is left
-empty rather than half-written. The chapter draft has its own provider and model, under **Chapter draft**
-in **AI Configuration → Model per feature**.
+length as it is written. The chapter's own text box takes the chapter as it stands once each scene has
+landed, so the chapter fills in one place, in order, as it is written. A draft can be
+stopped with **Cancel** at any point: the scenes already written stay, the chapter text keeps what it
+had reached, and the scene in flight is left empty rather than half-written. The chapter draft has its
+own provider and model, under **Chapter draft** in **AI Configuration → Model per feature**.
 
 `tests/unit-outline-csv.js` covers the block in both directions, the scene titles and the POV reading,
 `tests/unit-outline-manager.js` covers the scene plan, and `tests/ui-outline-csv.js` covers the two Main
@@ -700,7 +702,7 @@ Menu entries, the beat-to-scene import, the update in place and the chapter outl
 `tests/ui-chapter-scenes.js` covers planning the scenes from the bible, the editable rows, the chapter's
 text, a row that drops its scene, and a chapter of six scenes the strip shows whole, and
 `tests/unit-chapter-draft.js` and `tests/ui-chapter-draft.js` cover the plan of a chapter draft, the
-prompts it sends and the scene-by-scene write.
+prompts it sends, the scene-by-scene write and the chapter's own text filling as each scene lands.
 
 ## Rewriting a selection
 
@@ -1100,7 +1102,7 @@ What is working now:
 - Character and worldbuilding CSV import and export, imported at the step that writes each sheet
 - Chapter outline CSV import and export
 - A chapter's own outline: its beats and scene titles, **Generate scenes** planning the chapter's scenes from the story bible, the scenes listed in the panel with an editable title and beat, and the editable scene rows above the editor
-- A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text
+- A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text as each scene lands
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing
 - Prose prompts that say what to do: the point of view written out as its rule, the writer's own voice read from the scene, six rules for the passage, and the rules restated immediately before the beat
 - The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the scene plan, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place

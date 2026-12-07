@@ -16,15 +16,24 @@ const statusText = async page => (await page.locator(STATUS).textContent()).trim
 
 // Replace the AI with prose named after the beat it was given, and keep every
 // prompt and call the draft makes. A call made while window.__hang is set waits
-// for the abort instead of answering, so a draft can be cancelled mid-scene.
+// for the abort instead of answering, so a draft can be cancelled mid-scene. A
+// call made while window.__gate is set waits for window.__release, so what the
+// chapter box holds between two scenes can be read.
 const stubDraft = page => page.evaluate(() => {
     window.__prompts = [];
     window.__calls = [];
     window.__hang = false;
+    window.__gate = false;
+    window.__release = null;
     window.Generation.streamGeneration = async (prompt, emit, app, options = {}) => {
         const user = prompt.messages.find(message => message.role === 'user').content;
         window.__prompts.push(user);
         window.__calls.push({ task: options.task, maxTokens: options.maxTokens });
+        if (window.__gate) {
+            await new Promise(resolve => {
+                window.__release = () => { window.__release = null; resolve(); };
+            });
+        }
         if (window.__hang) {
             await new Promise(resolve => options.signal.addEventListener('abort', resolve, { once: true }));
             options.signal.throwIfAborted();
@@ -252,5 +261,49 @@ run(async page => {
     assert.equal(await page.locator(CANCEL).isVisible(), false, 'and Cancel goes away again');
     assert.equal(await page.locator(DRAFT).isDisabled(), false, 'the button is ready to try again');
 
-    console.log('Chapter draft: the plan, the prompts and the scene-by-scene write passed.');
+    // The chapter comes together in one place: as each scene lands, the chapter's
+    // own text takes it, so the box fills scene by scene in one window rather than
+    // being overwritten scene by scene or left empty until the last one.
+    const filling = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const made = await window.__test.seedChapter(app.currentProject.id, 'Filling chapter');
+        const one = await window.__test.seedScene(app.currentProject.id, made.id, 'Fill one');
+        const two = await window.__test.seedScene(app.currentProject.id, made.id, 'Fill two');
+        await db.scenes.update(one.id, { summary: 'The kettle boils' });
+        await db.scenes.update(two.id, { summary: 'The door opens' });
+        await app.loadChapters();
+        await app.loadScene(one.id);
+        await app.openChapterSummary(made.id);
+        window.__hang = false;
+        window.__gate = true;
+        return made.id;
+    });
+    await page.waitForSelector('.summary-panel.open .sheet-fields');
+    const chapterBox = () => page.locator('.chapter-text').inputValue();
+    // The chapter box holds what the chapter is at that moment, and the draft is
+    // held at the gate waiting for its next scene.
+    const waitForBoxAtGate = value => page.waitForFunction(wanted =>
+        (document.querySelector('.chapter-text') || {}).value === wanted
+        && typeof window.__release === 'function', value);
+    const waitForBox = value => page.waitForFunction(wanted =>
+        (document.querySelector('.chapter-text') || {}).value === wanted, value);
+    await page.locator(DRAFT).click();
+    await page.waitForFunction(() => typeof window.__release === 'function');
+    assert.equal(await chapterBox(), '', 'the chapter box is empty before the first scene lands');
+    await page.evaluate(() => window.__release());
+    await waitForBoxAtGate('Prose for The kettle boils.');
+    assert.equal(await chapterBox(), 'Prose for The kettle boils.',
+        'the chapter box takes the first scene as soon as it lands');
+    await page.evaluate(() => window.__release());
+    await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === false);
+    await waitForBox('Prose for The kettle boils.\n\nProse for The door opens.');
+    assert.equal(await chapterBox(), 'Prose for The kettle boils.\n\nProse for The door opens.',
+        'and each scene after it joins the one before, so the chapter is written in order');
+    assert.equal(await page.evaluate(async id => (await db.chapters.get(id)).text, filling),
+        'Prose for The kettle boils.\n\nProse for The door opens.',
+        'the growing chapter is saved as it goes, so a draft stopped partway keeps what it wrote');
+    await page.evaluate(() => { window.__gate = false; });
+
+    console.log('Chapter draft: the plan, the prompts, the scene-by-scene write and the ' +
+        'chapter filling as it goes passed.');
 });

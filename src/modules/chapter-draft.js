@@ -133,6 +133,26 @@
         }
     }
 
+    // The chapter as one piece of prose from the scenes up to a point, in the
+    // order it tells them. Called as each scene lands, so the chapter box holds
+    // the chapter so far rather than nothing until the last scene is written.
+    function assembled(entries, upTo) {
+        return entries.slice(0, upTo).map(entry => entry.text.trim()).filter(Boolean).join('\n\n');
+    }
+
+    // Keep the chapter's own text in view while a draft fills it. With a plan of
+    // several scenes the box sits under them in the strip, and a chapter that grows
+    // where the writer cannot see it is no better than one that arrives at the end.
+    // Scrolled by the box's own overflow rather than the page, so nothing else moves.
+    function showChapterText() {
+        const body = document.querySelector('.chapter-scene-strip-body');
+        const box = document.querySelector('.chapter-text');
+        if (!body || !box) return;
+        const room = body.getBoundingClientRect();
+        const held = box.getBoundingClientRect();
+        if (held.bottom > room.bottom) body.scrollTop += held.bottom - room.bottom + 8;
+    }
+
     // The chapter's own text, assembled from the scenes it was written from. It
     // is what the chapter box under the scene rows holds, and what the writer
     // edits from there on: the scenes keep their own prose either way.
@@ -290,13 +310,20 @@
                 entry.text = prose.trim();
                 written += (written ? '\n\n' : '') + entry.text;
                 done++;
+                // The chapter box takes what the chapter is now, scene by scene, so
+                // the chapter comes together in one place as it is written rather
+                // than appearing whole at the end or leaving only the last scene on
+                // the page. A draft the writer stops keeps what it got this far.
+                await saveChapterText(app, chapter, assembled(entries, position));
+                showChapterText();
                 setStatus(app, `Wrote scene ${done} of ${write.length} in "${title}"`, 'info');
             }
 
             // The chapter as one piece of prose, from the scenes it was written
-            // from, in the order it tells them.
-            await saveChapterText(app, chapter,
-                entries.map(entry => entry.text.trim()).filter(Boolean).join('\n\n'));
+            // from, in the order it tells them: this takes in the scenes after the
+            // last one written, which already held prose of their own.
+            await saveChapterText(app, chapter, assembled(entries, entries.length));
+            showChapterText();
 
             const message = `Wrote ${count(done, 'scene', 'scenes')} in "${title}"`;
             setStatus(app, message, 'success', 8000);
