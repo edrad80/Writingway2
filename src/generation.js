@@ -44,6 +44,16 @@
         return typeof mechanism === 'function' ? mechanism(who) : '';
     }
 
+    // The {{ name }} parts a scene generator prompt asks for, so the app can tell
+    // which of its own blocks the prompt is carrying itself.
+    function namesIn(promptText) {
+        const names = new Set();
+        const pattern = /\{\{\s*([a-z_]+)\s*\}\}/g;
+        let match;
+        while ((match = pattern.exec(String(promptText || ''))) !== null) names.add(match[1]);
+        return names;
+    }
+
     function buildPrompt(beat, sceneContext, options = {}) {
         const defaults = instr();
         const povName = (options.povCharacter && options.povCharacter.trim()) ? options.povCharacter.trim() : 'the protagonist';
@@ -60,11 +70,10 @@
                 .replace(/\{tense\}/gi, tenseText)
                 .replace(/\{pov\}/gi, povText);
         } else {
-            // Default system prompt. The length is asked for once, in the request
-            // itself, rather than in two places that could disagree.
-            systemPrompt = `${defaults.PROSE_ROLE}\n\n${povSentence}\n\n${defaults.PROSE_VOICE}\n\n` +
-                `${defaults.PROSE_RULES_HEADING}\n` +
-                (defaults.PROSE_RULES || []).map(rule => `- ${rule}`).join('\n');
+            // The scene generator's own line, with the point of view under it: the
+            // scene generator prompt itself goes out as the request, so the point of
+            // view is the one part of it that changes with the scene.
+            systemPrompt = `${defaults.SCENE_SYSTEM}\n\n${povSentence}`;
         }
 
         let contextText = '';
@@ -96,17 +105,29 @@
             bibleText = `\n\n${options.bibleText.trim()}`;
         }
 
-        // If a prose prompt template is provided, include it before the BEAT so the model can use it.
-        // When `options.preview === true` we avoid adding explicit debug markers so the preview is cleaner.
-        let proseTemplateText = '';
-        if (options.prosePrompt && typeof options.prosePrompt === 'string' && options.prosePrompt.trim()) {
-            if (options.preview) {
-                proseTemplateText = `\n\n${options.prosePrompt.trim()}`;
-            } else {
-                // Add explicit markers to make the template visible during debugging/inspection
-                proseTemplateText = `\n\n--- PROMPT TEMPLATE START ---\n${options.prosePrompt.trim()}\n--- PROMPT TEMPLATE END ---`;
-            }
-        }
+        // Strip mention markup while preserving titles in beat instructions
+        const cleanedBeat = String(beat || '')
+            .replace(/@\[([^\]]+)\]/g, '$1')
+            .replace(/#\[([^\]]+)\]/g, '$1')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        // The scene generator prompt: the writer's own text when they picked one
+        // from the Prompts panel, and the app's own otherwise. It goes out word for
+        // word, with the material each {{ name }} asks for dropped into its place,
+        // and a part it names is then not sent again as a block of its own.
+        const sceneTemplate = ((options.prosePrompt && typeof options.prosePrompt === 'string')
+            ? options.prosePrompt.trim() : '') || defaults.SCENE_PROMPT || '';
+        const sceneValues = {
+            highlighted_text: cleanedBeat,
+            preceding_text: String(sceneContext || '').trim(),
+            synopsis: storyText.trim(),
+            characters: String(options.castText || '').trim(),
+            worldbuilding: String(options.worldText || '').trim()
+        };
+        const named = namesIn(sceneTemplate);
+        const sceneText = sceneTemplate.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (whole, name) =>
+            (Object.prototype.hasOwnProperty.call(sceneValues, name) ? sceneValues[name] : whole));
 
         // If compendium entries are provided, include them as references before the BEAT.
         let compendiumText = '';
@@ -146,10 +167,9 @@
         // over its budget: the request itself is never touched.
         const blocks = [{ role: 'system', label: 'System prompt', text: systemPrompt }];
         for (const part of [
-            { label: 'Current scene', text: contextText },
+            { label: 'Current scene', text: named.has('preceding_text') ? '' : contextText },
             { label: 'The chapter so far', text: chapterText, trimmable: true },
-            { label: 'Prose prompt', text: proseTemplateText },
-            { label: 'Story details', text: storyText },
+            { label: 'Story details', text: named.has('synopsis') ? '' : storyText },
             { label: 'Story bible', text: bibleText },
             { label: 'Compendium references', text: compendiumText, trimmable: true },
             { label: 'Previous scenes', text: sceneSummariesText, trimmable: true }
@@ -157,19 +177,10 @@
             if (part.text) blocks.push({ role: 'user', ...part });
         }
 
-        // Strip mention markup while preserving titles in beat instructions
-        let cleanedBeat = beat;
-        // Preserve @[Title] compendium titles
-        cleanedBeat = cleanedBeat.replace(/@\[([^\]]+)\]/g, '$1');
-        // Preserve #[Title] scene titles
-        cleanedBeat = cleanedBeat.replace(/#\[([^\]]+)\]/g, '$1');
-        // Clean up extra whitespace
-        cleanedBeat = cleanedBeat.replace(/\s+/g, ' ').trim();
-
-        // The rules again, immediately before the beat: the prose prompt, the story
-        // details and the references all sit between the system prompt and the
-        // request, so this is the last thing read before the beat itself. It is part
-        // of the request, so it is never given up to fit a budget.
+        // Where the passage sits in its chapter, and whether it opens the scene or
+        // continues it. This is the last of the app's own lines, right before the
+        // scene generator prompt, and part of the request, so it is never given up
+        // to fit a budget.
         const place = options.scenePosition && defaults.passagePlace
             ? `${defaults.passagePlace(options.scenePosition.index, options.scenePosition.total,
                 options.chapterTitle)}\n`
@@ -182,14 +193,14 @@
                 `${defaults.PASSAGE_STAY}\n${place}${opening}`
         });
 
-        // A chapter draft asks for a scene's worth of prose; a single beat asks
-        // for the next couple of paragraphs.
+        // The scene generator prompt itself, with the request at its end: the
+        // writer's own words, and the one place the length is asked for.
         const closing = options.wordTarget > 0
             ? defaults.closingScene(options.wordTarget)
             : defaults.CLOSING_PARAGRAPHS;
         blocks.push({
-            role: 'user', label: 'The beat',
-            text: `\n\n${defaults.BEAT_LABEL}\n${cleanedBeat}\n\n${closing}`
+            role: 'user', label: 'Scene prompt',
+            text: `\n\n${sceneText}\n\n${closing}`
         });
 
         // The budget is only reported, and context only given up, when the module
@@ -828,11 +839,20 @@
             app.resolveCompendiumEntriesFromBeat(beat), app.resolveSceneSummariesFromBeat(beat)
         ]);
         // The bible this passage has to keep to: the cast, the world, and the plan
-        // the outline gave the chapter being written. See src/modules/story-bible.js.
-        const bibleText = window.StoryBible && typeof window.StoryBible.promptText === 'function'
-            ? await window.StoryBible.promptText(app, {
+        // the outline gave the chapter being written. A scene generator prompt that
+        // asks for the cast or the world by {{ }} carries it itself, so what is left
+        // as a block of its own is only what the prompt did not take. See
+        // src/modules/story-bible.js.
+        const scenePromptText = ((prose && typeof prose.text === 'string') ? prose.text.trim() : '')
+            || (window.Instructions || {}).SCENE_PROMPT || '';
+        const taken = [...namesIn(scenePromptText)];
+        const bible = (window.StoryBible && typeof window.StoryBible.bibleParts === 'function')
+            ? await window.StoryBible.bibleParts(app, {
                 chapter: extra.chapter || null, fields: extra.chapterFields || null
             })
+            : null;
+        const bibleText = bible && window.StoryBible.bibleText
+            ? window.StoryBible.bibleText(bible, taken)
             : '';
         const compendium = new Map([...panel.compendiumEntries, ...entries].map(entry => [entry.id, entry]));
         // Explicit full-scene context takes precedence over a mention's summary.
@@ -853,8 +873,11 @@
                 ? window.StoryDetails.contextText(window.StoryDetails.values(app))
                 : '',
             // The bible the passage has to keep to: the cast, the world, and this
-            // chapter's own plan.
+            // chapter's own plan. The cast and the world are also passed on their own
+            // for a scene generator prompt that asks for them by name.
             bibleText,
+            castText: bible ? bible.cast : '',
+            worldText: bible ? bible.world : '',
             chapterSoFar: extra.chapterSoFar || '',
             wordTarget: extra.wordTarget || 0,
             // Where this scene sits in its chapter, when a chapter draft is writing

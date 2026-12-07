@@ -430,21 +430,22 @@
     }
 
     /**
-     * The story bible as a prose prompt carries it: the cast, the world, and the
-     * instructions the outline gave the chapter being written. A writer who built a
-     * bible expects the prose to keep to it, so this rides with every scene and
-     * every beat rather than waiting to be mentioned in one.
+     * The story bible as its parts: the cast, the world, and the instructions the
+     * outline gave the chapter being written. A writer who built a bible expects the
+     * prose to keep to it, so this rides with every scene and every beat rather than
+     * waiting to be mentioned in one. It is handed over in parts so a scene generator
+     * prompt that asks for the cast or the world by name can carry it itself.
      * @param {Object} app - Alpine app instance
      * @param {{ chapter?: Object, fields?: Object, plan?: boolean }} [options] - the
      *  chapter being drafted and its outline fields, when the caller holds them;
      *  `plan: false` for a caller that wants the story's settled facts alone, such
      *  as the workshop chat, which is a conversation rather than a passage to be
      *  written to a plan
-     * @returns {Promise<string>} - The block, or '' when the project has no cast,
-     *  no world and no chapter plan
+     * @returns {Promise<{cast: string, world: string, plan: string}>} - Each part,
+     *  or an empty string for the parts the project does not have
      */
-    async function promptText(app, options = {}) {
-        if (!app || !app.currentProject) return '';
+    async function bibleParts(app, options = {}) {
+        if (!app || !app.currentProject) return { cast: '', world: '', plan: '' };
         let entries = [];
         try {
             entries = await db.compendium.where('projectId').equals(app.currentProject.id).toArray();
@@ -462,18 +463,46 @@
         const plan = chapter && csv && planned
             ? csv.buildOutlineBlock(fields, await beatsOfChapter(app, chapter, fields))
             : '';
+        const title = text(chapter && chapter.title);
 
-        const parts = [];
-        if (characters.length) parts.push(`CAST:\n${characters.map(bibleLine).join('\n')}`);
-        if (world.length) parts.push(`WORLD:\n${world.map(bibleLine).join('\n')}`);
-        if (plan) {
-            const title = text(chapter && chapter.title);
-            parts.push(`THE CHAPTER BEING WRITTEN${title ? ` ("${title}")` : ''}, whose plan this ` +
-                `passage serves:\n${plan}`);
-        }
-        if (!parts.length) return '';
+        return {
+            cast: characters.length ? `CAST:\n${characters.map(bibleLine).join('\n')}` : '',
+            world: world.length ? `WORLD:\n${world.map(bibleLine).join('\n')}` : '',
+            plan: plan ? `THE CHAPTER BEING WRITTEN${title ? ` ("${title}")` : ''}, whose plan this ` +
+                `passage serves:\n${plan}` : ''
+        };
+    }
+
+    /**
+     * The block a passage carries: the parts a scene generator prompt did not take
+     * for itself, under the heading that says what they are. A plan on its own is
+     * the chapter's block rather than a story bible.
+     * @param {{cast: string, world: string, plan: string}} parts - From bibleParts
+     * @param {string[]} [skip] - 'characters' and 'worldbuilding' when the prompt
+     *  that is being sent carries them itself
+     * @returns {string} - The block, or '' when there is nothing left to send
+     */
+    function bibleText(parts, skip = []) {
+        const kept = [];
+        if (parts.cast && !skip.includes('characters')) kept.push(parts.cast);
+        if (parts.world && !skip.includes('worldbuilding')) kept.push(parts.world);
+        if (parts.plan) kept.push(parts.plan);
+        if (!kept.length) return '';
+        const body = kept.join('\n\n');
+        if (skip.includes('characters') && skip.includes('worldbuilding')) return body;
         return 'THE STORY BIBLE (what this story has already settled: keep these names and facts, and ' +
-            `do not contradict them):\n${parts.join('\n\n')}`;
+            `do not contradict them):\n${body}`;
+    }
+
+    /**
+     * The story bible as a prose prompt carries it, whole (see bibleParts above).
+     * @param {Object} app - Alpine app instance
+     * @param {{ chapter?: Object, fields?: Object, plan?: boolean, skip?: string[] }} [options]
+     * @returns {Promise<string>} - The block, or '' when the project has no cast,
+     *  no world and no chapter plan
+     */
+    async function promptText(app, options = {}) {
+        return bibleText(await bibleParts(app, options), options.skip || []);
     }
 
     // ------------------------------------------------------------------- run
@@ -668,7 +697,9 @@
         ready,
         buildPrompt,
         contextLines,
-        // The bible as every prose prompt carries it (see promptText above)
+        // The bible in parts, and the block every prose prompt carries (see above)
+        bibleParts,
+        bibleText,
         promptText,
         bibleLine,
         readBlocks,

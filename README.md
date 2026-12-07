@@ -848,46 +848,37 @@ the matches, replacing, and the scene that is saved against the scene that is no
 
 ## How the prose steps are asked
 
-The default prose prompt (used whenever the project has no custom system prompt for this category)
-sets the role, states the point of view as the rule it means, points the model at the writer's own
-voice, and lists the rules for the passage:
+The scene generator is a prompt of the writer's own, and it is the request: the app sends it word for
+word, with the material it asks for dropped into its `{{ }}` names. Its system half is one line — *you
+are a helpful writing assistant that will follow the directions of the user* — and under it goes the
+point of view, which is the part that changes with the scene:
 
 - **The point of view is written out, not just named.** `close third` becomes *stay inside Clara: the
   scene holds only what Clara can see, hear, feel, think and remember, and never another character's
   thoughts*; `1st person` becomes *Clara tells it in their own voice*; `3rd person omniscient` opens any
   character's thoughts, and `2nd person` addresses the reader as the character. The label the writer
   chose still rides along, so both are in the prompt.
-- **The voice comes from the prose already in the scene**, which is where a model can actually read it:
-  match sentence length, how dialogue is punctuated, how formal the words are, and do not reach for a
-  fancier word than the scene already uses.
-- **Eleven rules, each naming the mechanism rather than the quality.** The first five are how the scene
-  generator handles the scene's own material. A beat that explicitly references dialogue is built out
-  at length: a long, natural back-and-forth, the characters' personalities showing in informal,
-  colloquial speech, with the interruptions, the talking over each other and the reactive banter real
-  conversation has, and the narration kept to what carries the exchange. Every character keeps their
-  own voice in it, wanting what they want and using the words they would actually use. A beat that
-  names no dialogue is written as both, narration as the frame and dialogue where the moment calls for
-  it. Where the story describes a body, the description stays brief and physical — size, shape and
-  motion, tied to how the character moves and worked into an action or a gesture rather than stopping
-  the passage for it, striking rather than ornate. And a character's age or a plus-sized body is
-  described with the same allure as anything else the point-of-view character notices. The other six
-  are the craft rules: open on something the point-of-view character can see, hear or feel; stay
-  inside the beat and end on a concrete action or image, not a summary, an aftermath or a moral; vary
-  sentence length; describe only what this character would notice; make who is speaking clear from
-  action and voice rather than adverbs on the dialogue tag; and say what a thing is rather than
-  reaching for *not just X, but Y*.
+- **Five names the app fills from the story on file**, so the prompt carries the material rather than
+  pointing at it: `{{ highlighted_text }}` is the beat being written, `{{ preceding_text }}` the prose
+  already in the scene, `{{ synopsis }}` the project's story details (synopsis, genre, style, style
+  examples and banned words), and `{{ characters }}` and `{{ worldbuilding }}` the cast and the world
+  from the story bible. A part the prompt names is not also sent as a block of its own, so nothing
+  arrives twice, and a name the app does not know is left in the text as the writer wrote it.
+- **The chapter's plan still rides with it**, as a block of its own: it is what the passage is written
+  to, and the prompt has no name for it.
 - **The length is asked for once**, in the request itself (`Write about 500 words:`), so no two
   instructions can disagree about it.
 
-The rules are repeated in a part of its own, `How to write this passage`, as the last thing before the
-beat. That part is the request rather than reference material, so it is never given up to fit a
-budget, and it is one of the rows the prompt preview shows. It also says whether to open an empty
-scene or continue the one being written, and never to repeat the last line.
+What the app adds itself is `How to write this passage`, and it is the last of the app's own lines
+before the prompt: which scene of which chapter this is, `This is scene 2 of 5 in "First chapter". The
+chapter is not finished after this scene: leave its question open.`, whether to open an empty scene or
+continue the one being written, and never to repeat the last line. It is the request rather than
+reference material, so it is never given up to fit a budget, and it is one of the rows the prompt
+preview shows.
 
-A chapter draft says where it is in the chapter as well: `This is scene 2 of 5 in "First chapter". The
-chapter is not finished after this scene: leave its question open.` A custom prose prompt replaces the
-system half only — the role, the voice note and the rules — and the restated block still goes out, so a
-writer who wants different craft rules writes them into their own prompt.
+A writer who wants different instructions saves a prompt of their own and picks it for the scene: its
+text takes the place of the scene generator prompt and its system message takes the place of the one
+line above, and the `{{ }}` names are filled in it the same way.
 
 Scene and chapter summaries work the same way. A saved summary prompt is the instruction when the
 writer picks one (or has only one), and the app has an instruction of its own for a project that has
@@ -897,7 +888,8 @@ steps as context, so it says what happens rather than how it is said. With no AI
 call fails, the summary box falls back to the scene's own first two sentences and a chapter to its
 scene summaries.
 
-`tests/gen-buildPrompt.js` covers the system prompt, the restated block, the chapter position line and
+`tests/gen-buildPrompt.js` covers the scene generator prompt and the names the app fills in it, the
+system half and the point of view, the restated block, the chapter position line, the trim order and
 the summary instructions, `tests/ui-summary.js` covers the built-in summary instruction, a saved
 prompt, the fallback and saving, and `tests/ui-chapter-draft.js` covers what each drafted scene is
 asked for.
@@ -905,7 +897,8 @@ asked for.
 ## The app's own wording, in one place
 
 Every step the app asks the model for has a default instruction, and they all live in one module,
-`src/modules/instructions.js`: the prose prompt's role, voice note and rules, the point-of-view
+`src/modules/instructions.js`: the scene generator prompt and the line its system half opens with, the
+point-of-view
 mechanisms, the restated passage block and the length line, the scene and chapter summaries, the scene
 plan, the workshop chat prompt, the draft feedback prompt, the story bible's standing rule, and
 the rewrite styles. A feature keeps what is its own — which parts a prompt carries, the order they go
@@ -989,10 +982,10 @@ The preview panel shows the size against the budget, a row per part of the promp
 in words, its estimated tokens and its share of the whole, which prose prompt was resolved, and the
 text exactly as the model receives it, system prompt first. **Copy** takes the whole prompt.
 
-The parts are split into the request — the system prompt, the scene being written, the prose prompt,
-the story details, the story bible, how to write this passage and the beat, none of which the app will
-ever give up — and the reference material: previous scenes, compendium references, and the chapter
-written so far.
+The parts are split into the request — the system prompt, the scene being written, the story details,
+the story bible, how to write this passage and the scene generator prompt that carries them, none of
+which the app will ever give up — and the reference material: previous scenes, compendium references,
+and the chapter written so far.
 **Scene Options → Generation Settings** holds a **Prompt budget** and **Trim context to fit the
 budget**. With trimming
 on, reference material is given up in that order — previous scenes first, then compendium references,
@@ -1202,7 +1195,7 @@ What is working now:
 - Opening a chapter from its name in the sidebar: the chapter's scenes and its own text with no scene open, and the open scene's editor in place of the chapter's text, so the same prose is never in two boxes at once
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text as each scene lands
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing
-- Prose prompts that say what to do: the point of view written out as its rule, the writer's own voice read from the scene, six rules for the passage, and the rules restated immediately before the beat
+- The scene generator is a prompt of the writer's own: it goes out word for word, with the beat, the scene so far, the synopsis, the cast and the world dropped into its `{{ }}` names, and the point of view written out as its rule above it
 - The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the scene plan, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
 - A workshop chat prompt that talks like a story consultant rather than a supportive assistant, and a labelled block of story material that is reference rather than a request
 - A story bible system prompt that says why the format is the format, and block steps told to keep the notes' names and details and invent only what the story needs

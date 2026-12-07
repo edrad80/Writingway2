@@ -65,7 +65,7 @@ run(async page => {
     assert.equal(fitted.fits, true, 'the default budget takes this prompt');
     assert.equal(fitted.trimmed, false, 'so nothing was given up');
     assert.deepEqual(fitted.blocks.map(block => block.label), [
-        'System prompt', 'Compendium references', 'How to write this passage', 'The beat'
+        'System prompt', 'Compendium references', 'How to write this passage', 'Scene prompt'
     ], 'the parts of the prompt are named in the order they are sent');
 
     // A budget the prompt cannot fit is called out beside the beat. It sits above
@@ -102,8 +102,8 @@ run(async page => {
     assert.equal(trimmed.raw, over.raw, 'the prompt is the same size before anything is dropped');
     assert.ok(trimmed.tokens < 900, 'giving up the references brings it under the budget');
     assert.deepEqual(trimmed.dropped, ['Compendium references']);
-    assert.equal(trimmed.blocks.find(block => block.label === 'The beat').included, true,
-        'the beat itself is never given up');
+    assert.equal(trimmed.blocks.find(block => block.label === 'Scene prompt').included, true,
+        'the scene generator prompt itself is never given up');
     assert.equal(await tone(page), 'prompt-size-trimmed');
     assert.ok((await page.locator(SIZE).textContent()).includes('within the 900-token budget'));
 
@@ -124,7 +124,7 @@ run(async page => {
     const reference = rows.find(row => row[0] === 'Compendium references');
     assert.deepEqual([reference[1], reference[5]], ['reference', 'left out'],
         'the reference material that was given up is shown as left out');
-    const beat = rows.find(row => row[0] === 'The beat');
+    const beat = rows.find(row => row[0] === 'Scene prompt');
     assert.deepEqual([beat[1], beat[5]], ['request', 'sent']);
     assert.ok(Number(reference[2].replace(/,/g, '')) > 400, 'and what each part costs in words');
     assert.ok((await page.locator(`${MODAL} tfoot`).textContent()).includes('budget 900 tokens'));

@@ -18,49 +18,66 @@
 (function () {
     const INSTRUCTIONS = {
         // ------------------------------------------------------------- prose
-        // The default prose prompt, which is the scene generator: who the model is,
-        // then the point of view, then the voice to carry and the rules for the
-        // passage -- dialogue at length when the beat names it, and the body
-        // described in passing when the story reaches for it. The length is asked
-        // for once, in the request itself, so no two instructions can disagree
-        // about it.
-        PROSE_ROLE: "You are the author's co-writer on this story. You draft one passage at a time, " +
-            'and you answer with prose alone: no headings, no notes, no explanation.',
+        // The scene generator, as the writer wrote it. It goes out word for word,
+        // with the material it asks for dropped into its {{ }} names by
+        // src/generation.js: the beat, the prose already in the scene, the story
+        // details, the cast and the world. The point of view is the one part that
+        // changes with the scene, so it is sent above the prompt rather than inside
+        // it, and a prompt that names a part replaces the app's own block for it.
+        SCENE_SYSTEM: 'You are a helpful writing assistant that will follow the directions of the user.',
 
-        PROSE_VOICE: "Carry the author's voice from the prose already in this scene: match how long " +
-            'their sentences run, how they punctuate dialogue, and how formal their words are. Do not ' +
-            'reach for a fancier word than the scene already uses.',
-
-        PROSE_RULES_HEADING: 'How to write the passage:',
-
-        PROSE_RULES: [
-            // What the scene generator is pointed at: a beat that names dialogue is
-            // written as dialogue, at length, and one that names none is written as
-            // both, in whatever the moment needs.
-            "When the beat explicitly references dialogue, build the exchange out at length: a long, " +
-                "natural back-and-forth, the characters' personalities showing in informal, colloquial " +
-                'speech, with the interruptions, the talking over each other and the reactive banter ' +
-                'real conversation has. Keep the narration around it to what carries the exchange.',
-            'Give each character their own voice in it: what they want in this scene, how they have ' +
-                'spoken before, and the words they would actually use. Idiom and a conversational ' +
-                'rhythm count for more here than correct speech.',
-            'Where the beat names no dialogue, use both: narration as the frame and dialogue where the ' +
-                "moment calls for it, with brief narration or the character's own inner context between " +
-                'the lines.',
-            'Where the story describes a body, keep it brief and physical: size, shape and motion. Tie ' +
-                'a simile or a metaphor to how the character moves, and work it into an action or a ' +
-                'gesture rather than stopping the passage for it. Striking, not ornate.',
-            "Where the story mentions a character's age or a plus-sized body, describe it with the " +
-                'same allure as anything else the point-of-view character notices.',
-            'Open on something the point-of-view character can see, hear or feel.',
-            'Stay inside the beat. End where the beat ends, on a concrete action or image, not a ' +
-                'summary, an aftermath or a moral.',
-            'Vary sentence length. Favour concrete nouns and strong verbs.',
-            'Describe only what this character would notice, and only as much as the moment needs.',
-            'Make who is speaking clear from what they do and how they talk, rather than from adverbs ' +
-                'on the dialogue tag.',
-            'Say what a thing is, rather than reaching for a construction like "not just X, but Y".'
-        ],
+        SCENE_PROMPT: [
+            'As a creative writing expert, Generate a scene which will generate novelistic prose ' +
+                'based on the provided instructions.. determine whether the beat explicitly ' +
+                'references dialogue. If so, explicitly references dialogue, then expand it by ' +
+                'developing a long, natural, and dynamic verbal exchange that reflects the ' +
+                'characters’ personalities through informal, colloquial language—including natural ' +
+                'interruptions, overlapping remarks, and reactive banter that mimics real ' +
+                'conversation. If instructions does not explicitly mention dialogue, feel free to ' +
+                'use a balanced approach that may include dialogue along with brief narration or ' +
+                'internal context as needed. Provide succinct anatomical descriptions centered on ' +
+                'size, shape, and motion. Use concise similes and metaphors that tie anatomical ' +
+                'details directly to character movement. Integrate these details directly and ' +
+                'naturally into actions and gestures without resorting to overly ornate language. ' +
+                'Ensure each description is brief, striking, and enhances the narrative’s dynamic ' +
+                'flow. include alluring descriptions of aging and of the plus-sized attributes when ' +
+                'mentioned.',
+            'a mix of narration and dialogue as contextually',
+            'Scene Instructions: {{ highlighted_text }}',
+            '',
+            '- If Preceding Text is provided, integrate its details to ensure the new content ' +
+                'maintains consistency and continuity with the established narrative.',
+            '- If Preceding Text is not provided or is empty, solely rely on the Synopsis to guide ' +
+                'your writing.',
+            '- In either case, ensure that the characters, setting, tone, and plot progress logically.',
+            '- Use creativity to produce the next segment of the narrative in a coherent and engaging way.',
+            '',
+            'Preceding Text:',
+            '{{ preceding_text }}',
+            '',
+            'Synopsis:',
+            '{{ synopsis }}',
+            '',
+            'Characters:',
+            '{{ characters }}',
+            '',
+            'Worldbuilding info:',
+            '{{ worldbuilding }}',
+            '',
+            'writing style:',
+            'Ensure that:',
+            '• When dialogue is explicitly referenced, the response includes abundant, extended dialogue.',
+            "• The dialogue consistently reflects each character's personality, motivations, and " +
+                'established voice.',
+            '• Informal expressions, idiomatic language, and conversational nuances are used to create ' +
+                'a realistic and engaging dialogue.',
+            '• Minimal narration is used primarily to support and contextualize the dialogue, keeping ' +
+                'the focus on extended exchanges when required by the beat.',
+            '',
+            'Follow these guidelines so that any instruction explicitly referencing dialogue triggers ' +
+                'a full-fledged expansion of conversation, while other instructions allow for a mix of ' +
+                'narration and dialogue as contextually'
+        ].join('\n'),
 
         // How a point of view narrows what the model may show, written as the rule
         // the model acts on rather than as the label the menu shows. A label on its
@@ -88,7 +105,6 @@
             (title ? ` in "${title}"` : '') +
             '. The chapter is not finished after this scene: leave its question open.',
 
-        BEAT_LABEL: 'BEAT TO EXPAND:',
         CLOSING_PARAGRAPHS: 'Write the next 2-3 paragraphs:',
         closingScene: words => `Write about ${words} words:`,
 

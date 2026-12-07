@@ -38,7 +38,7 @@ const stubDraft = page => page.evaluate(() => {
             await new Promise(resolve => options.signal.addEventListener('abort', resolve, { once: true }));
             options.signal.throwIfAborted();
         }
-        const beat = (user.match(/BEAT TO EXPAND:\n([\s\S]*?)\n\n/) || [])[1] || 'the beat';
+        const beat = (user.match(/Scene Instructions: ([^\n]+)/) || [])[1] || 'the beat';
         const answer = `Prose for ${beat}.`;
         for (const piece of answer.match(/[\s\S]{1,16}/g) || []) {
             options.signal?.throwIfAborted();
@@ -174,10 +174,12 @@ run(async page => {
     }
     assert.ok(asked[0].includes('This is scene 2 of 5 in "First chapter".'),
         'the first scene written is the second of the chapter\'s five');
-    assert.ok(asked[0].includes('\n\nBEAT TO EXPAND:\nSecond scene\n\n'),
+    assert.ok(asked[0].includes('\nScene Instructions: Second scene\n'),
         'the first scene written is the first one without prose');
-    assert.ok(!asked[0].includes('CURRENT SCENE SO FAR:'),
-        'the empty scene is not sent as the scene so far');
+    // The scene generator prompt asks for the prose already in the scene; this one
+    // has none, so nothing stands under the name.
+    assert.ok(asked[0].includes('Preceding Text:\n\n\nSynopsis:'),
+        'the empty scene carries no prose under the name the prompt asks for it by');
     assert.ok(asked[0].includes('THE CHAPTER SO FAR:\nManuscript.'),
         'and it is written after the prose the chapter already had');
     assert.ok(asked[1].includes('Prose for Second scene.'), 'the next scene sees the one just written');
