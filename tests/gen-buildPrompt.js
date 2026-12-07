@@ -19,8 +19,8 @@ function checkBeat(input, expected, options = {}) {
         // 'Scene Instructions: {{ highlighted_text }}'.
         const block = '\nScene Instructions: ' + expected + '\n';
         assert.ok(user.includes(block), 'Incorrect beat: ' + input);
-        assert.ok(user.endsWith('\n\nWrite the next 2-3 paragraphs:'),
-            'and the request to write closes the prompt');
+        assert.ok(user.trim().endsWith('narration and dialogue as contextually'),
+            'and the scene generator prompt is the last thing sent');
         assert.ok(prompt.asString().includes(block));
         for (const entry of options.compendiumEntries || []) {
             assert.ok(user.includes('-- ' + entry.title + ' --\n' + entry.body + '\n'));
@@ -60,46 +60,35 @@ async function run() {
         ['She grabs her coat.', 'She grabs her coat.']
     ]) checkBeat(input, expected);
 
-    // A project's story details ride along, before the beat.
+    // A project's story details ride along, in the place the prompt asks for them.
     checkBeat('She grabs her coat.', 'She grabs her coat.', {
         storyText: 'STORY DETAILS:\nGenre: crime\nStyle: spare'
     });
 
-    // A chapter draft asks for a scene's worth of prose, and sends the chapter
-    // written so far so the scene keeps the thread.
+    // A chapter draft sends the chapter written so far so the scene keeps the
+    // thread, and the app writes no line of its own around the prompt.
     const sized = buildPrompt('She counts the accounts twice.', 'Clara is already at the desk.', {
         povCharacter: 'Clara', pov: 'close third', tense: 'past',
-        wordTarget: 500, chapterSoFar: 'The bell rang at midnight.',
+        chapterSoFar: 'The bell rang at midnight.',
         storyText: 'STORY DETAILS:\nGenre: crime\nStyle: spare'
     });
     const sizedUser = sized.messages[1].content;
     assert.ok(sizedUser.includes('\nScene Instructions: She counts the accounts twice.\n'),
         'the beat goes where the scene generator prompt asks for it');
-    assert.ok(sizedUser.endsWith('\n\nWrite about 500 words:'),
-        'a word target replaces the 2-3 paragraph close');
-    assert.ok(!sizedUser.includes('Write the next 2-3 paragraphs:'), 'and the old close is gone');
+    assert.ok(sizedUser.trim().endsWith('narration and dialogue as contextually'),
+        'and the prompt is the last thing sent, with nothing of the app\'s under it');
+    assert.ok(!sizedUser.includes('HOW TO WRITE THIS PASSAGE'),
+        'so nothing restates the rules, and nothing says where the scene sits');
+    assert.ok(!sizedUser.includes('Write about') && !sizedUser.includes('Write the next'),
+        'and no word count is asked for');
     assert.ok(sized.messages[0].content.startsWith('You are a helpful writing assistant'),
         'the system half is the scene generator prompt\'s own line');
     assert.ok(sized.messages[0].content.includes('Stay inside Clara: the scene holds only what Clara can see'),
         'with the point of view under it, which is the part that changes with the scene');
-    assert.ok(!/\d+ words/.test(sized.messages[0].content),
-        'the length is asked for once, in the request itself');
-    assert.ok(sizedUser.includes('\n\nHOW TO WRITE THIS PASSAGE:\nPoint of view: Clara, past tense, close third.'),
-        'and where the passage sits is restated before it');
-    assert.ok(sizedUser.indexOf('HOW TO WRITE THIS PASSAGE') < sizedUser.indexOf('Scene Instructions:'),
-        'so the last thing read before the beat is where it sits');
     assert.ok(sizedUser.includes('\n\nTHE CHAPTER SO FAR:\nThe bell rang at midnight.'),
-        'the chapter written so far rides along');
+        'the chapter written so far rides along, as reference material');
     assert.ok(sizedUser.includes('\n\nPreceding Text:\nClara is already at the desk.\n'),
         'and the scene the writer is in rides in the prompt, under the name it asks for it by');
-    assert.ok(buildPrompt('One beat.', '', {}).messages[1].content
-        .includes('The scene has no prose in it yet: open it.'),
-        'a beat on an empty scene is told to open it');
-    assert.ok(buildPrompt('One beat.', 'Alice sat by the window.', {}).messages[1].content
-        .includes('Continue from the last line of the scene, without repeating it.'),
-        'and a beat on a scene with prose in it is told to continue');
-    assert.ok(buildPrompt('One beat.', '', {}).messages[1].content.endsWith('Write the next 2-3 paragraphs:'),
-        'a single beat with no word target still closes the old way');
 
     const foo = { id: 'foo', title: 'Foo', body: 'Foo is a knight.' };
     const bar = { id: 'bar', title: 'Bar', body: 'Bar is a mage.' };
@@ -179,11 +168,10 @@ async function run() {
     const broken = buildPrompt('Let @[Foo] attack @[Bar].', 'Alice sat by the window.', {
         povCharacter: 'Alice', pov: '1st person', tense: 'present',
         compendiumEntries, sceneSummaries, storyText: 'STORY DETAILS:\nGenre: crime',
-        chapterSoFar: 'The bell rang at midnight.', wordTarget: 500
+        chapterSoFar: 'The bell rang at midnight.'
     });
     assert.deepEqual(Array.from(broken.blocks, block => block.label), [
-        'System prompt', 'The chapter so far', 'Compendium references', 'Previous scenes',
-        'How to write this passage', 'Scene prompt'
+        'System prompt', 'The chapter so far', 'Compendium references', 'Previous scenes', 'Scene prompt'
     ], 'the parts are named and ordered as they are sent');
     assert.equal(broken.blocks[0].role, 'system');
     assert.ok(broken.blocks.slice(1).every(block => block.role === 'user'));
@@ -232,15 +220,16 @@ async function run() {
     assert.ok(sent.includes('STORY DETAILS:\nGenre: crime'), 'the story details stay');
     assert.ok(sent.includes('\nScene Instructions: She grabs her coat.\n'),
         'the beat rides in the scene generator prompt');
-    assert.ok(sent.endsWith('\n\nWrite the next 2-3 paragraphs:'),
-        'and the request that closes it is still the last thing sent');
+    assert.ok(sent.trim().endsWith('narration and dialogue as contextually'),
+        'and the scene generator prompt is still the last thing sent');
     assert.ok(trimmed.messages[0].content.includes('1st person'), 'the system prompt is never touched');
     assert.equal(trimmed.blocks.filter(block => block.included === false).length, 3,
         'the parts that were given up are marked as not sent');
     assert.equal(trimmed.budget.rawTokens, over.budget.rawTokens, 'the cost before trimming is still reported');
 
-    // The story bible goes with every passage: the cast, the world, and the plan of
-    // the chapter being written. The text is built by src/modules/story-bible.js.
+    // The story bible goes with a passage whose scene generator prompt leaves the
+    // cast and the world to the app: the cast, the world, and the plan of the chapter
+    // being written. The text is built by src/modules/story-bible.js.
     const bibleText = 'THE STORY BIBLE (what this story has already settled: keep these names and ' +
         'facts, and do not contradict them):\nCAST:\n- Mira Vance — A harbour pilot who cannot swim.' +
         '\n\nTHE CHAPTER BEING WRITTEN ("Twelve Accounts"), whose plan this passage serves:\n' +
@@ -250,8 +239,8 @@ async function run() {
         storyText: 'STORY DETAILS:\nGenre: crime', bibleText
     });
     assert.deepEqual(Array.from(withBible.blocks, block => block.label), [
-        'System prompt', 'Story bible', 'How to write this passage', 'Scene prompt'
-    ], 'the bible sits where the scene generator prompt does not ask for it itself');
+        'System prompt', 'Story bible', 'Scene prompt'
+    ], 'the bible is a block of its own when the prompt does not ask for the cast and the world');
     assert.ok(withBible.messages[1].content.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.'),
         'and it reaches the prompt whole');
     assert.ok(withBible.messages[1].content.includes('Beats: Mira counts the books; Thorne arrives'),
@@ -271,15 +260,18 @@ async function run() {
     const small = buildPrompt('A beat.', '', { budget: 1200 });
     assert.equal(small.budget.limit, 1200);
 
-    // A chapter draft is told where it is in the chapter, so that it does not
-    // finish the chapter off in its third scene.
-    const positioned = buildPrompt('She counts the accounts twice.', '', {
-        povCharacter: 'Clara', pov: 'close third', tense: 'past', wordTarget: 500,
-        scenePosition: { index: 3, total: 7 }, chapterTitle: 'The Drowned Bell'
+    // The app writes no line of its own around the prompt: what it knows goes into
+    // the prompt's own {{ }} names, and the prompt alone is the request.
+    const carried = buildPrompt('She counts the accounts twice.', '', {
+        povCharacter: 'Clara', pov: 'close third', tense: 'past',
+        storyText: 'STORY DETAILS:\nGenre: crime',
+        castText: 'CAST:\n- Clara', worldText: 'WORLD:\n- The Drowned Bell'
     });
-    assert.ok(positioned.messages[1].content.includes('This is scene 3 of 7 in "The Drowned Bell". ' +
-        'The chapter is not finished after this scene: leave its question open.'),
-        'a chapter draft is told which scene of the chapter it is writing');
+    assert.deepEqual(Array.from(carried.blocks, block => block.label),
+        ['System prompt', 'Scene prompt']);
+    assert.ok(carried.messages[1].content.includes('CAST:\n- Clara') &&
+        carried.messages[1].content.includes('WORLD:\n- The Drowned Bell'),
+        'and the material it names is in the prompt');
 
     // The summary the app asks for when the writer has saved no summary prompt
     // of their own (src/generation.js).

@@ -97,9 +97,8 @@
         }
 
         // The story bible: the cast, the world and the plan of the chapter being
-        // written. It goes with every passage, so a scene keeps to what the story
-        // has settled whether or not the beat names anything. The text is built by
-        // src/modules/story-bible.js.
+        // written, as far as the scene generator prompt does not carry them itself.
+        // The text is built by src/modules/story-bible.js.
         let bibleText = '';
         if (options.bibleText && typeof options.bibleText === 'string' && options.bibleText.trim()) {
             bibleText = `\n\n${options.bibleText.trim()}`;
@@ -177,30 +176,11 @@
             if (part.text) blocks.push({ role: 'user', ...part });
         }
 
-        // Where the passage sits in its chapter, and whether it opens the scene or
-        // continues it. This is the last of the app's own lines, right before the
-        // scene generator prompt, and part of the request, so it is never given up
-        // to fit a budget.
-        const place = options.scenePosition && defaults.passagePlace
-            ? `${defaults.passagePlace(options.scenePosition.index, options.scenePosition.total,
-                options.chapterTitle)}\n`
-            : '';
-        // A scene with no prose in it is opened rather than continued.
-        const opening = !String(sceneContext || '').trim() ? defaults.PASSAGE_OPEN : defaults.PASSAGE_CONTINUE;
-        blocks.push({
-            role: 'user', label: 'How to write this passage',
-            text: `\n\n${defaults.PASSAGE_LABEL}\n${povSentence}\n` +
-                `${defaults.PASSAGE_STAY}\n${place}${opening}`
-        });
-
-        // The scene generator prompt itself, with the request at its end: the
-        // writer's own words, and the one place the length is asked for.
-        const closing = options.wordTarget > 0
-            ? defaults.closingScene(options.wordTarget)
-            : defaults.CLOSING_PARAGRAPHS;
+        // The scene generator prompt, and nothing else: the app writes no line of its
+        // own around it, so the request to write is the prompt's own.
         blocks.push({
             role: 'user', label: 'Scene prompt',
-            text: `\n\n${sceneText}\n\n${closing}`
+            text: `\n\n${sceneText}`
         });
 
         // The budget is only reported, and context only given up, when the module
@@ -823,11 +803,9 @@
      * @param {string} content - The prose already written for this scene
      * @param {boolean} [preview] - Build the prompt as the preview panel shows it
      * @param {Object} [extra] - chapterSoFar (the chapter's prose before this
-     *  scene), wordTarget (the words a whole scene should run to), task (the
-     *  feature whose model the prompt budget follows), scenePosition with
-     *  chapterTitle (which scene of how many the chapter draft is on), and
+     *  scene), task (the feature whose model the prompt budget follows), and
      *  chapter with chapterFields (the chapter's own plan from the outline, which
-     *  every passage keeps to)
+     *  rides with a prompt that does not carry the story's cast and world itself)
      * @returns {Promise<Object>} - The prompt, with `blocks` (every part of it, in
      *  order), `budget` (the size report), `budgetInfo` (the number it was sized
      *  against and where that number came from) and `proseInfo` (which prose
@@ -840,9 +818,9 @@
         ]);
         // The bible this passage has to keep to: the cast, the world, and the plan
         // the outline gave the chapter being written. A scene generator prompt that
-        // asks for the cast or the world by {{ }} carries it itself, so what is left
-        // as a block of its own is only what the prompt did not take. See
-        // src/modules/story-bible.js.
+        // asks for the cast or the world by {{ }} carries it itself, so the block
+        // holds only what the prompt did not take, and nothing at all when it took
+        // both. See src/modules/story-bible.js.
         const scenePromptText = ((prose && typeof prose.text === 'string') ? prose.text.trim() : '')
             || (window.Instructions || {}).SCENE_PROMPT || '';
         const taken = [...namesIn(scenePromptText)];
@@ -879,11 +857,6 @@
             castText: bible ? bible.cast : '',
             worldText: bible ? bible.world : '',
             chapterSoFar: extra.chapterSoFar || '',
-            wordTarget: extra.wordTarget || 0,
-            // Where this scene sits in its chapter, when a chapter draft is writing
-            // it, so the prompt can say that the chapter is not finished here.
-            scenePosition: extra.scenePosition || null,
-            chapterTitle: extra.chapterTitle || '',
             // What the writer allows a prompt to run to, and whether context may be
             // given up to stay inside it. See src/modules/context-budget.js.
             budget: budgetInfo.tokens,

@@ -371,21 +371,15 @@ run(async page => {
             app, chapter, app.currentScene.id, chapter.fields || {});
         return prompt.messages.find(message => message.role === 'user').content;
     });
-    assert.ok(passage.includes('THE CHAPTER BEING WRITTEN'),
-        'the bible rides with the passage: the chapter\'s plan as a block of its own, and the cast and ' +
-        'the world where the scene generator prompt asks for them');
     assert.ok(passage.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.\n' +
         '- Thorne — The man the town believes drowned.'), 'with the cast on file, one line each');
     assert.ok(passage.includes('WORLD:\n- The Bell Docks (places) — Where the town keeps its boats.'),
         'and the world, in the half each element belongs to');
-    assert.ok(passage.includes('THE CHAPTER BEING WRITTEN ("1 - Twelve Accounts")'),
-        'and the chapter the scene is in');
-    assert.ok(passage.includes('Beats: Open on the bet, already live; Clara counts the accounts twice; ' +
-        'she checks the news and there is nothing.'), 'whose plan the outline wrote');
-    assert.ok(passage.includes('Length and POV reminder: ~3,500 words, close third, past tense, ' +
-        'only scenes Mira is in.'), 'including how long the chapter runs');
-    assert.ok(!passage.includes('BEAT TO EXPAND:'),
-        'the beat rides in the scene generator prompt itself rather than under a heading of the app\'s');
+    assert.ok(!passage.includes('THE STORY BIBLE') && !passage.includes('THE CHAPTER BEING WRITTEN'),
+        'and no block of the app\'s beside it: a prompt that carries the cast and the world has the ' +
+        'story in it, and the app writes nothing of its own under the prompt');
+    assert.ok(!passage.includes('BEAT TO EXPAND:') && !passage.includes('HOW TO WRITE THIS PASSAGE'),
+        'so the beat rides in the prompt itself rather than under a heading of the app\'s');
 
     // The rest of the story bible steps are driven from their pages again.
     await openCompendium(page, 'story');

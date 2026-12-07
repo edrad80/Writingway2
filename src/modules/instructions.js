@@ -92,21 +92,10 @@
                 "feel, think and remember, and never another character's thoughts."
         },
 
-        // The rules again, immediately before the beat. The prose prompt, the story
-        // details and the references all sit between the system prompt and the
-        // request, so this is the last thing the model reads before the beat itself.
-        PASSAGE_LABEL: 'HOW TO WRITE THIS PASSAGE:',
-        PASSAGE_STAY: 'Stay inside the beat, and end on a concrete action or image.',
-        PASSAGE_OPEN: 'The scene has no prose in it yet: open it.',
-        PASSAGE_CONTINUE: 'Continue from the last line of the scene, without repeating it.',
-        // Which scene of which chapter this is, so a chapter draft leaves the
-        // chapter's question open instead of closing it early.
-        passagePlace: (index, total, title) => `This is scene ${index} of ${total}` +
-            (title ? ` in "${title}"` : '') +
-            '. The chapter is not finished after this scene: leave its question open.',
-
-        CLOSING_PARAGRAPHS: 'Write the next 2-3 paragraphs:',
-        closingScene: words => `Write about ${words} words:`,
+        // The passage is asked for by the scene generator prompt itself, so the app
+        // writes no line of its own under it: no restated rules, no word count, and
+        // nothing saying where the scene sits in its chapter. A writer who wants one
+        // of those writes it into their prompt.
 
         // ----------------------------------------------------------- summaries
         // A summary is read back as context by the prose steps, so it says what

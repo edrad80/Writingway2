@@ -175,20 +175,13 @@
         const entries = await readScenes(app, chapter);
         const at = entries.findIndex(entry => entry.scene.id === sceneId);
         if (at === -1) return null;
-        const chapterPlan = plan(chapter, fields);
-        const perScene = chapterPlan.targetWords > 0 && entries.length
-            ? Math.max(1, Math.round(chapterPlan.targetWords / entries.length))
-            : SCENE_WORDS;
         const before = entries.slice(0, at)
             .map(entry => entry.text.trim()).filter(Boolean).join('\n\n');
         return window.Generation.buildBeatPrompt(app, beatOf(entries[at].scene), '', false, {
             chapterSoFar: soFar(before),
-            wordTarget: perScene,
             // The chapter draft is its own feature, with its own provider and
             // model, so its prompts follow that model's window.
             task: 'drafting',
-            scenePosition: { index: at + 1, total: entries.length },
-            chapterTitle: text(chapter.title) || 'this chapter',
             chapter,
             chapterFields: fields && Object.keys(fields).length ? fields : (chapter.fields || {})
         });
@@ -270,14 +263,9 @@
                 setStatus(app, `Writing "${title}"… scene ${done + 1} of ${write.length} (${wordCount(perScene)} words)`);
                 const prompt = await window.Generation.buildBeatPrompt(app, beat, '', false, {
                     chapterSoFar: soFar(written),
-                    wordTarget: perScene,
                     // The chapter draft is its own feature, with its own provider and
                     // model, so its prompts follow that model's window.
                     task: 'drafting',
-                    // Which scene of the chapter this is, so the prompt can say that
-                    // the chapter is not finished here.
-                    scenePosition: { index: position, total: entries.length },
-                    chapterTitle: title,
                     // The chapter's plan from the bible, so every scene it writes
                     // serves what the outline gave this chapter.
                     chapter,

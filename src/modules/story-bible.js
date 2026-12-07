@@ -475,23 +475,29 @@
 
     /**
      * The block a passage carries: the parts a scene generator prompt did not take
-     * for itself, under the heading that says what they are. A plan on its own is
-     * the chapter's block rather than a story bible.
+     * for itself, under the heading that says what they are. A plan on its own is the
+     * chapter's block rather than a story bible, so it goes without the heading. A
+     * prompt that has taken both the cast and the world has the story's settled facts
+     * in it already, and the plan it would be left with is a note about the passage
+     * rather than the bible, so nothing of the block is sent.
      * @param {{cast: string, world: string, plan: string}} parts - From bibleParts
      * @param {string[]} [skip] - 'characters' and 'worldbuilding' when the prompt
      *  that is being sent carries them itself
      * @returns {string} - The block, or '' when there is nothing left to send
      */
     function bibleText(parts, skip = []) {
+        if (skip.includes('characters') && skip.includes('worldbuilding')) return '';
         const kept = [];
         if (parts.cast && !skip.includes('characters')) kept.push(parts.cast);
         if (parts.world && !skip.includes('worldbuilding')) kept.push(parts.world);
+        const settled = kept.length > 0;
         if (parts.plan) kept.push(parts.plan);
         if (!kept.length) return '';
         const body = kept.join('\n\n');
-        if (skip.includes('characters') && skip.includes('worldbuilding')) return body;
-        return 'THE STORY BIBLE (what this story has already settled: keep these names and facts, and ' +
-            `do not contradict them):\n${body}`;
+        return settled
+            ? 'THE STORY BIBLE (what this story has already settled: keep these names and facts, and ' +
+                `do not contradict them):\n${body}`
+            : body;
     }
 
     /**

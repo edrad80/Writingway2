@@ -75,7 +75,7 @@ It gives you:
   A panel that reads the scene on screen, or its whole chapter, against a checklist of eight things — pacing, point of view, continuity, voice, dialogue, clarity, the opening and the tension — and streams back notes that quote the prose they are about. A pass takes a set of them in one click, an optional note says what the writer was trying for, and nothing is rewritten.
 
 - Story bible generation
-  Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted. The bible then rides with the writing: the cast, the world and the chapter's own plan go out with every passage, every set of scenes a chapter is planned into, every scene a chapter draft writes, every rewrite and every read of a draft, and the cast and the world go with every workshop chat message.
+  Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted. The bible then rides with the writing: the cast, the world and the chapter's own plan go out with every passage whose scene generator prompt does not ask for them by name, every set of scenes a chapter is planned into, every rewrite and every read of a draft, and the cast and the world go with every workshop chat message.
 
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
@@ -451,7 +451,7 @@ Nothing is deleted, and every step asks before it adds anything. **Cancel** stop
 is still running, and the line under the step says what is happening: what was added, that nothing
 was added, or why the answer could not be read. The line is on whichever page the step is on.
 
-### The story bible in every passage
+### The story bible with the writing
 
 A bible is only worth building if the prose keeps to it, so once a project has one it goes out with the
 writing rather than waiting to be mentioned:
@@ -459,16 +459,21 @@ writing rather than waiting to be mentioned:
 - **Every scene the app writes from a beat** carries it: `THE STORY BIBLE (what this story has already
   settled: keep these names and facts, and do not contradict them)`, then `CAST:` with one line per
   character, then `WORLD:` with one line per place, item or piece of lore, each naming the half it
-  belongs to. A project with no cast, no world and no outline adds nothing.
+  belongs to. A project with no cast, no world and no outline adds nothing, and a scene generator
+  prompt that asks for the cast and the world by `{{ }}` name carries them itself, so what is left in
+  the block is the parts that prompt did not name (see [How the prose steps are
+  asked](#how-the-prose-steps-are-asked)).
 - **The scenes a chapter is planned into** are asked for against it as well, so a plan names this
   story's people and places and puts the chapter's beats to work rather than inventing new ones.
 - **The chapter the scene is in** comes with it, as `THE CHAPTER BEING WRITTEN ("1 - Twelve
   Accounts"), whose plan this passage serves`: the outline's own sections, which are the goal and
   obstacle (with its constraint), the beats, the information released, what the POV character believes
   at the end, the closing image or hook, and the length and POV reminder. A chapter whose beats live on
-  its scenes, as a generated outline's do, has them read from those scenes in order.
-- **A chapter draft** writes every scene to that same plan, so the fourth scene still serves the
-  chapter the outline described, and the cast on file rides with it as well.
+  its scenes, as a generated outline's do, has them read from those scenes in order. The plan travels
+  in the same block as the cast and the world, so a scene generator prompt that takes both of those
+  takes the plan with them.
+- **A chapter draft** builds each scene's prompt the way a single scene's is built, from the prose the
+  scenes before it hold, so the fourth scene keeps the thread the first three made.
 - **A rewrite** of a passage is sent with the bible ahead of the instruction, so a passage rewritten
   to be tighter, or to show rather than tell, still keeps the names and facts the story has settled
   and still serves the plan of the chapter it sits in.
@@ -488,8 +493,8 @@ dropped first.
 wants the settled facts without a plan, an entry with nothing but a name, and a project with no bible
 at all. `tests/gen-buildPrompt.js` covers where it sits in a prompt and that a prompt over its budget
 gives up everything else first, `tests/ui-story-bible.js` covers the steps on the pages that hold
-them, the outline page's rows and their saving, and the bible riding with the chapter draft's
-prompt, a read of a draft and a workshop message, `tests/ui-chapter-draft.js` covers every scene of a chapter
+them, the outline page's rows and their saving, the cast and the world a scene prompt carries by name,
+the plan a read of a draft carries, and a workshop message, `tests/ui-chapter-draft.js` covers every scene of a chapter
 draft, `tests/ui-rewrite.js` covers the rewrite, `tests/ui-draft-feedback.js` covers the notes, and
 `tests/unit-scene-planner.js` covers the prompt that plans a chapter's scenes.
 
@@ -763,11 +768,12 @@ of "~3,500 words" is shared out between the chapter's scenes, so a chapter of se
 words each. Scenes that already hold prose are left exactly as they are: the draft fills in the empty
 ones around them, and a second press with nothing left to write says so rather than rewriting anything.
 
-Each scene is written with the chapter so far ahead of it, so scene two knows what scene one did, and
-with the chapter's own plan from the outline — its goal and obstacle, its beats, its length and POV
-reminder — so every scene serves the chapter the bible described. The cast and the world on file ride
-with it too, the way they do with the chapters it was planned into (see [The story bible in every
-passage](#the-story-bible-in-every-passage)).
+Each scene is written with the chapter so far ahead of it, so scene two knows what scene one did. The
+cast and the world on file go into the prompt's own `{{ }}` names, the way they do with the scenes a
+chapter is planned into (see [The story bible with the
+writing](#the-story-bible-with-the-writing)), and the chapter's own plan from the outline — its goal
+and obstacle, its beats, its length and POV reminder — rides with a scene generator prompt that leaves
+the cast or the world to the app.
 Prompts change as the chapter grows, and it is the tail of the chapter that rides along, so a long
 chapter does not send itself whole. The prose lands in the scene itself, the way a scene written by
 hand does, and the strip above the editor marks the scene being written and shows each scene's new
@@ -864,17 +870,20 @@ point of view, which is the part that changes with the scene:
   examples and banned words), and `{{ characters }}` and `{{ worldbuilding }}` the cast and the world
   from the story bible. A part the prompt names is not also sent as a block of its own, so nothing
   arrives twice, and a name the app does not know is left in the text as the writer wrote it.
-- **The chapter's plan still rides with it**, as a block of its own: it is what the passage is written
-  to, and the prompt has no name for it.
-- **The length is asked for once**, in the request itself (`Write about 500 words:`), so no two
-  instructions can disagree about it.
 
-What the app adds itself is `How to write this passage`, and it is the last of the app's own lines
-before the prompt: which scene of which chapter this is, `This is scene 2 of 5 in "First chapter". The
-chapter is not finished after this scene: leave its question open.`, whether to open an empty scene or
-continue the one being written, and never to repeat the last line. It is the request rather than
-reference material, so it is never given up to fit a budget, and it is one of the rows the prompt
-preview shows.
+The app writes no line of its own under the prompt: no restated rules, no word count, and nothing
+saying where the scene sits in its chapter. What it adds is reference material, which is the writer's
+to choose: the scenes the beat mentions with `#`, the compendium entries it names with `@`, and, for a
+chapter draft, the chapter written so far. That material is the first thing given up when a prompt is
+over its budget. Everything else about the prompt is the writer's, so the passage runs to whatever
+their prompt asks for.
+
+A prompt that carries the cast and the world — `{{ characters }}` and `{{ worldbuilding }}` — has the
+story's settled facts in it already, so the story bible is not also sent as a block of its own: it goes
+that way only for a prompt that leaves the cast or the world out, and then it holds just the parts the
+prompt did not name. The chapter's own plan, when an outline gave the chapter one, travels in that
+block, so a prompt that names both the cast and the world is written to no plan the app adds; the plan
+still rides with a read of the draft and a rewrite either way.
 
 A writer who wants different instructions saves a prompt of their own and picks it for the scene: its
 text takes the place of the scene generator prompt and its system message takes the place of the one
@@ -889,8 +898,7 @@ call fails, the summary box falls back to the scene's own first two sentences an
 scene summaries.
 
 `tests/gen-buildPrompt.js` covers the scene generator prompt and the names the app fills in it, the
-system half and the point of view, the restated block, the chapter position line, the trim order and
-the summary instructions, `tests/ui-summary.js` covers the built-in summary instruction, a saved
+system half and the point of view, the trim order and the summary instructions, `tests/ui-summary.js` covers the built-in summary instruction, a saved
 prompt, the fallback and saving, and `tests/ui-chapter-draft.js` covers what each drafted scene is
 asked for.
 
@@ -899,7 +907,7 @@ asked for.
 Every step the app asks the model for has a default instruction, and they all live in one module,
 `src/modules/instructions.js`: the scene generator prompt and the line its system half opens with, the
 point-of-view
-mechanisms, the restated passage block and the length line, the scene and chapter summaries, the scene
+mechanisms, the scene and chapter summaries, the scene
 plan, the workshop chat prompt, the draft feedback prompt, the story bible's standing rule, and
 the rewrite styles. A feature keeps what is its own — which parts a prompt carries, the order they go
 in, how an answer is read back — and takes the words from there. The point is that the app's own voice
@@ -983,7 +991,7 @@ in words, its estimated tokens and its share of the whole, which prose prompt wa
 text exactly as the model receives it, system prompt first. **Copy** takes the whole prompt.
 
 The parts are split into the request — the system prompt, the scene being written, the story details,
-the story bible, how to write this passage and the scene generator prompt that carries them, none of
+the story bible and the scene generator prompt that closes them, none of
 which the app will ever give up — and the reference material: previous scenes, compendium references,
 and the chapter written so far.
 **Scene Options → Generation Settings** holds a **Prompt budget** and **Trim context to fit the
@@ -1045,7 +1053,7 @@ panel holds, a scene already included on its own or through its chapter, a selec
 the beat, and an entry marked always in context are all left out. The list stops at six suggestions and
 is worked out only while the panel is open.
 
-The cast and the world are in every prompt already ([see above](#the-story-bible-in-every-passage)), so
+The cast and the world are in every prompt already ([see above](#the-story-bible-with-the-writing)), so
 a suggestion is not what tells the model that an entry exists: including one adds the entry's whole
 sheet — every field the Compendium holds — where the bible carries its name and summary alone.
 
@@ -1211,7 +1219,7 @@ What is working now:
 - Braindump, story synopsis, genre, style, style examples and banned words, and their place in the prompt context
 - Rewrite with named styles: Tighter, More descriptive and Show, don't tell, each saying how long its answer should run, a custom instruction, the saved prompts, the prompt the modal will send, the marked changes before accepting, and Retry
 - Find and replace in the open scene: match case, whole word, Prev and Next, Replace and Replace all, each one saved
-- Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them, and the bible riding with the writing afterwards: the cast, the world and the chapter's own plan in every passage, every set of scenes a chapter is planned into, every scene a chapter draft writes, every rewrite and every read of a draft, and the cast and the world in every workshop chat message
+- Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them, and the bible riding with the writing afterwards: the cast, the world and the chapter's own plan in every passage whose scene generator prompt does not ask for them by name, every set of scenes a chapter is planned into, every rewrite and every read of a draft, and the cast and the world in every workshop chat message
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

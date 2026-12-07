@@ -308,6 +308,25 @@ test('the chapter being written carries its own plan, so a passage serves it', a
         'the caller passes none');
 });
 
+test('a prompt that carries the cast and the world is sent none of the bible', async () => {
+    withCompendium([MIRA, BELL], [CHAPTER]);
+    const app = appOf({ currentScene: { id: 's1', chapterId: 'ch1' } });
+    assert.equal(await bible.promptText(app, { skip: ['characters', 'worldbuilding'] }), '',
+        'the prompt has the story\'s settled facts in it, and the plan would be a note rather than the bible');
+    const worldLeft = await bible.promptText(app, { skip: ['characters'] });
+    assert.ok(worldLeft.startsWith('THE STORY BIBLE'),
+        'a prompt that names one of them still gets the other');
+    assert.ok(worldLeft.includes('- The Drowned Bell (places)'), 'the part it did not name');
+    assert.ok(!worldLeft.includes('Mira Vance'), 'and not the part it did');
+
+    // With nothing of the cast and the world to send, the plan is the chapter's own
+    // block: it goes without the heading that names a story bible.
+    withCompendium([], [CHAPTER]);
+    const planAlone = await bible.promptText(app, { skip: ['characters'] });
+    assert.ok(planAlone.startsWith('THE CHAPTER BEING WRITTEN ("Twelve Accounts"), whose plan'),
+        `the plan goes on its own (${planAlone.slice(0, 40)})`);
+});
+
 test('a caller that wants only what the story has settled leaves the plan out', async () => {
     withCompendium([MIRA, BELL], [CHAPTER]);
     const app = appOf({ currentScene: { id: 's1', chapterId: 'ch1' } });

@@ -65,7 +65,7 @@ run(async page => {
     assert.equal(fitted.fits, true, 'the default budget takes this prompt');
     assert.equal(fitted.trimmed, false, 'so nothing was given up');
     assert.deepEqual(fitted.blocks.map(block => block.label), [
-        'System prompt', 'Compendium references', 'How to write this passage', 'Scene prompt'
+        'System prompt', 'Compendium references', 'Scene prompt'
     ], 'the parts of the prompt are named in the order they are sent');
 
     // A budget the prompt cannot fit is called out beside the beat. It sits above
@@ -133,8 +133,10 @@ run(async page => {
     assert.ok(shown.startsWith('SYSTEM:\n'), 'the text starts with the system prompt');
     assert.ok(shown.includes('USER:\n'), 'and then what the writer asked for');
     assert.ok(shown.includes('Sable counts the accounts twice.'), 'the beat is in it');
-    assert.ok(shown.includes('This is scene 1 of 2 in "First chapter".'),
-        'the prompt says which scene of the chapter it is writing');
+    assert.ok(shown.includes('Scene Instructions: Sable counts the accounts twice.'),
+        'the prompt carries the beat where it asks for it');
+    assert.ok(shown.trimEnd().endsWith('narration and dialogue as contextually'),
+        'and the app writes nothing of its own under the prompt');
     assert.ok(!shown.includes('Sable Sable'), 'and the reference material that was given up is not');
 
     // Copy hands the prompt over as one piece of text.

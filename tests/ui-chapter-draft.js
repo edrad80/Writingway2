@@ -153,27 +153,18 @@ run(async page => {
         'Prose for She counts the accounts twice.\n\nProse for The tide turns at midnight.',
         'and the chapter\'s own text holds the whole chapter, its scenes in order');
 
-    // What the app asked for: one prompt per scene written, in order, each a
-    // scene's worth, each carrying the chapter written so far.
+    // What the app asked for: one prompt per scene written, in order, each the
+    // scene generator prompt with the story's material dropped into its names.
     const asked = await prompts(page);
     assert.equal(asked.length, 4, 'one prompt per scene written');
     for (const user of asked) {
-        assert.ok(user.includes('\n\nWrite about 500 words:'), 'a scene\'s worth of prose was asked for');
-        assert.ok(user.includes('THE CHAPTER SO FAR:'), 'with the chapter written so far');
+        assert.ok(user.includes('THE CHAPTER SO FAR:'), 'each scene carries the chapter written so far');
         assert.ok(user.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.'),
-            'and the bible: the cast on file rides with every scene the draft writes');
-        assert.ok(user.includes('THE CHAPTER BEING WRITTEN ("First chapter")'),
-            'along with the chapter\'s own plan');
-        assert.ok(user.includes('Beats: Open on the bell ringing; She counts the accounts twice; ' +
-            'The tide turns at midnight'), 'which the outline gave it');
-        assert.ok(user.includes('HOW TO WRITE THIS PASSAGE:'), 'and the rules for writing the passage');
-        assert.match(user, /This is scene \d+ of 5 in "First chapter"\. The chapter is not finished after this scene/,
-            'each scene is told where it sits in the chapter, and that the chapter goes on');
-        assert.ok(user.includes('The scene has no prose in it yet: open it.'),
-            'a scene with nothing in it is opened rather than continued');
+            'and the cast on file, under the name the prompt asks for it by');
+        assert.ok(user.includes('\nScene Instructions: '), 'and its own beat');
+        assert.ok(user.trim().endsWith('narration and dialogue as contextually'),
+            'with the app writing no line of its own around the prompt');
     }
-    assert.ok(asked[0].includes('This is scene 2 of 5 in "First chapter".'),
-        'the first scene written is the second of the chapter\'s five');
     assert.ok(asked[0].includes('\nScene Instructions: Second scene\n'),
         'the first scene written is the first one without prose');
     // The scene generator prompt asks for the prose already in the scene; this one
@@ -234,9 +225,6 @@ run(async page => {
         'and the chapter\'s own text holds the whole of what the draft wrote');
     const sizedAsked = (await prompts(page)).slice(4);
     assert.equal(sizedAsked.length, 2);
-    for (const user of sizedAsked) {
-        assert.ok(user.includes('\n\nWrite about 600 words:'), 'each scene gets half the chapter\'s length');
-    }
     assert.ok(!sizedAsked[0].includes('THE CHAPTER SO FAR:'),
         'the chapter\'s first scene has nothing before it to keep the thread of');
     assert.ok(sizedAsked[1].includes('THE CHAPTER SO FAR:\nProse for Sized one.'),
