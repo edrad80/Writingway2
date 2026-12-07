@@ -105,6 +105,62 @@ test('a refusal with nothing readable in it still says what happened', async () 
     });
 });
 
+// A model that has stopped taking a temperature refuses the request rather than
+// ignoring the parameter: Anthropic's Claude 5 line answers "`temperature` is
+// deprecated for this model." Asking again without it keeps the step running, and
+// remembering the refusal keeps it from paying a round trip every call.
+test('a model that refuses a temperature is asked again without one, and never with it again', async () => {
+    const bodies = [];
+    const generate = load(async (unused, request) => {
+        const body = JSON.parse(request.body);
+        bodies.push(body);
+        if (body.temperature !== undefined && bodies.length === 1) {
+            return Response.json({
+                type: 'error',
+                error: { type: 'invalid_request_error', message: '`temperature` is deprecated for this model.' }
+            }, { status: 400 });
+        }
+        return Response.json({ content: [{ type: 'text', text: 'Prose' }] });
+    });
+    const app = {
+        aiMode: 'api', aiProvider: 'anthropic', aiApiKey: 'private-key',
+        aiModel: 'claude-sonnet-5-5', temperature: 0.9
+    };
+
+    let output = '';
+    await generate('beat', token => { output += token; }, app);
+    assert.equal(output, 'Prose', 'the step runs once the temperature is left out');
+    assert.equal(bodies.length, 2, 'the request is asked a second time');
+    assert.equal(bodies[0].temperature, 0.9, 'the first ask carried the temperature the step asks at');
+    assert.ok(!('temperature' in bodies[1]), 'and the second carried none');
+    assert.equal(bodies[1].max_tokens, 300, 'with the rest of the request unchanged');
+
+    await generate('beat', () => {}, app);
+    assert.equal(bodies.length, 3, 'the model is not asked with a temperature again');
+    assert.ok(!('temperature' in bodies[2]), 'for the rest of the session');
+    assert.equal(bodies[2].max_tokens, 300, 'and the room asked for is unaffected');
+});
+
+test('a refusal that is not about the temperature is reported rather than asked again', async () => {
+    const opening = [
+        { error: { message: 'Your credit balance is too low.' },
+            expected: /Your credit balance is too low\. The generation request was refused \(HTTP 400\)/ },
+        { error: { message: 'temperature: Input should be less than or equal to 1' },
+            expected: /Temperature: Input should be less than or equal to 1/ }
+    ];
+    for (const { error, expected } of opening) {
+        const bodies = [];
+        const generate = load(async (unused, request) => {
+            bodies.push(JSON.parse(request.body));
+            return Response.json({ error }, { status: 400 });
+        });
+        await assert.rejects(generate('beat', () => {}, {
+            aiMode: 'api', aiProvider: 'anthropic', aiApiKey: 'private-key', aiModel: 'claude-sonnet-5-5'
+        }), expected);
+        assert.equal(bodies.length, 1, 'the request is made once');
+    }
+});
+
 test('cancellation reaches fetch and stops delivery of prose', async () => {
     const controller = new AbortController();
     const generate = load(async (_, request) => {

@@ -19,6 +19,16 @@
         deepseek: { reasoning_effort: 'none' }
     };
 
+    // Which models refuse a temperature, learned from the refusal itself. Asking a
+    // model that has deprecated the parameter is a 400 rather than a nudge to the
+    // provider's own default: Anthropic's Claude 5 line answers "`temperature` is
+    // deprecated for this model." The request is asked again without it, and it is
+    // left out for the rest of the session, so a provider replacing its models
+    // keeps working without a list of model names here to go stale.
+    const noTemperature = new Set();
+    const temperatureKey = (provider, model) => `${provider}:${model || 'default'}`;
+    const missesTemperature = said => /temperature/i.test(said) && /deprecat|not support|unsupported/i.test(said);
+
     // How a point of view narrows what the model may show, written as the rule the
     // model acts on rather than as the label the menu shows. A label on its own
     // ("close third") leaves the model to guess, and the guess is usually a looser,
@@ -383,6 +393,9 @@
 
         const temp = temperature || 0.8;
         const maxTok = maxTokens || 300;
+        // A model that reads a temperature uses the step's own; one that has said
+        // it does not take one is asked without it (see noTemperature above).
+        const takesTemperature = !useProviderDefaults && !noTemperature.has(temperatureKey(provider, model));
         const hosted = !!(app?.runtimeInfo?.hosted);
 
         // Check if user has explicitly forced non-streaming mode
@@ -422,7 +435,7 @@
             };
             // Only include temperature/max_tokens if not using provider defaults
             if (!useProviderDefaults) {
-                body.temperature = temp;
+                if (takesTemperature) body.temperature = temp;
                 body.max_tokens = maxTok;
             }
         } else if (provider === 'anthropic') {
@@ -440,7 +453,7 @@
             };
             // Only include temperature/max_tokens if not using provider defaults
             if (!useProviderDefaults) {
-                body.temperature = temp;
+                if (takesTemperature) body.temperature = temp;
                 body.max_tokens = maxTok;
             } else {
                 // Anthropic requires max_tokens to be set, use a high default
@@ -459,7 +472,7 @@
             };
             // Only include temperature/max_tokens if not using provider defaults
             if (!useProviderDefaults) {
-                body.temperature = temp;
+                if (takesTemperature) body.temperature = temp;
                 body.max_tokens = maxTok;
             }
         } else if (provider === 'google') {
@@ -472,10 +485,8 @@
             };
             // Only include generationConfig if not using provider defaults
             if (!useProviderDefaults) {
-                body.generationConfig = {
-                    temperature: temp,
-                    maxOutputTokens: maxTok
-                };
+                body.generationConfig = { maxOutputTokens: maxTok };
+                if (takesTemperature) body.generationConfig.temperature = temp;
             }
         } else if (provider === 'nanogpt') {
             // NanoGPT uses OpenAI-compatible API
@@ -493,7 +504,7 @@
             };
             // Only include temperature/max_tokens if not using provider defaults
             if (!useProviderDefaults) {
-                body.temperature = temp;
+                if (takesTemperature) body.temperature = temp;
                 body.max_tokens = maxTok;
             }
         } else if (provider === 'deepseek') {
@@ -510,7 +521,7 @@
             };
             // Only include temperature/max_tokens if not using provider defaults
             if (!useProviderDefaults) {
-                body.temperature = temp;
+                if (takesTemperature) body.temperature = temp;
                 body.max_tokens = maxTok;
             }
         } else if (provider === 'lmstudio') {
@@ -529,7 +540,7 @@
             };
             // Only include temperature/max_tokens if not using provider defaults
             if (!useProviderDefaults) {
-                body.temperature = temp;
+                if (takesTemperature) body.temperature = temp;
                 body.max_tokens = maxTok;
             }
         } else if (provider === 'custom') {
@@ -545,7 +556,7 @@
             };
             // Only include temperature/max_tokens if not using provider defaults
             if (!useProviderDefaults) {
-                body.temperature = temp;
+                if (takesTemperature) body.temperature = temp;
                 body.max_tokens = maxTok;
             }
         }
@@ -560,27 +571,44 @@
         // API keys never reach the browser. The provider list is shared with
         // src/modules/ai-settings.js (see the note at the top of api/ai.js).
         const hostedProviders = (window.AISettings && window.AISettings.HOSTED_PROVIDERS) || ['anthropic', 'deepseek'];
-        if (hosted && hostedProviders.includes(provider)) {
-            const response = await fetch('/api/ai', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ provider, body }),
-                signal
+        const routed = hosted && hostedProviders.includes(provider);
+
+        const send = async () => {
+            if (routed) {
+                return await fetch('/api/ai', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ provider, body }),
+                    signal
+                });
+            }
+            if (!url) throw new Error('Configure a generation endpoint in AI Settings');
+            const endpoint = new URL(url);
+            if (!['https:', 'http:'].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
+                throw new Error('Use an HTTP or HTTPS endpoint without credentials in the URL');
+            }
+            return await fetch(url, {
+                method: 'POST', headers, body: JSON.stringify(body), signal, redirect: 'error'
             });
-            // Anthropic and DeepSeek reply in different shapes; a provider added
-            // later picks whichever of the two readers matches its responses.
-            return readResponse(response, provider === 'anthropic' ? 'anthropic' : 'openai', onToken, signal);
+        };
+
+        let response = await send();
+        // A model that will not take the temperature says so in one refused
+        // request. Ask again without it, and remember, so the writer's step runs
+        // rather than failing on a parameter the model has moved past.
+        if (!response.ok && (body.temperature !== undefined || body.generationConfig?.temperature !== undefined)) {
+            if (missesTemperature(await refusalText(response))) {
+                noTemperature.add(temperatureKey(provider, model));
+                delete body.temperature;
+                if (body.generationConfig) delete body.generationConfig.temperature;
+                response = await send();
+            }
         }
 
-        if (!url) throw new Error('Configure a generation endpoint in AI Settings');
-        const endpoint = new URL(url);
-        if (!['https:', 'http:'].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
-            throw new Error('Use an HTTP or HTTPS endpoint without credentials in the URL');
-        }
-        const response = await fetch(url, {
-            method: 'POST', headers, body: JSON.stringify(body), signal, redirect: 'error'
-        });
-        return readResponse(response, provider, onToken, signal);
+        // Anthropic and DeepSeek reply in different shapes; a provider added later
+        // picks whichever of the two readers matches its responses.
+        return readResponse(response, routed ? (provider === 'anthropic' ? 'anthropic' : 'openai') : provider,
+            onToken, signal);
     }
 
     function responseParts(data, provider) {
@@ -617,16 +645,20 @@
         return saidSentence(data.error, depth + 1) || saidSentence(data.message, depth + 1);
     }
 
+    // What a refused request said, before the app adds a word of its own. Read from
+    // a clone, so whoever asked can still read the response itself.
+    async function refusalText(response) {
+        try {
+            return saidSentence(await response.clone().json());
+        } catch (e) {
+            return '';
+        }
+    }
+
     // Why a request failed, in words a writer can act on. Whatever the provider or
     // the proxy said is kept and the status only fills in what it did not.
     async function failureMessage(response) {
-        let detail = '';
-        try {
-            const data = await response.clone().json();
-            detail = saidSentence(data);
-        } catch (e) {
-            detail = '';
-        }
+        const detail = await refusalText(response);
         // The server's own sentence leads, since it names the provider that
         // refused; the advice that follows is the part it cannot know.
         const said = detail ? `${detail.replace(/^[a-z]/, letter => letter.toUpperCase())}` +

@@ -869,6 +869,12 @@ its row gives that feature a value of its own. The app-wide slider remains, and 
 step, which is what a writer reaching for it means. Nothing is sent at all when "Use model's default
 settings" is on.
 
+A model that has stopped taking a temperature is asked without one. Sending it anyway is a refused
+request rather than a nudge: Anthropic's Claude 5 line answers `` `temperature` is deprecated for this
+model. `` The app reads that refusal, asks again without the temperature, and leaves it out for the rest
+of the session, so a step runs at the provider's own default instead of failing on a parameter the model
+has moved past.
+
 `tests/unit-workshop.js` covers the chat prompt, the labelled context block and session naming; the other
 unit suites cover their own step's wording, and `tests/ui-model-budget.js` covers the per-step
 temperatures and the app-wide slider setting them all.
