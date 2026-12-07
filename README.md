@@ -1061,7 +1061,7 @@ What is working now:
 - Chapter outline CSV import and export
 - A chapter's own outline: its beats and scene titles, **Create scenes**, the scenes the outline made listed in the panel with an editable title and beat, and the editable scene rows above the editor
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder
-- Actions that say what they are doing: the beat panel leads with one row of buttons, its line names the key that is missing and links to AI Settings, and a click that cannot start says why in the panel rather than doing nothing
+- Actions that say what they are doing: the beat panel leads with one row of buttons, its line names the key that is missing and links to AI Settings, a click that cannot start says why in the panel rather than doing nothing, and the line answers for the provider switched to without a reload
 - Prose prompts that say what to do: the point of view written out as its rule, the writer's own voice read from the scene, six rules for the passage, and the rules restated immediately before the beat
 - The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the brainstorm, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
 - A workshop chat prompt that talks like a story consultant rather than a supportive assistant, and a labelled block of story material that is reference rather than a request

@@ -8,6 +8,7 @@ const ui = ['ui-generation.js', 'ui-generation-retry.js', 'ui-move-scene.js', 'u
     'ui-motion.js', 'ui-save-db.js', 'ui-mobile.js', 'ui-compendium-panels.js', 'ui-compendium-csv.js',
     'ui-outline-csv.js', 'ui-chapter-scenes.js', 'ui-chapter-draft.js', 'ui-story-details.js', 'ui-story-bible.js',
     'ui-context-budget.js', 'ui-beat-suggestions.js', 'ui-draft-feedback.js', 'ui-model-budget.js',
+    'ui-ai-provider-status.js',
     'ui-brainstorm.js', 'ui-rewrite.js', 'ui-find-replace.js', 'ui-summary.js', 'ui-batching.js'];
 const mode = process.argv[2];
 const scripts = mode === 'smoke' ? smoke : mode === 'ui' ? ui : mode ? [mode] : [...smoke, ...ui];

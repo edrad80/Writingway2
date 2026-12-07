@@ -463,6 +463,9 @@
             await this.fetchProviderModelsFor(app, provider);
             if (!app.aiModel) app.aiModel = recommendedModel(app, provider);
             this.saveGenerationParams(app);
+            // The status line answers for the provider the writer is on now, not
+            // the one the page loaded with.
+            if (window.AI && window.AI.refreshKeyStatus) window.AI.refreshKeyStatus(app);
         },
 
         /**
@@ -684,28 +687,25 @@
                         throw new Error('Model name is required');
                     }
 
-                    // Get the display name for the model
-                    let modelDisplayName = app.aiModel;
-                    if (app.providerModels[app.aiProvider]) {
-                        const modelInfo = app.providerModels[app.aiProvider].find(m => m.id === app.aiModel);
-                        if (modelInfo) {
-                            modelDisplayName = modelInfo.name;
-                        }
-                    }
-
-                    app.aiStatus = 'ready';
-                    app.aiStatusText = `AI Ready (${modelDisplayName})`;
+                    // The server is the one that holds the key, so it decides what
+                    // the status says: a keyless provider whose deployment was given
+                    // no key is not ready, and says so rather than reporting a
+                    // success the first request would not honour.
+                    if (window.AI && window.AI.refreshKeyStatus) window.AI.refreshKeyStatus(app);
                     app.loadingProgress = 100;
                     setTimeout(() => { app.showModelLoading = false; }, 500);
 
-                    // Features on another provider can still be waiting for their key
+                    // Features on another provider, and the provider set above, can
+                    // still be waiting for their key.
                     const missing = AI_TASKS
                         .filter(task => resolveTask(app, task.id).missingKey)
                         .map(task => `${task.name} (${providerName(resolveTask(app, task.id).provider)})`);
+                    if (app.aiKeyMissing) {
+                        missing.unshift(`the provider set above (${providerName(app.aiProvider)})`);
+                    }
                     if (missing.length) {
-                        alert('API settings saved! Ready to generate.\n\n' +
-                            'Note: no API key is set for ' + missing.join(', ') +
-                            '. Add a key for those providers in AI Settings.');
+                        alert('API settings saved! But no API key is set for ' +
+                            missing.join(', ') + '. Add a key for those providers in AI Settings.');
                     } else {
                         alert('API settings saved! Ready to generate.');
                     }
