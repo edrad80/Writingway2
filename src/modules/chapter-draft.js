@@ -190,6 +190,9 @@
                 }
                 const beat = beatOf(entry.scene);
                 app.chapterDraftSceneId = entry.scene.id;
+                // The editor follows the scene being written, so the chapter reads
+                // itself onto the page as it is drafted.
+                if (typeof app.loadScene === 'function') await app.loadScene(entry.scene.id);
                 setStatus(app, `Writing "${title}"… scene ${done + 1} of ${write.length} (${wordCount(perScene)} words)`);
                 const prompt = await window.Generation.buildBeatPrompt(app, beat, '', false, {
                     chapterSoFar: soFar(written),

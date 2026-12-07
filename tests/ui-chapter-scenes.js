@@ -171,9 +171,9 @@ run(async page => {
     await page.waitForSelector('.summary-panel.open .sheet-fields');
     assert.equal(await beatsField(page).inputValue(), '', 'a new chapter starts with no beats');
     assert.equal(await page.locator(BUTTON).isDisabled(), true);
-    assert.equal(await page.locator(BUTTON).getAttribute('title'), 'Add a beat to the chapter outline first');
+    assert.equal(await page.locator(BUTTON).getAttribute('title'), "Add the chapter's beats to its outline first");
     assert.equal(await page.locator('.summary-panel .sheet-field-actions .sheet-field-hint').textContent(),
-        'Add a beat to the chapter outline first');
+        "Add the chapter's beats to its outline first");
 
     // Two chapters of its own, so the last cases disturb nothing above.
     const seeded = await page.evaluate(async () => {
@@ -302,5 +302,60 @@ run(async page => {
         ['She opens the door and the bell rings twice.', 'She counts the accounts'].join('\n'),
         'the beat the outline gave follows the correction, so a later press keeps it');
 
-    console.log('Chapter scenes: the outline on the chapter, Create scenes, and the editable rows passed.');
+    // The same chapter is worked above the prose: its scenes are listed there, a
+    // beat added to its own outline becomes a scene from that row of controls, any
+    // row can drop its scene, and the chapter draft waits under the rows. The
+    // panel is closed to reach it, as the writer would work.
+    await page.evaluate(() => { window.__test.getApp().showSummaryPanel = false; });
+    await page.waitForTimeout(400);
+    const sceneIds = await page.evaluate(async ({ projectId, chapterId }) => {
+        const scenes = await db.scenes.where('projectId').equals(projectId).toArray();
+        return scenes.filter(scene => scene.chapterId === chapterId)
+            .sort((one, other) => (one.order || 0) - (other.order || 0)).map(scene => scene.id);
+    }, { projectId: project.id, chapterId: corrected });
+    await page.evaluate(id => window.__test.getApp().loadScene(id), sceneIds[0]);
+    await page.waitForFunction(id => window.__test.getApp().currentScene?.id === id, sceneIds[0]);
+
+    const bar = page.locator(STRIP);
+    assert.equal((await bar.locator('.chapter-scene-strip-title').textContent()).trim(), 'Corrected chapter',
+        'the chapter named above the editor is the one the open scene belongs to');
+    assert.equal((await bar.locator('.chapter-scene-strip-count').textContent()).trim(), '2 scenes');
+    assert.equal(await bar.locator('.chapter-scenes-make').textContent(), 'Update 2 scenes',
+        'and the outline it holds is what Create scenes would use from here');
+    assert.match(await bar.locator('.chapter-draft-make').getAttribute('title'), /story bible/,
+        'the chapter draft says the story bible rides with every scene it writes');
+    assert.equal(await page.locator('.summary-panel .chapter-scene-remove').count(),
+        await page.locator('.summary-panel .chapter-scene-row').count(),
+        'and every scene row in the chapter panel carries the same Delete control');
+
+    // A beat added to the chapter's own outline is a scene, made from here.
+    await page.evaluate(async id => {
+        const chapter = await db.chapters.get(id);
+        const beats = ((chapter.fields || {}).Beats || '') + '\nThe harbour at dawn';
+        await db.chapters.update(id, { fields: { ...(chapter.fields || {}), Beats: beats } });
+        await window.__test.getApp().loadChapters();
+    }, corrected);
+    assert.equal(await bar.locator('.chapter-scenes-make').textContent(), 'Create 1 scene, update 2',
+        'the button names the scene the new beat makes and the two it reaches again');
+    await bar.locator('.chapter-scenes-make').click();
+    await page.waitForFunction(count => document.querySelectorAll('.chapter-scene-strip-row').length === count, 3);
+    assert.deepEqual((await scenesOf(page, project.id, corrected)).map(scene => scene.title),
+        ['The bell rings twice', 'She counts the accounts', 'The harbour at dawn'],
+        'the beat the chapter outline was given became a scene above the prose');
+
+    // A row drops its scene, and its prose, after asking about it by name.
+    await page.evaluate(() => {
+        window.__confirmMessage = '';
+        window.confirm = message => { window.__confirmMessage = message; return true; };
+    });
+    await bar.locator('.chapter-scene-strip-row').last().locator('.chapter-scene-strip-remove').click();
+    await page.waitForFunction(count => document.querySelectorAll('.chapter-scene-strip-row').length === count, 2);
+    assert.match(await confirmMessage(page), /Delete "The harbour at dawn"/,
+        'the row asks about the scene by name before dropping it');
+    assert.deepEqual((await scenesOf(page, project.id, corrected)).map(scene => scene.title),
+        ['The bell rings twice', 'She counts the accounts'],
+        'and the scene is gone from the chapter');
+
+    console.log('Chapter scenes: the outline on the chapter, Create scenes above the prose, ' +
+        'the editable rows and a row that drops its scene passed.');
 });

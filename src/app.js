@@ -916,21 +916,25 @@ document.addEventListener('alpine:init', () => {
                 return (this.chapters || []).find(chapter => chapter.id === this.summaryTargetChapterId) || null;
             },
 
-            // The beats the chapter outline holds, as the panel shows them
-            chapterBeats() {
-                if (!window.OutlineCsv) return [];
-                return window.OutlineCsv.beatsIn(this.chapterOutlineFields || {});
+            // Where a chapter's scenes are worked: the chapter the panel opened, or
+            // (with 'editor') the chapter above the prose the writer is looking at.
+            chapterSceneTarget(where) {
+                if (where === 'editor') {
+                    const chapter = this.openChapter();
+                    return { chapter, fields: (chapter && chapter.fields) || {} };
+                }
+                return { chapter: this.summaryChapter(), fields: this.chapterOutlineFields || {} };
             },
 
             // What Create scenes would do: one scene per beat, a scene the chapter
             // already holds updated rather than added a second time. The beats name
             // the scenes; the Scenes field is the list of scenes the chapter holds.
-            chapterScenePlan() {
+            chapterScenePlan(where) {
                 const empty = { total: 0, added: 0, changed: 0 };
                 if (!window.OutlineManager || !window.OutlineCsv) return empty;
-                const chapter = this.summaryChapter();
+                const { chapter, fields } = this.chapterSceneTarget(where);
                 const plan = window.OutlineManager.planScenes(
-                    window.OutlineCsv.scenesFromBeats(this.chapterBeats()),
+                    window.OutlineCsv.scenesFromBeats(window.OutlineCsv.beatsIn(fields)),
                     (chapter && chapter.scenes) || []);
                 return {
                     total: plan.length,
@@ -939,52 +943,53 @@ document.addEventListener('alpine:init', () => {
                 };
             },
 
-            chapterScenesReady() {
-                return !this.chapterScenesBusy && this.chapterScenePlan().total > 0;
+            chapterScenesReady(where) {
+                return !this.chapterScenesBusy && this.chapterScenePlan(where).total > 0;
             },
 
             // The button says what it is about to do
-            chapterScenesLabel() {
+            chapterScenesLabel(where) {
                 const scenes = n => `${n} scene${n === 1 ? '' : 's'}`;
-                const plan = this.chapterScenePlan();
+                const plan = this.chapterScenePlan(where);
                 if (!plan.total) return 'Create scenes';
                 if (!plan.added) return `Update ${scenes(plan.total)}`;
                 return `Create ${scenes(plan.added)}` + (plan.changed ? `, update ${plan.changed}` : '');
             },
 
-            chapterScenesHint() {
-                const plan = this.chapterScenePlan();
-                if (!plan.total) return 'Add a beat to the chapter outline first';
+            chapterScenesHint(where) {
+                const plan = this.chapterScenePlan(where);
+                if (!plan.total) return 'Add the chapter\'s beats to its outline first';
                 return `One scene per beat: ${plan.added} new, ${plan.changed} updating a scene the chapter already has`;
             },
 
             // The scenes the chapter holds, as the chapter panel lists them: the
             // titles and the beat each one plays, to correct before the chapter is
             // drafted from them.
-            chapterSceneRows() {
-                const chapter = this.summaryChapter();
+            chapterSceneRows(where) {
+                const { chapter } = this.chapterSceneTarget(where);
                 return (chapter && chapter.scenes) || [];
             },
 
-            chapterSceneCount() {
-                const total = this.chapterSceneRows().length;
+            chapterSceneCount(where) {
+                const total = this.chapterSceneRows(where).length;
                 return total ? `${total} scene${total === 1 ? '' : 's'}` : '';
             },
 
             // Make the scenes the chapter outline names, and keep the outline it was
             // built from on the chapter.
-            async createChapterScenes() {
-                const chapter = this.summaryChapter();
+            async createChapterScenes(where) {
+                const { chapter, fields } = this.chapterSceneTarget(where);
                 if (!chapter || !window.OutlineManager) return;
                 this.chapterScenesBusy = true;
                 try {
-                    const result = await window.OutlineManager.createChapterScenes(this, chapter, {
-                        fields: this.chapterOutlineFields
-                    });
+                    const result = await window.OutlineManager.createChapterScenes(this, chapter, { fields });
                     if (result.ok) {
                         // The beats and the scene titles as they were just written,
-                        // with anything else typed in the panel left as it is.
-                        this.chapterOutlineFields = { ...result.fields };
+                        // with anything else typed left as it is. The chapter may have
+                        // been reloaded, so the outline goes back onto the fresh copy.
+                        const held = (this.chapters || []).find(item => item.id === chapter.id) || chapter;
+                        held.fields = { ...result.fields };
+                        if (where !== 'editor') this.chapterOutlineFields = { ...result.fields };
                     } else if (result.total) {
                         window.OutlineManager.setNotice(this, 'Nothing was added', 'info', 3000);
                     }
@@ -1012,6 +1017,20 @@ document.addEventListener('alpine:init', () => {
             openChapterSceneCount() {
                 const total = this.openChapterScenes().length;
                 return `${total} scene${total === 1 ? '' : 's'}`;
+            },
+
+            // A scene dropped from the row that holds it: the deletion the sidebar's
+            // Scene Options already does, asked about here, by name and with the
+            // prose it carries, where the chapter is being read.
+            async removeSceneRow(scene) {
+                if (!scene || !scene.id || !window.SceneManager) return;
+                const name = String(scene.title || '').trim() || 'this scene';
+                const words = Number(scene.wordCount) || 0;
+                const prose = words ? ` and its ${words.toLocaleString('en-US')} words` : '';
+                if (!confirm(`Delete "${name}"${prose}? This cannot be undone.`)) return;
+                this.sceneStripStatus = 'Deleting…';
+                await window.SceneManager.deleteScene(this, scene.id, { asked: true });
+                this.sceneStripStatus = 'Deleted';
             },
 
             // A scene title or beat edited in the strip is saved onto the scene
@@ -1095,34 +1114,35 @@ document.addEventListener('alpine:init', () => {
 
             // ---- Chapter draft: the chapter's prose, from its scenes ----
 
-            // What a draft of the chapter in the panel would write
-            chapterDraftPlan() {
+            // What a draft of the chapter would write: the chapter the panel opened,
+            // or (with 'editor') the chapter above the prose.
+            chapterDraftPlan(where) {
                 const empty = {
                     scenes: [], write: [], skip: [], total: 0,
                     targetWords: 0, perSceneWords: 0, estimate: 0
                 };
-                const chapter = this.summaryChapter();
+                const { chapter, fields } = this.chapterSceneTarget(where);
                 if (!chapter || !window.ChapterDraft) return empty;
-                return window.ChapterDraft.plan(chapter, this.chapterOutlineFields);
+                return window.ChapterDraft.plan(chapter, fields);
             },
 
-            chapterDraftReady() {
+            chapterDraftReady(where) {
                 if (this.chapterDraftBusy || !this.currentProject || this.aiStatus !== 'ready') return false;
-                return this.chapterDraftPlan().write.length > 0;
+                return this.chapterDraftPlan(where).write.length > 0;
             },
 
             // The button says what it is about to write
-            chapterDraftLabel() {
+            chapterDraftLabel(where) {
                 if (this.chapterDraftBusy) return 'Drafting…';
-                const plan = this.chapterDraftPlan();
+                const plan = this.chapterDraftPlan(where);
                 const scenes = n => `${n} scene${n === 1 ? '' : 's'}`;
-                if (!plan.write.length) return 'Draft chapter';
-                return `Draft ${scenes(plan.write.length)} · ${plan.estimate.toLocaleString('en-US')} words`;
+                if (!plan.write.length) return 'Generate chapter from scenes';
+                return `Generate ${scenes(plan.write.length)} · ${plan.estimate.toLocaleString('en-US')} words`;
             },
 
             // What the button does, or what it is waiting for
-            chapterDraftHint() {
-                const plan = this.chapterDraftPlan();
+            chapterDraftHint(where) {
+                const plan = this.chapterDraftPlan(where);
                 if (!this.currentProject) return 'Open a project first';
                 if (!plan.total) return 'This chapter has no scenes yet: use Create scenes first';
                 if (!plan.write.length) return `Every one of the ${plan.total} scenes already has prose`;
@@ -1132,13 +1152,13 @@ document.addEventListener('alpine:init', () => {
                       `already ${plan.skip.length === 1 ? 'has' : 'have'} prose`
                     : '';
                 return `Writes ${plan.write.length} of the ${plan.total} scenes in order${held}, about ` +
-                    `${plan.estimate.toLocaleString('en-US')} words in all`;
+                    `${plan.estimate.toLocaleString('en-US')} words in all, from the story bible`;
             },
 
-            async runChapterDraft() {
-                const chapter = this.summaryChapter();
+            async runChapterDraft(where) {
+                const { chapter, fields } = this.chapterSceneTarget(where);
                 if (!chapter || !window.ChapterDraft) return;
-                await window.ChapterDraft.run(this, chapter, { fields: this.chapterOutlineFields });
+                await window.ChapterDraft.run(this, chapter, { fields });
             },
 
             cancelChapterDraft() {

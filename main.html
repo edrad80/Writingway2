@@ -677,13 +677,18 @@
                                     <div style="position:relative;height:100%;display:flex;flex-direction:column;">
                                         <!-- The chapter's scenes, above the prose: a scene's title and the
                                              beat it plays can be edited here, and save onto the scene -->
-                                        <div class="chapter-scene-strip" x-show="openChapterScenes().length" x-cloak>
+                                        <div class="chapter-scene-strip" x-show="openChapter()" x-cloak>
                                             <div class="chapter-scene-strip-head">
                                                 <span class="chapter-scene-strip-title"
                                                     x-text="(openChapter() || {}).title || 'This chapter'"></span>
                                                 <span class="chapter-scene-strip-count"
                                                     x-text="openChapterSceneCount()"></span>
                                                 <span class="chapter-scene-strip-status" x-text="sceneStripStatus"></span>
+                                                <button type="button" class="btn btn-secondary chapter-scenes-make"
+                                                    @click="createChapterScenes('editor')"
+                                                    :disabled="!chapterScenesReady('editor')"
+                                                    :title="chapterScenesHint('editor')"
+                                                    x-text="chapterScenesLabel('editor')"></button>
                                             </div>
                                             <div class="chapter-scene-strip-rows">
                                                 <template x-for="scene in openChapterScenes()" :key="scene.id">
@@ -700,8 +705,23 @@
                                                             title="The beat this scene plays"></textarea>
                                                         <span class="chapter-scene-strip-words"
                                                             x-text="`${scene.wordCount || 0} words`"></span>
+                                                        <button type="button" class="chapter-scene-strip-remove"
+                                                            @click="removeSceneRow(scene)" title="Delete this scene"
+                                                            aria-label="Delete this scene">Delete</button>
                                                     </div>
                                                 </template>
+                                            </div>
+                                            <!-- The chapter's prose, written from the scenes above it -->
+                                            <div class="chapter-draft-bar">
+                                                <button type="button" class="btn btn-primary chapter-draft-make"
+                                                    @click="runChapterDraft('editor')"
+                                                    :disabled="!chapterDraftReady('editor')"
+                                                    :title="chapterDraftHint('editor')"
+                                                    x-text="chapterDraftLabel('editor')"></button>
+                                                <button type="button" class="btn btn-secondary chapter-draft-stop"
+                                                    x-show="chapterDraftBusy" @click="cancelChapterDraft()">Stop</button>
+                                                <span class="chapter-draft-hint"
+                                                    x-text="chapterDraftHint('editor')"></span>
                                             </div>
                                         </div>
                                         <!-- Find and replace over this scene's text, and only this scene -->
@@ -738,8 +758,7 @@
                                             @keydown.ctrl.f.prevent="toggleFindReplace()"
                                             @keydown.escape="closeFindReplace()" @paste="handlePaste"
                                             x-model="currentScene.content"
-                                            style="outline:none;direction:ltr;resize:none;" dir="ltr"
-                                            placeholder="Start writing your scene here..."></textarea>
+                                            style="outline:none;direction:ltr;resize:none;" dir="ltr"></textarea>
 
                                         <!-- Preview Mode: Rendered HTML -->
                                         <div x-show="showMarkdownPreview" class="editor-preview"
@@ -856,7 +875,6 @@
                         <div class="beat-input-group" style="position:relative;">
                             <textarea class="beat-input" x-model="beatInput" @input="onBeatInput($event)"
                                 @keydown="onBeatKey($event)"
-                                placeholder="Describe what happens next (e.g., 'She grabs her bag and leaves'). Use @name for compendium entries, #scene for scenes."
                                 spellcheck="true" rows="2"></textarea>
 
                             <div class="quick-search-dropdown" x-show="showQuickSearch" x-cloak
@@ -1386,6 +1404,9 @@
                                         <textarea class="chapter-scene-beat" rows="2" x-model="scene.summary"
                                             @change="saveSceneRow(scene)" aria-label="What happens in this scene"
                                             placeholder="What happens in this scene"></textarea>
+                                        <button type="button" class="chapter-scene-remove"
+                                            @click="removeSceneRow(scene)" title="Delete this scene"
+                                            aria-label="Delete this scene">Delete</button>
                                     </div>
                                 </template>
                             </div>

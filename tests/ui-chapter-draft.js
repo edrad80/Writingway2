@@ -100,11 +100,11 @@ run(async page => {
     assert.equal((await scenesOf(page, project.id, chapter.id)).length, 5);
 
     // The button says what it is about to write before anything happens.
-    assert.equal(await page.locator(DRAFT).textContent(), 'Draft 4 scenes · 2,000 words');
+    assert.equal(await page.locator(DRAFT).textContent(), 'Generate 4 scenes · 2,000 words');
     assert.equal(await page.locator(DRAFT).isDisabled(), false);
     assert.equal(await page.locator(HINT).textContent(),
         'Writes 4 of the 5 scenes in order, leaving the scene that already has prose, ' +
-        'about 2,000 words in all');
+        'about 2,000 words in all, from the story bible');
 
     // A character on file is part of the story's bible, so every scene the draft
     // writes carries it, along with the chapter's own plan from its outline.
@@ -117,7 +117,7 @@ run(async page => {
 
     await page.locator(DRAFT).click();
     await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === false &&
-        window.__test.getApp().chapterDraftStatus.startsWith('Wrote'));
+        /^Wrote \d+ scenes? in /.test(window.__test.getApp().chapterDraftStatus));
     assert.equal(await statusText(page), 'Wrote 4 scenes in "First chapter"');
 
     // The prose landed in the scenes themselves, in order, and the scene that
@@ -131,8 +131,10 @@ run(async page => {
     ], 'every unwritten scene holds its own prose, and the written scene is untouched');
     assert.deepEqual((await scenesOf(page, project.id, chapter.id)).map(scene => scene.words),
         [1, 4, 7, 7, 7], 'and each scene knows how long it is');
-    assert.equal(await page.locator('.editor-textarea').inputValue(), 'Manuscript.',
-        'the scene on screen was not one of the drafted ones');
+    assert.equal(await page.locator('.editor-textarea').inputValue(), 'Prose for The tide turns at midnight.',
+        'the editor follows the scenes as they are written, so the chapter reads onto the page');
+    assert.equal(await page.evaluate(() => window.__test.getApp().currentScene.title), 'The tide turns at midnight',
+        'and the scene on screen is the last one the draft wrote');
 
     // What the app asked for: one prompt per scene written, in order, each a
     // scene's worth, each carrying the chapter written so far.
@@ -169,7 +171,7 @@ run(async page => {
         'and asks for room for a scene rather than the next paragraph');
 
     // With every scene written, there is nothing left to draft.
-    assert.equal(await page.locator(DRAFT).textContent(), 'Draft chapter');
+    assert.equal(await page.locator(DRAFT).textContent(), 'Generate chapter from scenes');
     assert.equal(await page.locator(DRAFT).isDisabled(), true);
     assert.equal(await page.locator(HINT).textContent(), 'Every one of the 5 scenes already has prose');
     const again = await page.evaluate(async () => {
@@ -195,13 +197,16 @@ run(async page => {
         await app.openChapterSummary(made.id);
     });
     await page.waitForSelector('.summary-panel.open .sheet-fields');
-    assert.equal(await page.locator(DRAFT).textContent(), 'Draft 2 scenes · 1,200 words',
+    assert.equal(await page.locator(DRAFT).textContent(), 'Generate 2 scenes · 1,200 words',
         '1,200 words across two scenes');
     await page.locator(DRAFT).click();
-    await page.waitForFunction(() => window.__test.getApp().chapterDraftStatus.startsWith('Wrote'));
+    await page.waitForFunction(() =>
+        /^Wrote \d+ scenes? in /.test(window.__test.getApp().chapterDraftStatus));
     assert.equal(await statusText(page), 'Wrote 2 scenes in "Sized chapter"');
-    assert.equal(await page.locator('.editor-textarea').inputValue(), 'Prose for Sized one.',
-        'a scene the draft writes and the writer has open shows the new prose at once');
+    assert.equal(await page.locator('.editor-textarea').inputValue(), 'Prose for Sized two.',
+        'the editor follows the scenes as the draft writes them, so the chapter reads onto the page');
+    assert.equal(await page.evaluate(() => window.__test.getApp().currentScene.title), 'Sized two',
+        'and it rests on the scene the draft finished with');
     const sizedAsked = (await prompts(page)).slice(4);
     assert.equal(sizedAsked.length, 2);
     for (const user of sizedAsked) {

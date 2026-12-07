@@ -201,9 +201,11 @@
          * Delete a scene and its content
          * @param {Object} app - Alpine app instance
          * @param {string} sceneId - ID of scene to delete
+         * @param {Object} [options] - asked: the caller has already asked about
+         *  this scene by name, so the generic question is not put twice
          */
-        async deleteScene(app, sceneId) {
-            if (!confirm('Delete this scene? This cannot be undone.')) return;
+        async deleteScene(app, sceneId, options = {}) {
+            if (!options.asked && !confirm('Delete this scene? This cannot be undone.')) return;
             try {
                 const scene = await db.scenes.get(sceneId);
                 await db.scenes.delete(sceneId);
