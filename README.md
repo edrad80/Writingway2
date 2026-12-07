@@ -232,7 +232,8 @@ Features can each use their own provider and model instead of the default:
 
 Each feature also asks at the temperature it recommends, and one of them asks for something more:
 **Scene planning** is asked for the answer without the model's thinking first, because its answer is a
-short piece of JSON that shares one request with that thinking. See **Planning a chapter's scenes**.
+short piece of JSON that shares one request with that thinking. See **Planning a chapter's scenes**, and
+**What a provider is sent** for the settings that belong to the provider rather than to the step.
 
 Set them in **AI Configuration → Model per feature**, or pick them inline: the
 writing picker sits in the scene options panel under Generation Settings, and the
@@ -968,11 +969,23 @@ its row gives that feature a value of its own. The app-wide slider remains, and 
 step, which is what a writer reaching for it means. Nothing is sent at all when "Use model's default
 settings" is on.
 
-A model that has stopped taking a temperature is asked without one. Sending it anyway is a refused
-request rather than a nudge: Anthropic's Claude 5 line answers `` `temperature` is deprecated for this
-model. `` The app reads that refusal, asks again without the temperature, and leaves it out for the rest
-of the session, so a step runs at the provider's own default instead of failing on a parameter the model
-has moved past.
+**What a provider is sent.** Some of it is the provider's business rather than each step's, so one table
+in `src/generation.js` says what each provider is sent for each shape of answer: prose, or an answer the
+app reads back rather than showing as prose — JSON, or a fixed shape of blocks (the scene plan, draft
+feedback and summaries). The Claude 5 line is asked at an effort level, `output_config: { effort:
+'medium' }`, instead of a temperature, which it refuses, and its thinking is left adaptive because it
+cannot be turned off at all: the effort steers the thinking and the answer together. DeepSeek's prose is
+asked for with its thinking off and at a temperature of 1.3, while an answer of its own the app reads back
+keeps its thinking on at a low effort — `reasoning_effort: 'low'` — and is sent no temperature, which that
+mode ignores. A provider the table says nothing about is asked the way the app always asked it.
+
+Where the table names a temperature for a shape of answer, that is the one sent, and a temperature the
+writer set for the feature themselves outranks it. A model that has stopped taking one is asked without
+it: sending it anyway is a refused request rather than a nudge — Anthropic's Claude 5 line answers
+`` `temperature` is deprecated for this model. `` The app reads that refusal, asks again without the
+temperature, and leaves it out for the rest of the session, and it answers a refused effort level the
+same way, so a step runs at the provider's own default instead of failing on a parameter the model has
+moved past.
 
 **Room for the model's thinking.** A step that thinks before it answers has to hold room for the
 thinking as well as for the answer, because both share one request's output budget: the Anthropic API
@@ -980,14 +993,17 @@ counts thinking inside `max_tokens`. A step given only the answer's worth can sp
 reasoning and come back with a `stop_reason` of `max_tokens` and nothing written at all. So what a
 caller asks for is the answer — the writer's **Max Length** for the next paragraph, or the words a scene
 or a rewrite is worth — and the steps that think are given 6,000 tokens above it, in
-`src/generation.js`. A step asked for its answer without the thinking (the scene plan, see above) is
-sent the answer's room alone. An answer with no prose at all says which way it went wrong: the thinking
+`src/generation.js`. Whether a step thinks is what its provider's profile says for that shape of answer,
+so a step asked for its answer without the thinking — the scene plan, see above — and one whose provider
+writes prose with the thinking off are sent the answer's room alone. An answer with no prose at all says
+which way it went wrong: the thinking
 was all that came back, the answer ran into the room it was given, the model sent nothing, or the model
 refused the request rather than writing it.
 
 `tests/unit-workshop.js` covers the chat prompt, the labelled context block and session naming; the other
-unit suites cover their own step's wording, `tests/unit-stream.js` covers the room a thinking step is
-given and every way an answer can hold no prose, and `tests/ui-model-budget.js` covers the per-step
+unit suites cover their own step's wording, `tests/unit-stream.js` covers what each provider's profile
+sends, the room a thinking step is given and every way an answer can hold no prose, and
+`tests/ui-model-budget.js` covers the per-step
 temperatures and the app-wide slider setting them all.
 
 ## Prompt size and the context budget
@@ -1147,17 +1163,21 @@ report of this needs.
 
 Each scene then sits in the chapter panel's list and in the strip above the editor as a row with an
 editable title and an editable beat, saved onto the scene, and a **Delete** for a scene the plan should
-not have made. The scenes use the **Scene planning** provider and model, at a temperature of 0.4: a plan
-wants less surprise than prose. That step is also asked for without the model's thinking first, because
-the plan is a short piece of JSON sharing one request with the model's reasoning, and the hosted app has
-a minute to answer in: a model that thinks first spends that minute thinking and the JSON arrives
-half-written or not at all (see `NO_THINKING` in `src/generation.js`).
+not have made. The scenes use the **Scene planning** provider and model, and the step asks at 0.4: a plan
+wants less surprise than prose. Where the provider's profile asks for something else, or for no
+temperature at all, the profile is what decides (see **What a provider is sent**). The scene plan is also
+asked for without the model's thinking first, because the plan is a short piece of JSON sharing one
+request with the model's reasoning, and the hosted app has a minute to answer in: a model that thinks
+first spends that minute thinking and the JSON arrives half-written or not at all. That is the step's own
+setting, and it outranks what the provider's profile would otherwise ask for (see `PROFILES` in
+`src/generation.js`).
 
 `tests/unit-scene-planner.js` covers the prompt, the shape asked for after the question, the scenes read
 out of an answer in any of its shapes, the scenes salvaged from an answer cut short, the cap on how many
 one answer may make, the message for each way an answer holds none, what a regeneration leaves out, and
 the replace that asks first; `tests/unit-ai-tasks.js` covers the scene plan's own temperature and its
-request asking for the answer without the thinking; `tests/ui-chapter-scenes.js` covers the button, the
+request asking for the answer without the thinking, and the temperature and the thinking DeepSeek's
+profile puts on a step that writes prose; `tests/ui-chapter-scenes.js` covers the button, the
 plan landing on the chapter, the editable rows, the chapter's own text, a row that drops its scene, and
 the geometry of a six-scene strip at a window where its rows used to be squeezed to a sliver.
 
@@ -1220,6 +1240,7 @@ What is working now:
 - A workshop chat prompt that talks like a story consultant rather than a supportive assistant, and a labelled block of story material that is reference rather than a request
 - A story bible system prompt that says why the format is the format, and block steps told to keep the notes' names and details and invent only what the story needs
 - One temperature per step: 0.9 for prose, 0.8 for the chat, 0.4 for the scene plan, 0.3 for draft feedback and 0.2 for summaries, each with a slider of its own, and the app-wide slider setting them all
+- What each provider is sent, by shape of answer: an effort level and no temperature for the Claude 5 line, thinking off at 1.3 for DeepSeek's prose, and a low effort with no temperature for an answer the app reads back, all of it dropped for a model that refuses a parameter
 - Summaries with an instruction of their own when the project has no summary prompt, and the scene's own first sentences when there is no AI to call
 - Prompt size and the context budget: the size line in the editor toolbar, the part-by-part preview, and trimming the reference material to fit
 - Prompt budgets that follow the model: half the context window of the model each feature runs on, with the writer's own number for a model with no known window

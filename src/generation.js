@@ -8,16 +8,60 @@
     // two files load in does not matter.
     const instr = () => window.Instructions || {};
 
-    // How a provider is asked to answer without reasoning first, for the steps
-    // that ask for it (see the feature's own `think: false` in AI_TASKS,
-    // src/modules/ai-settings.js). The step whose answer is a short piece of JSON
-    // is the reason this exists: the thinking and the answer share one request,
-    // the hosted app has a minute to answer in, and a model that thinks first
-    // spends that minute thinking, so the JSON arrives half-written or not at all.
-    // A provider not listed here is sent nothing and thinks as it always did.
-    const NO_THINKING = {
-        deepseek: { reasoning_effort: 'none' }
+    // What each provider is sent, and what it is not. The settings that suit a model
+    // are the provider's business rather than each step's, so they live in one table
+    // instead of in the request builders. A profile says, for each shape of answer
+    // ('prose' for a passage the writer keeps, 'structured' for an answer the app
+    // reads back as JSON or as blocks):
+    //   `temperature` the number this provider's answers of this shape want, or
+    //                 false for a provider that is sent none at all. A number here
+    //                 outranks the step's own recommendation, and a temperature the
+    //                 writer set for the feature themselves outranks both;
+    //   `thinking`    what the provider's reasoning is set to: 'adaptive' leaves the
+    //                 model's own adaptive thinking alone (nothing is sent), 'none'
+    //                 turns it off, 'low' keeps it on at a low effort;
+    //   `effort`      the effort the whole answer is asked at, for a provider whose
+    //                 API takes one.
+    // A provider with no entry here is sent what the app sent before this table
+    // existed: the step's own temperature, and nothing about its thinking.
+    // A step that asks not to think (see the feature's own `think: false` in
+    // AI_TASKS, src/modules/ai-settings.js) outranks the profile's thinking: the
+    // step has a reason of its own, measured on the request it has to answer in.
+    const PROFILES = {
+        // The Claude 5 line: an effort level rather than a temperature, and thinking
+        // that cannot be turned off at all (`thinking: disabled` is a 400 error),
+        // so the reasoning is left adaptive and effort is what steers it. Effort
+        // covers the thinking as well as the answer.
+        anthropic: {
+            prose: { temperature: false, thinking: 'adaptive', effort: 'medium' },
+            structured: { temperature: false, thinking: 'adaptive', effort: 'medium' }
+        },
+        // DeepSeek v4-pro: a prose answer is written with the thinking off and at a
+        // hot temperature, and one whose answer is JSON or a fixed shape keeps its
+        // thinking on at a low effort, where a temperature is ignored.
+        deepseek: {
+            prose: { temperature: 1.3, thinking: 'none' },
+            structured: { temperature: false, thinking: 'low' }
+        }
     };
+
+    // What each provider's reasoning switch is called, and where its effort level
+    // goes, where it has either.
+    const REASONING_SWITCH = { deepseek: 'reasoning_effort' };
+    const EFFORT_FIELD = { anthropic: 'output_config' };
+
+    /**
+     * What a provider is sent for one request: the profile that applies to the
+     * answer's shape, or an empty one for a provider with no entry.
+     * @param {string} provider - Provider id, e.g. 'anthropic'
+     * @param {string} [answer] - 'prose' or 'structured'
+     * @returns {{temperature?: number|false, thinking?: string, effort?: string}}
+     */
+    function providerProfile(provider, answer = 'prose') {
+        const entry = PROFILES[provider];
+        if (!entry) return {};
+        return entry[answer] || entry.prose || {};
+    }
 
     // The room a step that thinks is given above the answer it asked for. Thinking
     // and the answer share one request's output budget — the Anthropic API counts
@@ -35,6 +79,13 @@
     const noTemperature = new Set();
     const temperatureKey = (provider, model) => `${provider}:${model || 'default'}`;
     const missesTemperature = said => /temperature/i.test(said) && /deprecat|not support|unsupported/i.test(said);
+
+    // Which models refuse the effort level, learned the same way and for the same
+    // reason: an older model behind the same provider name is a 400 rather than a
+    // nudge, and the step still has to run.
+    const noEffort = new Set();
+    const missesEffort = said => /effort|output_config/i.test(said) &&
+        /deprecat|not support|unsupported|unknown|unexpected|invalid|not permitted|extra input|unrecognized/i.test(said);
 
     // How a point of view narrows what the model may show, written as the rule the
     // model acts on rather than as the label the menu shows. A label on its own
@@ -294,19 +345,35 @@
         // feature's own setting decides (see AI_TASKS); an absent one thinks as
         // it always did.
         const thinkFirst = resolved.thinking !== false;
+        // What shape of answer this step gets back, since that is half of what its
+        // provider is sent (see PROFILES above).
+        const answerShape = resolved.answer === 'structured' ? 'structured' : 'prose';
+        // What this provider does with its thinking for this shape of answer: the
+        // profile's own setting, where it has one, else whatever the provider does
+        // when nothing is said about it. A step that asked not to think is answered
+        // without it whatever the profile says — see the note on PROFILES.
+        const profile = aiMode === 'api' && !useProviderDefaults
+            ? providerProfile(aiProvider, answerShape) : {};
         // Each feature asks at its own temperature: prose wants room to surprise,
         // a read of the draft wants the same answer twice. See AI_TASKS in
-        // src/modules/ai-settings.js.
-        const temperature = Number(resolved.temperature) > 0
-            ? Number(resolved.temperature)
-            : (Number(app?.temperature) || 0.8);
+        // src/modules/ai-settings.js. Where the provider's profile wants a
+        // temperature of its own for this shape of answer that is the one asked
+        // for, and where the writer set one for the feature themselves, theirs is
+        // asked for instead.
+        const ownTemperature = Number(resolved.temperature) > 0 && resolved.ownTemperature;
+        const temperature = !ownTemperature && Number.isFinite(profile.temperature)
+            ? Number(profile.temperature)
+            : (Number(resolved.temperature) > 0
+                ? Number(resolved.temperature)
+                : (Number(app?.temperature) || 0.8));
+        const reasoning = thinkFirst ? (profile.thinking || 'default') : 'none';
         // A caller that asks for a whole scene needs more room than the app's
         // setting allows for the next couple of paragraphs. This is the room for
         // the answer itself, and a step that thinks is given the thinking room on
         // top of it (see THINKING_ROOM), so the answer still fits when the model
         // reasons first.
         const answerTokens = roomFor || app?.maxTokens || 300;
-        const maxTokens = thinkFirst ? answerTokens + THINKING_ROOM : answerTokens;
+        const maxTokens = reasoning === 'none' ? answerTokens : answerTokens + THINKING_ROOM;
 
         // Convert prompt to appropriate format
         let promptStr = prompt;
@@ -331,7 +398,7 @@
         if (aiMode === 'api') {
             // API Mode - use configured provider with messages
             if (resolved.missingKey) throw new Error(noKeyMessage(resolved));
-            return await streamGenerationAPI(messages || promptStr, onToken, aiProvider, aiApiKey, aiModel, aiEndpoint, temperature, maxTokens, app, useProviderDefaults, thinkFirst, signal);
+            return await streamGenerationAPI(messages || promptStr, onToken, aiProvider, aiApiKey, aiModel, aiEndpoint, temperature, maxTokens, app, useProviderDefaults, reasoning, signal, answerShape);
         } else {
             // Local Mode - use llama-server with string prompt
             return await streamGenerationLocal(promptStr, onToken, aiEndpoint, temperature, maxTokens, useProviderDefaults, signal);
@@ -379,7 +446,7 @@
         return readResponse(response, 'local', onToken, signal);
     }
 
-    async function streamGenerationAPI(prompt, onToken, provider, apiKey, model, customEndpoint, temperature, maxTokens, app, useProviderDefaults, thinkFirst, signal) {
+    async function streamGenerationAPI(prompt, onToken, provider, apiKey, model, customEndpoint, temperature, maxTokens, app, useProviderDefaults, reasoning, signal, answerShape = 'prose') {
         // API Mode - construct request based on provider
         let url, headers, body;
 
@@ -395,9 +462,14 @@
 
         const temp = temperature || 0.8;
         const maxTok = maxTokens || 300;
-        // A model that reads a temperature uses the step's own; one that has said
-        // it does not take one is asked without it (see noTemperature above).
-        const takesTemperature = !useProviderDefaults && !noTemperature.has(temperatureKey(provider, model));
+        // What this provider is sent for this shape of answer (see PROFILES above);
+        // the writer's own "use model's default settings" sends none of it.
+        const profile = useProviderDefaults ? {} : providerProfile(provider, answerShape);
+        // A model that reads a temperature uses the step's own; one the profile says
+        // takes none, and one that has said it does not take one, are asked without
+        // it (see noTemperature above).
+        const takesTemperature = !useProviderDefaults && profile.temperature !== false &&
+            !noTemperature.has(temperatureKey(provider, model));
         const hosted = !!(app?.runtimeInfo?.hosted);
 
         // Check if user has explicitly forced non-streaming mode
@@ -563,10 +635,22 @@
             }
         }
 
-        // A step that wants the answer rather than the model's thinking first
-        // says so, where the provider offers a way to (see NO_THINKING above).
-        if (thinkFirst === false && NO_THINKING[provider]) {
-            Object.assign(body, NO_THINKING[provider]);
+        // What the model's thinking is asked to do, where the provider has a switch
+        // for it (see PROFILES and REASONING_SWITCH above): 'none' for a step whose
+        // answer wants the request to itself, 'low' where the answer does want some
+        // reasoning. A provider that thinks whatever it is asked (Anthropic's
+        // Claude 5 line: `thinking: disabled` is an error) is sent nothing here,
+        // and its effort level below is what steers how hard it works.
+        const reasoningSwitch = REASONING_SWITCH[provider];
+        if (reasoningSwitch && (reasoning === 'none' || reasoning === 'low')) {
+            body[reasoningSwitch] = reasoning;
+        }
+        // The effort the whole answer is asked at, thinking included, for a provider
+        // whose API takes one. A model behind the same provider name that has moved
+        // past the parameter is asked again without it (see noEffort above).
+        const effortField = EFFORT_FIELD[provider];
+        if (profile.effort && effortField && !noEffort.has(temperatureKey(provider, model))) {
+            body[effortField] = Object.assign({}, body[effortField], { effort: profile.effort });
         }
 
         // Hosted deployments route keyed providers through the server so the
@@ -603,6 +687,17 @@
                 noTemperature.add(temperatureKey(provider, model));
                 delete body.temperature;
                 if (body.generationConfig) delete body.generationConfig.temperature;
+                response = await send();
+            }
+        }
+
+        // Same for the effort level: a model behind the provider name that has
+        // moved past it says so rather than nudging the provider to a default, and
+        // the writer's step still has to run.
+        if (!response.ok && body.output_config) {
+            if (missesEffort(await refusalText(response))) {
+                noEffort.add(temperatureKey(provider, model));
+                delete body.output_config;
                 response = await send();
             }
         }

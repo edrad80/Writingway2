@@ -9,12 +9,18 @@
     // read of the draft wants the same answer twice. A feature can be given a
     // temperature of its own in AI Settings; this is what it uses until then.
     //
+    // `answer: 'structured'` marks a step whose answer the app reads back rather
+    // than showing as prose: JSON, or a fixed shape of blocks. The provider is
+    // sent what suits that kind of answer rather than a passage — see PROFILES in
+    // src/generation.js. Everything not marked is prose.
+    //
     // `think: false` asks the provider not to have the model reason before it
     // answers. The scene plan is the step that needs it: its answer is a short
     // piece of JSON, and the model's thinking shares one request with it. A model
     // that thinks first spends that request on thinking, and the JSON arrives
-    // half-written or not at all. See NO_THINKING in src/generation.js for how
-    // each provider is asked.
+    // half-written or not at all. It outranks what the provider's profile says
+    // about thinking. See REASONING_SWITCH in src/generation.js for how each
+    // provider is asked.
     const AI_TASKS = [
         {
             id: 'writing', name: 'Draft writing', temperature: 0.9,
@@ -26,6 +32,7 @@
         },
         {
             id: 'scenes', name: 'Scene planning', temperature: 0.4, think: false,
+            answer: 'structured',
             hint: 'Breaking a chapter into the scenes it is written as'
         },
         {
@@ -34,10 +41,12 @@
         },
         {
             id: 'feedback', name: 'Draft feedback', temperature: 0.3,
+            answer: 'structured',
             hint: 'Notes on a scene or chapter against a checklist'
         },
         {
             id: 'summary', name: 'Summaries', temperature: 0.2,
+            answer: 'structured',
             hint: 'Scene and chapter summaries'
         }
     ];
@@ -243,6 +252,18 @@
     }
 
     /**
+     * The shape of a feature's answer: 'structured' for one the app reads back as
+     * JSON or as a fixed shape of blocks, 'prose' for one the writer keeps. What
+     * the provider is sent is chosen by this (see PROFILES in src/generation.js).
+     * @param {string} [taskId]
+     * @returns {string} - 'structured' or 'prose'
+     */
+    function taskAnswer(taskId) {
+        const task = AI_TASKS.find(item => item.id === taskId);
+        return task && task.answer === 'structured' ? 'structured' : 'prose';
+    }
+
+    /**
      * Resolve the provider, model and credentials a feature should use.
      * Local GGUF mode runs one global backend, so per-feature choices apply to
      * API mode only.
@@ -255,13 +276,18 @@
         const task = taskConfig(app, taskId);
         const temperature = taskTemperature(app, task, taskId);
         const thinking = taskThinking(taskId);
+        const answer = taskAnswer(taskId);
+        // Whether the temperature above is the writer's own choice for this feature
+        // rather than the one the app recommends; their choice outranks what a
+        // provider's profile asks for (see PROFILES in src/generation.js).
+        const ownTemperature = Number(task && task.temperature) > 0;
 
         if (mode === 'local') {
             return {
                 mode, task: taskId || null, provider: defaultProvider, apiKey: '',
                 model: (app && app.aiModel) || '',
                 endpoint: (app && app.aiEndpoint) || defaultEndpoint('local'),
-                temperature, thinking, keyless: true, missingKey: false
+                temperature, ownTemperature, thinking, answer, keyless: true, missingKey: false
             };
         }
 
@@ -280,7 +306,9 @@
             apiKey,
             endpoint: providerEndpoint(app, provider),
             temperature,
+            ownTemperature,
             thinking,
+            answer,
             keyless,
             // Reported so callers can fail with a message naming the feature and
             // the provider that is missing a key. A hosted provider is keyless in
@@ -444,6 +472,9 @@
 
         /** Whether a feature's model reasons first (see taskThinking above) */
         taskThinking,
+
+        /** The shape of a feature's answer (see taskAnswer above) */
+        taskAnswer,
 
         /** The provider a feature uses: its own choice, or the default provider */
         effectiveProvider,

@@ -90,6 +90,107 @@ test('a step that thinks is given room for the thinking above the answer', async
         'and the scene plan, asked for without thinking, holds the answer\'s room alone');
 });
 
+// What a provider is sent is the provider's business rather than each step's, so
+// the settings that suit a model live in one table (see PROFILES in
+// src/generation.js): an effort level rather than a temperature for the Claude 5
+// line, which refuses a temperature and cannot stop thinking, and a hot
+// temperature with the thinking off for DeepSeek's prose.
+test('each provider is sent what its profile says for the shape of the answer', async () => {
+    const bodies = [];
+    const generate = loadWithTasks(async (url, request) => {
+        bodies.push(JSON.parse(request.body));
+        return url.includes('deepseek')
+            ? Response.json({ choices: [{ message: { content: 'ok' } }] })
+            : Response.json({ content: [{ type: 'text', text: 'ok' }] });
+    });
+    const claude = {
+        aiMode: 'api', aiProvider: 'anthropic', aiApiKey: 'private-key', aiModel: 'claude-opus-5-5'
+    };
+    const deepseek = {
+        aiMode: 'api', aiProvider: 'deepseek', aiApiKey: 'private-key', aiModel: 'deepseek-v4-pro'
+    };
+
+    await generate('beat', () => {}, claude, { task: 'writing' });
+    await generate('beat', () => {}, claude, { task: 'feedback' });
+    await generate('beat', () => {}, deepseek, { task: 'writing' });
+    await generate('beat', () => {}, deepseek, { task: 'feedback' });
+    await generate('beat', () => {}, deepseek, { task: 'scenes' });
+    await generate('beat', () => {}, { ...claude, useProviderDefaults: true }, { task: 'writing' });
+
+    assert.ok(!('temperature' in bodies[0]), 'Claude is asked at an effort level, not a temperature');
+    assert.deepEqual(bodies[0].output_config, { effort: 'medium' });
+    assert.ok(!('thinking' in bodies[0]), 'and its thinking is left adaptive, since it cannot be turned off');
+    assert.equal(bodies[0].max_tokens, 6300, 'with room for the thinking above the answer');
+
+    assert.deepEqual(bodies[1].output_config, { effort: 'medium' },
+        'a structured answer on Claude is asked the same way');
+
+    assert.equal(bodies[2].temperature, 1.3, 'DeepSeek prose is asked at the temperature its profile names');
+    assert.equal(bodies[2].reasoning_effort, 'none', 'with its thinking off');
+    assert.equal(bodies[2].max_tokens, 300, 'so it is given no thinking room');
+    assert.ok(!('output_config' in bodies[2]));
+
+    assert.ok(!('temperature' in bodies[3]), 'DeepSeek is asked for JSON with no temperature');
+    assert.equal(bodies[3].reasoning_effort, 'low', 'and a little thinking');
+    assert.equal(bodies[3].max_tokens, 6300, 'with room for it');
+
+    assert.equal(bodies[4].reasoning_effort, 'none',
+        'and the scene plan is asked without thinking whatever the profile would have');
+
+    assert.ok(!('output_config' in bodies[5]), 'the writer\'s own "model defaults" sends none of it');
+    assert.equal(bodies[5].max_tokens, 4096);
+});
+
+// An older model behind the same provider name refuses the effort level rather than
+// ignoring it, and the step still has to run: the request is asked again without it
+// and the refusal is remembered (see noEffort in src/generation.js).
+test('a model that refuses the effort level is asked again without it', async () => {
+    const bodies = [];
+    const generate = loadWithTasks(async (url, request) => {
+        const body = JSON.parse(request.body);
+        bodies.push(body);
+        if (body.output_config && bodies.length === 1) {
+            return Response.json({
+                type: 'error',
+                error: { type: 'invalid_request_error', message: 'output_config: Extra inputs are not permitted' }
+            }, { status: 400 });
+        }
+        return Response.json({ content: [{ type: 'text', text: 'Prose' }] });
+    });
+    const app = {
+        aiMode: 'api', aiProvider: 'anthropic', aiApiKey: 'private-key', aiModel: 'claude-opus-5-5'
+    };
+
+    let output = '';
+    await generate('beat', token => { output += token; }, app, { task: 'writing' });
+    assert.equal(output, 'Prose', 'the step runs once the effort level is left out');
+    assert.equal(bodies.length, 2, 'the request is asked a second time');
+    assert.equal(bodies[0].output_config.effort, 'medium', 'the first ask carried the effort');
+    assert.ok(!('output_config' in bodies[1]), 'and the second carried none');
+
+    await generate('beat', () => {}, app, { task: 'writing' });
+    assert.equal(bodies.length, 3, 'the model is not asked with an effort level again');
+    assert.ok(!('output_config' in bodies[2]), 'for the rest of the session');
+});
+
+// The temperature slider in AI Settings belongs to the writer, so a number they set
+// for a feature outranks the one the provider's profile asks for.
+test('a temperature the writer set for a feature outranks the provider profile', async () => {
+    const bodies = [];
+    const generate = loadWithTasks(async (url, request) => {
+        bodies.push(JSON.parse(request.body));
+        return Response.json({ choices: [{ message: { content: 'ok' } }] });
+    });
+    const app = {
+        aiMode: 'api', aiProvider: 'deepseek', aiApiKey: 'private-key', aiModel: 'deepseek-v4-pro',
+        aiTaskSettings: { writing: { provider: '', model: '', temperature: 0.5 } }
+    };
+
+    await generate('beat', () => {}, app, { task: 'writing' });
+    assert.equal(bodies[0].temperature, 0.5, 'the writer\'s own number is the one sent');
+    assert.equal(bodies[0].reasoning_effort, 'none', 'and the rest of the profile still applies');
+});
+
 test('empty streams and server errors fail even when a stream sends a terminal marker', async () => {
     for (const chunks of [
         ['data:[DONE]\n\n'],
@@ -166,10 +267,12 @@ test('a refusal with nothing readable in it still says what happened', async () 
     });
 });
 
-// A model that has stopped taking a temperature refuses the request rather than
-// ignoring the parameter: Anthropic's Claude 5 line answers "`temperature` is
-// deprecated for this model." Asking again without it keeps the step running, and
-// remembering the refusal keeps it from paying a round trip every call.
+// A provider the app has no profile for is asked at the step's own temperature,
+// and a model that has stopped taking one refuses the request rather than ignoring
+// the parameter: "`temperature` is deprecated for this model." Asking again
+// without it keeps the step running, and remembering the refusal keeps it from
+// paying a round trip every call. (Anthropic is never sent a temperature at all
+// under its profile, which is why the learning matters for the rest.)
 test('a model that refuses a temperature is asked again without one, and never with it again', async () => {
     const bodies = [];
     const generate = load(async (unused, request) => {
@@ -181,11 +284,11 @@ test('a model that refuses a temperature is asked again without one, and never w
                 error: { type: 'invalid_request_error', message: '`temperature` is deprecated for this model.' }
             }, { status: 400 });
         }
-        return Response.json({ content: [{ type: 'text', text: 'Prose' }] });
+        return Response.json({ choices: [{ message: { content: 'Prose' } }] });
     });
     const app = {
-        aiMode: 'api', aiProvider: 'anthropic', aiApiKey: 'private-key',
-        aiModel: 'claude-sonnet-5-5', temperature: 0.9
+        aiMode: 'api', aiProvider: 'openrouter', aiApiKey: 'private-key',
+        aiModel: 'anthropic/claude-opus-5-5', temperature: 0.9
     };
 
     let output = '';
@@ -216,18 +319,18 @@ test('a temperature refusal through the hosted proxy is answered without one', a
                 error: { type: 'invalid_request_error', message: '`temperature` is deprecated for this model.' }
             }, { status: 400 });
         }
-        return Response.json({ content: [{ type: 'text', text: 'Prose' }] });
-    }, { AISettings: { HOSTED_PROVIDERS: ['anthropic'] } });
+        return Response.json({ choices: [{ message: { content: 'Prose' } }] });
+    }, { AISettings: { HOSTED_PROVIDERS: ['openrouter'] } });
 
     let output = '';
     await generate('beat', token => { output += token; }, {
-        aiMode: 'api', aiProvider: 'anthropic', aiApiKey: 'private-key',
-        aiModel: 'claude-sonnet-5-5', temperature: 0.9, runtimeInfo: { hosted: true }
+        aiMode: 'api', aiProvider: 'openrouter', aiApiKey: 'private-key',
+        aiModel: 'anthropic/claude-opus-5-5', temperature: 0.9, runtimeInfo: { hosted: true }
     });
     assert.equal(output, 'Prose', 'the answer comes back through the proxy');
     assert.deepEqual(requests.map(request => request.url), ['/api/ai', '/api/ai'],
         'both asks go to the app\'s own proxy');
-    assert.deepEqual(requests.map(request => request.sent.provider), ['anthropic', 'anthropic'],
+    assert.deepEqual(requests.map(request => request.sent.provider), ['openrouter', 'openrouter'],
         'naming the provider the browser is not keyed for');
     assert.equal(requests[0].sent.body.temperature, 0.9);
     assert.ok(!('temperature' in requests[1].sent.body), 'and the second ask leaves it out');

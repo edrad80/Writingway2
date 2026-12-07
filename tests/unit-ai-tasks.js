@@ -315,10 +315,13 @@ test('the temperature a step asks at is the temperature in the request', async (
         return {
             ok: true,
             headers: { get: () => 'application/json' },
-            json: async () => ({ content: [{ type: 'text', text: 'ok' }] })
+            json: async () => ({ choices: [{ message: { content: 'ok' } }] })
         };
     });
-    const state = makeApp();
+    // A provider the app has no profile for is asked at the step's own
+    // temperature; one it does have a profile for is asked at what that profile
+    // says instead, which tests/unit-stream.js covers.
+    const state = makeApp({ aiProvider: 'openrouter', aiModel: 'x/y' });
     await window.Generation.streamGeneration('beat', () => {}, state, { task: 'writing' });
     await window.Generation.streamGeneration('beat', () => {}, state, { task: 'feedback' });
     assert.equal(JSON.parse(calls[0].request.body).temperature, 0.9,
@@ -350,11 +353,17 @@ test('the scene plan is asked for without the model thinking first', async () =>
     await window.Generation.streamGeneration('write the passage', () => {}, state, { task: 'writing' });
 
     // The plan's answer is a short piece of JSON and it shares its request with the
-    // model's thinking, so the step that asks for it asks for the answer alone.
+    // model's thinking, so the step that asks for it asks for the answer alone —
+    // and that outranks the provider's profile, which would have the answer think
+    // at a low effort.
     assert.equal(JSON.parse(calls[0].request.body).reasoning_effort, 'none');
     assert.equal(window.AISettings.resolveTask(state, 'scenes').thinking, false);
     assert.equal(window.AISettings.taskThinking('scenes'), false);
-    // A step that writes prose is left to think as it did.
-    assert.equal('reasoning_effort' in JSON.parse(calls[1].request.body), false);
+    assert.equal(window.AISettings.taskAnswer('scenes'), 'structured');
+    // DeepSeek's prose is written with the thinking off whatever the step wanted,
+    // and at the temperature its profile names rather than the step's own.
+    assert.equal(JSON.parse(calls[1].request.body).reasoning_effort, 'none');
+    assert.equal(JSON.parse(calls[1].request.body).temperature, 1.3);
     assert.equal(window.AISettings.taskThinking('writing'), true);
+    assert.equal(window.AISettings.taskAnswer('writing'), 'prose');
 });
