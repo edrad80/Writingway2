@@ -160,6 +160,10 @@
             // The chapter in hand belongs to the project being left: loadChapters
             // opens the new project's first one.
             app.currentChapter = null;
+            // The Options dialog is open on a chapter of the project being left:
+            // close it rather than let it work on the project that replaced it.
+            app.showChapterActionsModal = false;
+            app.chapterActionsTarget = null;
             app.saveStatus = 'Saved';
             app.currentProject = proj;
             window.StoryDetails?.load(app);

@@ -2667,7 +2667,7 @@
 
         <!-- Chapter Actions Modal -->
         <template x-if="showChapterActionsModal && chapterActionsTarget">
-            <div class="modal-overlay" @click.self="showChapterActionsModal = false" @keydown.escape.window="showChapterActionsModal = false">
+            <div class="modal-overlay chapter-actions-modal" @click.self="showChapterActionsModal = false" @keydown.escape.window="showChapterActionsModal = false">
                 <div class="modal" style="max-width:360px;">
                     <h3 style="margin-bottom:16px;display:flex;align-items:center;gap:8px;">
                         <span x-text="chapterActionsChapter().title"></span>
@@ -2695,23 +2695,35 @@
                     </button>
 
                     <!-- The outline this chapter is written from: one row of the
-                         project's outline, which an import or a generated outline
-                         leaves on the project. The link is what a later outline
-                         import follows, so the chapter keeps its plan by name. -->
+                         project's outline, which an import, a generated outline or
+                         the chapters themselves leave on the project. The link is
+                         what a later outline import follows, so the chapter keeps
+                         its plan by name. -->
                     <div class="chapter-outline-link">
-                        <label class="chapter-outline-label" for="chapterOutlineChoice">Outlined from</label>
+                        <span class="chapter-outline-label">Link to the outline</span>
+                        <button type="button" class="btn btn-secondary chapter-outline-near"
+                            @click="linkChapterOutline(chapterActionsTarget.id, chapterOutlineNear(chapterActionsTarget, 0).id)"
+                            :disabled="!chapterOutlineNear(chapterActionsTarget, 0).ready"
+                            :title="chapterOutlineNear(chapterActionsTarget, 0).hint">Link to this chapter&#39;s outline</button>
+                        <button type="button" class="btn btn-secondary chapter-outline-near"
+                            @click="linkChapterOutline(chapterActionsTarget.id, chapterOutlineNear(chapterActionsTarget, 1).id)"
+                            :disabled="!chapterOutlineNear(chapterActionsTarget, 1).ready"
+                            :title="chapterOutlineNear(chapterActionsTarget, 1).hint">Link to the preceding chapter&#39;s outline</button>
                         <template x-if="outlineRows().length">
-                            <div style="display:flex;gap:8px;align-items:center;">
-                                <select id="chapterOutlineChoice" class="chapter-outline-select"
-                                    x-model="chapterOutlineChoice"
-                                    aria-label="The outline row this chapter is written from">
-                                    <option value="">Not linked to the outline</option>
-                                    <template x-for="row in outlineRows()" :key="row.id">
-                                        <option :value="row.id" x-text="row.name"></option>
-                                    </template>
-                                </select>
-                                <button type="button" class="btn btn-secondary chapter-outline-link-go"
-                                    @click="linkChapterOutline(chapterActionsTarget.id, chapterOutlineChoice)">Link</button>
+                            <div class="chapter-outline-rows">
+                                <span class="chapter-outline-or">or pick any row of the outline</span>
+                                <div style="display:flex;gap:8px;align-items:center;">
+                                    <select id="chapterOutlineChoice" class="chapter-outline-select"
+                                        x-model="chapterOutlineChoice"
+                                        aria-label="The outline row this chapter is written from">
+                                        <option value="">Not linked to the outline</option>
+                                        <template x-for="row in outlineRows()" :key="row.id">
+                                            <option :value="row.id" x-text="row.name"></option>
+                                        </template>
+                                    </select>
+                                    <button type="button" class="btn btn-secondary chapter-outline-link-go"
+                                        @click="linkChapterOutline(chapterActionsTarget.id, chapterOutlineChoice)">Link</button>
+                                </div>
                             </div>
                         </template>
                         <p class="chapter-outline-hint" x-text="chapterOutlineLinkText(chapterActionsChapter())"></p>

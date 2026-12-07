@@ -926,6 +926,60 @@ document.addEventListener('alpine:init', () => {
                 return this.outlineRows().find(row => row.id === chapter.outlineId) || null;
             },
 
+            // A project that has never been handed an outline sheet still has one:
+            // every chapter carries the outline it was written from, so the rows are
+            // read off the chapters and kept the first time a chapter's Options
+            // dialog asks for them (src/modules/outline-manager.js).
+            async adoptOutlineRows() {
+                if (!window.OutlineManager || typeof window.OutlineManager.adoptChapters !== 'function') return [];
+                const rows = await window.OutlineManager.adoptChapters(this);
+                if (this.outlineRows() !== rows) this.currentProject.outline = rows;
+                return rows;
+            },
+
+            // The row of the outline a chapter belongs to, by what it is linked to,
+            // the row its name makes, or its place among the chapters: the outline's
+            // rows are one per chapter, in the order the chapters run.
+            chapterOutlinePlace(chapter) {
+                const rows = this.outlineRows();
+                if (!rows.length || !chapter) return -1;
+                const linked = rows.findIndex(row => row.id === chapter.outlineId);
+                if (linked !== -1) return linked;
+                const name = window.OutlineManager
+                    ? window.OutlineManager.rowId(chapter.title || '', rows)
+                    : '';
+                const named = name ? rows.findIndex(row => row.id === name) : -1;
+                if (named !== -1) return named;
+                const at = (this.chapters || []).findIndex(item => item.id === chapter.id);
+                return Math.min(Math.max(at, 0), rows.length - 1);
+            },
+
+            // The outline row a chapter's own link goes to (`back` 0), or the row
+            // before it: the row's id for the button to link to, and why the button
+            // cannot be pressed when it cannot.
+            chapterOutlineNear(chapter, back = 0) {
+                const rows = this.outlineRows();
+                const at = this.chapterOutlinePlace(chapter) - back;
+                const row = at >= 0 ? rows[at] : null;
+                const title = (chapter && chapter.title) || 'this chapter';
+                if (row) {
+                    return {
+                        id: row.id,
+                        ready: true,
+                        hint: back
+                            ? `Link "${title}" to the outline's "${row.name}", the row before it`
+                            : `Link "${title}" to the outline's "${row.name}", the row it belongs to`
+                    };
+                }
+                return {
+                    id: '',
+                    ready: false,
+                    hint: rows.length
+                        ? `There is no outline row before "${title}": it is the outline's first chapter`
+                        : 'The project keeps no outline rows to link to yet'
+                };
+            },
+
             // The chapter the Options dialog is open on, as the chapter list holds it
             // now: a link reloads the list, and the dialog must not go on reading the
             // copy it was opened with.
@@ -969,11 +1023,14 @@ document.addEventListener('alpine:init', () => {
 
             // The dialog a chapter's Options button raises, with the outline row it
             // is linked to ready to be changed
-            openChapterActions(chapter) {
+            async openChapterActions(chapter) {
                 this.chapterActionsTarget = chapter || null;
                 this.chapterOutlineChoice = (chapter && chapter.outlineId) || '';
                 this.chapterOutlineStatus = '';
                 this.showChapterActionsModal = !!chapter;
+                // A project whose chapters carry their own outlines still has rows to
+                // link to, even when no sheet was ever imported.
+                if (chapter) await this.adoptOutlineRows();
             },
 
             // The chapter the summary panel is open on

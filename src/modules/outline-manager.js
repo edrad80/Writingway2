@@ -202,6 +202,47 @@
         return rows;
     }
 
+    /**
+     * The outline a project already describes, read off its chapters: a chapter
+     * carries the outline it was written from in its fields, and its scenes carry
+     * the beats. One row per chapter, in order.
+     * @param {Object} app - Alpine app instance
+     * @returns {Object[]} - Rows of the shape keepRows takes
+     */
+    function rowsFromChapters(app) {
+        const csv = window.OutlineCsv;
+        const chapters = (app && app.chapters) || [];
+        return chapters.map(chapter => {
+            const fields = { ...(chapter.fields || {}) };
+            const scenes = chapter.scenes || [];
+            const beats = !csv ? []
+                : scenes.length ? csv.beatsOf(scenes) : csv.beatsIn(fields);
+            const sceneTitles = !csv ? []
+                : scenes.length
+                    ? scenes.map(scene => text(scene.title)).filter(Boolean)
+                    : csv.sceneTitlesIn(fields);
+            return { title: text(chapter.title), beats, sceneTitles, fields };
+        }).filter(row => row.title);
+    }
+
+    /**
+     * Keep the outline a project's chapters already describe, so a project that has
+     * never been handed a sheet still has rows a chapter can be linked to. A
+     * project that holds rows already is left exactly as it is: an imported or
+     * generated outline is the outline, and these rows are only what stands in for
+     * one that was never kept.
+     * @param {Object} app - Alpine app instance
+     * @returns {Promise<Object[]>} - The rows the project now holds
+     */
+    async function adoptChapters(app) {
+        if (!app || !app.currentProject) return [];
+        const held = app.currentProject.outline || [];
+        if (held.length) return held;
+        const rows = rowsFromChapters(app);
+        if (!rows.length) return [];
+        return keepRows(app, rows);
+    }
+
     // What an outline did to a project, as the numbers the two callers report.
     function totalOf(plan) {
         const newChapters = plan.filter(item => !item.chapter).length;
@@ -232,6 +273,8 @@
         landScenes,
         settle,
         keepRows,
+        adoptChapters,
+        rowsFromChapters,
         rowId,
 
         /**

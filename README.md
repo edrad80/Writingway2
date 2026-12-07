@@ -632,13 +632,25 @@ linked to the row it was written from rather than being matched by its name.
 ### Linking a chapter to a row of the outline
 
 An import and a generated outline both leave their rows on the project. **Options** beside a chapter's
-name opens the Chapter Actions dialog, where **Outlined from** offers those rows: choosing one and
-pressing **Link** makes the chapter the chapter of that row. The row gives it its plan — the sheet's
-fields, its beats and the scene titles the sheet names — and the link is kept on the chapter. A chapter
-that holds no scenes of its own takes the row's beats as its scenes; a chapter that already has scenes
-keeps them, and the row supplies the plan alone. The line under the picker says what the chapter is
-linked to, how many beats that row holds, or that it is not linked to the outline at all. Choosing
-**Not linked to the outline** takes the link off and leaves the chapter's scenes where they are.
+name opens the Chapter Actions dialog, under **Link to the outline**: **Link to this chapter's outline**
+links the chapter to the row its name or its place among the chapters makes its own, and **Link to the
+preceding chapter's outline** links it to the row before that one, for a chapter that belongs to the
+outline's previous row. Each button names the row it would link to, and the second says why it cannot be
+pressed when the chapter is the outline's first. Below them, **or pick any row of the outline** lists
+every row, so any row can be chosen and **Link** pressed instead.
+
+A project that has never been handed an outline sheet still has one: every chapter carries the outline it
+was written from, so the first time a chapter's Options dialog asks for the rows, they are read off the
+chapters — one row per chapter, in order, with that chapter's beats and scene titles — and kept on the
+project like the rows an import would leave. Its chapters can then be linked and re-imported against the
+same way.
+
+The row gives the chapter its plan — the sheet's fields, its beats and the scene titles the sheet names —
+and the link is kept on the chapter. A chapter that holds no scenes of its own takes the row's beats as
+its scenes; a chapter that already has scenes keeps them, and the row supplies the plan alone. The line
+under the picker says what the chapter is linked to, how many beats that row holds, or that it is not
+linked to the outline at all. Choosing **Not linked to the outline** takes the link off and leaves the
+chapter's scenes where they are.
 
 That link is what the next import follows: a chapter linked to a row is that row's chapter however it
 has been renamed, so importing the same sheet again updates this chapter instead of adding a second one
@@ -1133,7 +1145,7 @@ What is working now:
 - Character and worldbuilding CSV import and export, imported at the step that writes each sheet
 - Chapter outline CSV import and export
 - A chapter's own outline: its beats and scene titles, **Generate scenes** planning the chapter's scenes from the story bible, the scenes listed in the panel with an editable title and beat, and the editable scene rows above the editor
-- A chapter linked to a row of the project's kept outline: the **Outlined from** picker in the chapter's Options dialog, the row's fields and beats giving the chapter its plan, a chapter with no scenes taking the row's beats as its scenes, and an outline import that finds the chapter by its link after it has been renamed
+- A chapter linked to a row of the project's kept outline: **Link to this chapter's outline** and **Link to the preceding chapter's outline** beside the full list of rows in the chapter's Options dialog, the rows read off the chapters when no sheet was ever imported, the row's fields and beats giving the chapter its plan, a chapter with no scenes taking the row's beats as its scenes, and an outline import that finds the chapter by its link after it has been renamed
 - Opening a chapter from its name in the sidebar: the chapter's scenes and its own text with no scene open, and the open scene's editor in place of the chapter's text, so the same prose is never in two boxes at once
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text as each scene lands
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing
