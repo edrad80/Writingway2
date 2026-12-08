@@ -124,6 +124,9 @@ test('the prompt carries the story bible, the chapter before it and the chapter\
     assert.match(system, /what the chapter has to do sets the count/);
     assert.doesNotMatch(system, /between three and eight/,
         'the count is the model\'s to decide, with no range to aim at the middle of');
+    assert.match(system, /one beat may take several scenes/);
+    assert.match(system, /How many scenes the chapter takes is yours to decide/,
+        'and the beats the plan lists are not the count either');
     assert.match(system, /\{"scenes": \[\{"title"/);
     assert.match(user, /CAST:\n- Sable, a counter of accounts/);
     assert.match(user, /THE CHAPTER'S PLAN:/);

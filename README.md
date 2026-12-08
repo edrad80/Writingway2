@@ -962,7 +962,10 @@ concrete thing it stands for, and keep the voice.
 and no range to aim at the middle of: it says to work the number out from what the chapter has to do,
 using the story bible and the chapter's
 own plan — a chapter that turns twice needs a scene for each turn, a chapter that is one conversation is
-one scene — and not to pad the count or crush the chapter to fit a smaller one. A scene is one place and
+one scene — and not to pad the count or crush the chapter to fit a smaller one. The beats the plan lists
+are not the count either: one beat may take several scenes, several beats may be one scene, and a scene
+the chapter needs that the plan does not name is still a scene, so the planner covers the beats it is
+handed rather than turning each one into a scene. A scene is one place and
 one stretch of time carrying one thing that changes: a decision, a discovery, a reversal or a cost. Each
 gets a title of three to six words that names the moment rather than the subject ("The bell rings", not
 "Tension"), and a beat of one or two sentences saying who is in it, what they want and what changes by
@@ -1150,7 +1153,10 @@ scenes it is written as, and the count is the model's to decide: the ask names n
 aim at the middle of, and says to work it out from what the chapter has to do, judging from the story
 bible and the chapter's own plan. A chapter that turns twice gets a scene for each turn; a chapter that
 is one conversation is one scene. No count is hard coded in the app: all it caps is the runaway answer,
-at 24 scenes.
+at 24 scenes. The beats the outline gives the chapter are not a scene list either — the ask says one
+beat may take several scenes, several beats may be one scene, and a scene the chapter needs that the plan
+does not name is still a scene — so the plan a chapter already holds shapes the scenes without dictating
+how many there are.
 Once the chapter holds scenes the button reads **Generate scenes again**, and it asks before it replaces
 them, in the same words, naming what the chapter holds and the prose written in it. **Stop** ends a plan
 that is still running, and the line under the button says what it is doing, then what it planned.

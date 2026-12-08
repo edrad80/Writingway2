@@ -129,6 +129,11 @@
             'Decide the number of scenes the chapter needs from what it has to do, worked out from ' +
                 'the story bible and the chapter\'s own plan. A chapter that turns twice needs a ' +
                 'scene for each turn; a chapter that is one conversation is one scene.',
+            'The plan\'s beats are not a scene list. Cover every beat the plan names, but give ' +
+                'each the room it needs: one beat may take several scenes, several beats may be ' +
+                'one scene, and a scene the chapter needs that the plan does not name is still a ' +
+                'scene. How many scenes the chapter takes is yours to decide, never the number of ' +
+                'beats you were handed.',
             'Do not pad the count and do not crush the chapter to fit a smaller number: what the ' +
                 'chapter has to do sets the count, and nothing else.',
             'A scene is one place and one stretch of time, carrying one thing that changes: a ' +
