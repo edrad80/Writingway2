@@ -295,8 +295,8 @@ test('the chapter being written carries its own plan, so a passage serves it', a
     const forScene = await bible.promptText(appOf({ currentScene: { id: 's1', chapterId: 'ch1' } }));
     assert.ok(forScene.includes('THE CHAPTER BEING WRITTEN ("Twelve Accounts")'),
         'the chapter is named');
-    assert.ok(forScene.includes('Beats: Mira counts the books; Thorne arrives'),
-        'with the beats the outline gave it');
+    assert.ok(forScene.includes('Mira counts the books\nThorne arrives'),
+        'with the plan the outline gave it, carried as the writer wrote it');
     assert.ok(forScene.includes('Closing image or hook: The bell rings'));
 
     // The chapter draft knows which chapter it is on, so it says so itself.
@@ -304,7 +304,7 @@ test('the chapter being written carries its own plan, so a passage serves it', a
         { chapter: CHAPTER, fields: CHAPTER.fields });
     assert.equal(passed, forScene, 'a chapter passed in is the one used');
     const onlyPlan = await bible.promptText(appOf(), { chapter: CHAPTER });
-    assert.ok(onlyPlan.includes('Beats: Mira counts the books'), 'the plan is read from the chapter when ' +
+    assert.ok(onlyPlan.includes('Mira counts the books'), 'the plan is read from the chapter when ' +
         'the caller passes none');
 });
 

@@ -648,6 +648,9 @@ is the opening line, `Leo thread:` and `Style guardrails:` are fields of the cha
 Every beat becomes one scene of its chapter. The beats are read one per line when the sheet writes them
 that way, and a `Beats` piece written as a single run of clauses — the way a writer's own sheet often
 writes it — gives one beat per clause, split on `;`, so a chapter still gets a scene for each of them.
+That splitting is the sheet's own reading of a plan, for the import that makes scenes out of it: what a
+prose step is handed is the writer's text as it stands, never the beats pulled apart (see [Drafting the
+chapter from its scenes](#drafting-the-chapter-from-its-scenes)).
 The beat's own words become the scene's summary, and the
 scene title comes from the beat: the lead before its colon when that reads like a short label,
 otherwise the first words, cut at 60 characters with an ellipsis. A row's `Scenes` column supplies
@@ -780,10 +783,15 @@ ones around them, and a second press with nothing left to write says so rather t
 Each scene is written with the chapter so far ahead of it, so scene two knows what scene one did. The
 cast and the world on file go into the prompt's own `{{ }}` names, the way they do with the scenes a
 chapter is planned into (see [The story bible with the
-writing](#the-story-bible-with-the-writing)), and the chapter's own plan from the outline — its goal
-and obstacle, its beats, its length and POV reminder — goes out with every scene of it, through the
-prompt's `{{ plan }}` name or, for a prompt that leaves the cast or the world to the app, in the block
-the app sends.
+writing](#the-story-bible-with-the-writing)), and the chapter's own plan from the outline goes out with
+every scene of it, through the prompt's `{{ plan }}` name or, for a prompt that leaves the cast or the
+world to the app, in the block the app sends.
+The plan is the writer's own text as they wrote it: the outline the chapter carries comes first — beats
+listed one to a line, or a braindump in their own words, or, for a chapter whose plan lives on its scenes
+rather than in its outline, the beats those scenes carry — and the sheet's other boxes follow it, each
+under its own name. Nothing is split on a separator, re-joined or relabelled: a plan that is prose
+reaches the model as prose rather than being searched for beats it has not got, and the boxes are read as
+the writer wrote them.
 Prompts change as the chapter grows, and it is the tail of the chapter that rides along, so a long
 chapter does not send itself whole. The prose lands in the scene itself, the way a scene written by
 hand does, and the strip above the editor marks the scene being written and shows each scene's new
@@ -793,7 +801,15 @@ stopped with **Cancel** at any point: the scenes already written stay, the chapt
 had reached, and the scene in flight is left empty rather than half-written. The chapter draft has its
 own provider and model, under **Chapter draft** in **AI Configuration → Model per feature**.
 
-`tests/unit-outline-csv.js` covers the block in both directions, the scene titles and the POV reading,
+An answer the model stopped short of its own end is kept rather than thrown away, and the scene it
+landed in is marked: the strip shows *stopped short* beside that scene's length, the line under the
+button names the scenes that stopped short, and **Generate Chapter** writes them again rather than
+counting them as written — so a scene that breaks off mid-word is the writer's to finish rather than a
+finished scene they have to find. Writing in a marked scene yourself takes the mark off it. See [A scene
+that stopped short of its end](#a-scene-that-stopped-short-of-its-end).
+
+`tests/unit-outline-csv.js` covers the block in both directions, the plan as the writer wrote it, the
+scene titles and the POV reading,
 and `tests/unit-outline-manager.js` covers the scene plan and the id a row's name makes.
 `tests/ui-outline-csv.js` covers the Outline page's export and import, the beat-to-scene import, the
 update in place and the chapter outline fields; `tests/ui-chapter-outline-link.js` covers linking a chapter to a
@@ -970,10 +986,14 @@ concrete thing it stands for, and keep the voice.
 and no range to aim at the middle of: it says to work the number out from what the chapter has to do,
 using the story bible and the chapter's
 own plan — a chapter that turns twice needs a scene for each turn, a chapter that is one conversation is
-one scene — and not to pad the count or crush the chapter to fit a smaller one. The beats the plan lists
-are guidance that shape the scenes rather than a count: one beat may take several scenes, several beats
-may be one scene, a scene the chapter needs that the beats do not mention is still a scene, and a beat
-the scenes have no room for is the writer's to drop. A scene is one place and
+one scene — and not to pad the count or crush the chapter to fit a smaller one. The plan the chapter
+holds is guidance that shapes the scenes rather than a scene list or a count, and the ask says so in the
+writer's terms: the plan may take any shape — beats listed one to a line, or a braindump in their own
+words — and is to be read as it stands rather than looked through for a shape. One thing it names may
+take several scenes, several things may be one scene, a scene the chapter needs that the plan does not
+mention is still a scene, a thing the scenes have no room for is the writer's to drop, and how many
+scenes the chapter takes is the model's to decide rather than the number of things the plan lists. A
+scene is one place and
 one stretch of time carrying one thing that changes: a decision, a discovery, a reversal or a cost. Each
 gets a title of three to six words that names the moment rather than the subject ("The bell rings", not
 "Tension"), and a beat of one or two sentences saying who is in it, what they want and what changes by
@@ -1162,18 +1182,23 @@ scenes it is written as, and the count is the model's to decide: the ask names n
 aim at the middle of, and says to work it out from what the chapter has to do, judging from the story
 bible and the chapter's own plan. A chapter that turns twice gets a scene for each turn; a chapter that
 is one conversation is one scene. No count is hard coded in the app: all it caps is the runaway answer,
-at 24 scenes. The beats the outline gives the chapter are guidance rather than a scene list — the ask
-says one beat may take several scenes, several beats may be one scene, a scene the chapter needs that the
-beats do not mention is still a scene, and a beat the scenes have no room for is the writer's to drop —
-so the plan a chapter already holds shapes the scenes without dictating how many there are.
+at 24 scenes. The plan the outline gives the chapter is guidance rather than a scene list — the ask says
+it may take any shape, beats listed one to a line or a braindump in the writer's words, to be read as it
+stands rather than looked through for a shape: one thing it names may take several scenes, several things
+may be one scene, a scene the chapter needs that the plan does not mention is still a scene, a thing the
+scenes have no room for is the writer's to drop, and how many scenes the chapter takes is the model's to
+decide rather than the number of things the plan lists — so the plan a chapter already holds shapes the
+scenes without dictating how many there are.
 Once the chapter holds scenes the button reads **Generate scenes again**, and it asks before it replaces
 them, in the same words, naming what the chapter holds and the prose written in it. **Stop** ends a plan
 that is still running, and the line under the button says what it is doing, then what it planned.
 
 A run reads the story bible — the cast, the world and this chapter's own plan — and the chapter before
 it, whose summary and closing prose go in, so the first scene of a sequel chapter starts where the last
-one left off. The beats are left out when a plan is written again: on a regeneration those beats are the
-previous run's own answer, and handing them back would return the same scenes. The answer is read as
+one left off. The plan goes in as the writer wrote it, the same text the chapter draft sends: the
+chapter's own outline first, then the sheet's other boxes under their own names. The outline text alone
+is left out when a plan is written again: on a regeneration that text is the previous run's own answer,
+and handing it back would return the same scenes. The answer is read as
 JSON, promised as `{"scenes": [{"title": ..., "beat": ...}]}` and read loosely: a model that answers with
 the list alone, with a list of titles, with a scene written as `text` or a `description`, or with prose
 around the JSON is still read for the scenes it has. An answer cut off mid-list — the model's room

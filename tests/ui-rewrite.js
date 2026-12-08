@@ -182,7 +182,8 @@ run(async page => {
         'with the cast the story has settled');
     assert.ok(withBible.includes('THE CHAPTER BEING WRITTEN ("First chapter")'),
         'and the plan of the chapter the passage sits in');
-    assert.ok(withBible.includes('Beats: Open on the bell ringing; She counts the accounts twice'));
+    assert.ok(withBible.includes('Open on the bell ringing\nShe counts the accounts twice'),
+        'with the chapter\'s plan carried as the writer wrote it');
     assert.ok(withBible.indexOf('THE STORY BIBLE') < withBible.indexOf('ORIGINAL TEXT:'),
         'so the passage still comes last');
 

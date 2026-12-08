@@ -158,6 +158,33 @@
     }
 
     /**
+     * A chapter's plan as the writer wrote it, for the prompt: the chapter's own
+     * outline text first, exactly as it stands — beats, a braindump, whatever the
+     * panel holds — then the other boxes it filled in, each under its own name.
+     * Nothing is split, re-joined or relabelled, so what the writer sees in the
+     * panel is what the model reads, and a plan that keeps no beats is carried as
+     * the prose it is rather than being searched for beats it has not got.
+     * The app's own sheet order is buildOutlineBlock's, which the CSV round trip
+     * still goes through.
+     * @param {Object} [fields] - Chapter fields
+     * @param {string} [outline] - The chapter's own text, when the caller holds it
+     *  apart from the fields: the Beats column is read when this is not given, and
+     *  nothing is carried before the other boxes when it is the empty string
+     * @returns {string}
+     */
+    function planText(fields, outline) {
+        const values = fields || {};
+        const own = outline === undefined ? text(values[BEATS_COLUMN]) : text(outline);
+        const sections = [];
+        if (own) sections.push(own);
+        for (const name of FIELD_NAMES) {
+            if (name === BEATS_COLUMN) continue;
+            if (text(values[name])) sections.push(`${name}: ${text(values[name])}`);
+        }
+        return sections.join('\n\n');
+    }
+
+    /**
      * A short scene title for a beat: the words before its colon when that reads
      * like a label, otherwise its first words.
      * @param {string} beat
@@ -337,6 +364,7 @@
         splitBeats,
         parseOutlineBlock,
         buildOutlineBlock,
+        planText,
         sceneLabel,
         scenesFromBeats,
         povSettings,

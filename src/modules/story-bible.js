@@ -460,8 +460,17 @@
         // A chapter has a plan only once an outline gave it one: a chapter made by
         // hand carries no instructions of its own, and its scenes are not a plan.
         const planned = Object.values(fields).some(value => text(value));
+        // The plan goes out as the writer wrote it: the outline's own text first,
+        // exactly as it stands — beats, a braindump, whatever the panel holds — then
+        // the other boxes it filled in. A chapter whose plan lives on its scenes
+        // rather than in its outline, which is how the story bible leaves one, has
+        // those for its own text, since that is the plan it really holds.
+        const heldBeats = text(csv ? fields[csv.BEATS_COLUMN] : '');
+        const sceneBeats = planned && !heldBeats && chapter && csv
+            ? (await beatsOfChapter(app, chapter, fields)).join('\n')
+            : '';
         const plan = chapter && csv && planned
-            ? csv.buildOutlineBlock(fields, await beatsOfChapter(app, chapter, fields))
+            ? csv.planText(fields, heldBeats || sceneBeats)
             : '';
         const title = text(chapter && chapter.title);
 

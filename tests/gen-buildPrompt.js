@@ -258,7 +258,7 @@ async function run() {
     const bibleText = 'THE STORY BIBLE (what this story has already settled: keep these names and ' +
         'facts, and do not contradict them):\nCAST:\n- Mira Vance — A harbour pilot who cannot swim.' +
         '\n\nTHE CHAPTER BEING WRITTEN ("Twelve Accounts"), whose plan this passage serves:\n' +
-        'Beats: Mira counts the books; Thorne arrives';
+        'Mira counts the books\nThorne arrives';
     const withBible = buildPrompt('She grabs her coat.', 'Alice sat by the window.', {
         povCharacter: 'Alice', pov: '1st person', tense: 'present',
         storyText: 'STORY DETAILS:\nGenre: crime', bibleText
@@ -268,8 +268,8 @@ async function run() {
     ], 'the bible is a block of its own when the prompt does not ask for the cast and the world');
     assert.ok(withBible.messages[1].content.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.'),
         'and it reaches the prompt whole');
-    assert.ok(withBible.messages[1].content.includes('Beats: Mira counts the books; Thorne arrives'),
-        'including the chapter\'s own plan');
+    assert.ok(withBible.messages[1].content.includes('Mira counts the books\nThorne arrives'),
+        'including the chapter\'s own plan, as the writer wrote it');
 
     // It is not reference material: a prompt over its budget gives up the scenes,
     // the references and the chapter so far before it gives up the bible.

@@ -45,15 +45,15 @@
         return ((chapter && chapter.scenes) || []).slice().sort(byOrder);
     }
 
-    // The chapter's plan, as the prompt carries it: the outline sheet's own block.
-    // A writer's beats shape a first plan; on a regeneration those beats are the
-    // previous run's own answer, and handing them back would return the same
-    // scenes, so the chapter's other plan fields go on their own.
+    // The chapter's plan, as the prompt carries it: the writer's own outline text,
+    // in whatever shape they left it (beats, or a braindump), then the chapter's
+    // other plan boxes. A writer's plan shapes a first set of scenes; on a
+    // regeneration that text is the previous run's own answer, and handing it back
+    // would return the same scenes, so the chapter's other boxes go on their own.
     function planBlock(fields, regenerate) {
         const csv = window.OutlineCsv;
-        if (!csv || typeof csv.buildOutlineBlock !== 'function') return '';
-        const beats = regenerate ? [] : csv.beatsIn(fields || {});
-        const block = csv.buildOutlineBlock(fields || {}, beats);
+        if (!csv || typeof csv.planText !== 'function') return '';
+        const block = csv.planText(fields || {}, regenerate ? '' : undefined);
         if (!block) return '';
         return `${instr().SCENES_PLAN_LABEL || "THE CHAPTER'S PLAN:"}\n${block}`;
     }

@@ -158,7 +158,8 @@ run(async page => {
         'so a note is about this story\'s own people');
     assert.ok(sent.includes('THE CHAPTER BEING WRITTEN ("First chapter")'),
         'and against the plan of the chapter the scene belongs to');
-    assert.ok(sent.includes('Beats: Open on the bell ringing; She counts the accounts twice'));
+    assert.ok(sent.includes('\nOpen on the bell ringing\nShe counts the accounts twice'),
+        'and the chapter\'s own plan as the writer wrote it');
     assert.ok(sent.indexOf('THE STORY BIBLE') < sent.indexOf('DRAFT:'), 'the bible comes before the draft');
     assert.ok(sent.includes('- Pacing:') && sent.includes('- Clarity:'), 'and the whole checklist by default');
     const [call] = await page.evaluate(() => window.__calls.slice());

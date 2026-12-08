@@ -304,3 +304,42 @@ test('scene titles are left to the beats when the lists do not line up', () => {
     assert.deepEqual(outline.scenesFromBeats(['One beat', 'Two beats']).map(scene => scene.title),
         ['One beat', 'Two beats'], 'no titles at all reads from the beats');
 });
+
+// The plan the model reads is the writer's own text: not split on a separator,
+// re-joined or relabelled, so a plan that is a braindump reaches the model as the
+// prose it is, and the named boxes ride along after it as written.
+test('a chapter\'s plan goes to the model as the writer wrote it', () => {
+    const braindump = 'Clara is at her desk at 23:43 and the bet is already live.\n' +
+        'She writes the time on the back of her hand and ignores the text about Leo.\n' +
+        'The lights go out for four seconds and she times it without saying anything.';
+    assert.equal(outline.planText({ Beats: braindump }), braindump,
+        'a braindump is carried whole, line breaks and all');
+    assert.equal(outline.planText({ Beats: 'Open on the bet; she traces the accounts' }),
+        'Open on the bet; she traces the accounts', 'and clauses are not split into beats');
+    assert.equal(outline.planText({ Beats: '  \n\n She traces the accounts \n' }), 'She traces the accounts',
+        'only the surrounding space goes');
+    assert.equal(outline.planText({}), '');
+    assert.equal(outline.planText(undefined), '');
+    assert.equal(outline.planText({ Beats: '   ' }), '');
+
+    // The other boxes follow the plan, each under its own name, in the sheet's
+    // order; the columns that are not fields (Scenes) are not the model's business.
+    const fields = {
+        Beats: braindump,
+        'Length and POV': '~3,500 words, close third, past tense',
+        Constraint: 'Open on the bet in the first line.',
+        Scenes: 'The bet\nThe trace'
+    };
+    assert.equal(outline.planText(fields),
+        braindump + '\n\nConstraint: Open on the bet in the first line.\n' +
+        '\nLength and POV: ~3,500 words, close third, past tense',
+        'the boxes ride along after the plan, in the sheet\'s own order');
+
+    assert.equal(outline.planText(fields, ''), 'Constraint: Open on the bet in the first line.\n' +
+        '\nLength and POV: ~3,500 words, close third, past tense',
+        'a caller holding no plan of its own carries the boxes alone');
+    assert.equal(outline.planText(fields, 'The plan, as the panel holds it'),
+        'The plan, as the panel holds it\n\nConstraint: Open on the bet in the first line.\n' +
+        '\nLength and POV: ~3,500 words, close third, past tense',
+        'and the text the caller holds is the plan');
+});

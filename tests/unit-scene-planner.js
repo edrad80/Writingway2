@@ -124,9 +124,11 @@ test('the prompt carries the story bible, the chapter before it and the chapter\
     assert.match(system, /what the chapter has to do sets the count/);
     assert.doesNotMatch(system, /between three and eight/,
         'the count is the model\'s to decide, with no range to aim at the middle of');
-    assert.match(system, /one beat may take several scenes/);
+    assert.match(system, /beats listed one to a line, or a braindump in their words/,
+        'the plan is the writer\'s own, in whatever shape they left it');
+    assert.match(system, /one thing the plan names may take several scenes/);
     assert.match(system, /How many scenes the chapter takes is yours to decide/,
-        'and the beats the plan lists are not the count either');
+        'and what the plan lists is not the count either');
     assert.match(system, /\{"scenes": \[\{"title"/);
     assert.match(user, /CAST:\n- Sable, a counter of accounts/);
     assert.match(user, /THE CHAPTER'S PLAN:/);
@@ -177,7 +179,8 @@ test('a regeneration hands back the writer\'s plan without the previous run\'s b
     const first = await planner.buildPrompt(app, chapter, fields, false);
     const again = await planner.buildPrompt(app, chapter, fields, true);
 
-    assert.match(first[1].content, /Beats: She counts the accounts\.; The seal is broken\./);
+    assert.match(first[1].content, /She counts the accounts\.\nThe seal is broken\./,
+        'the writer\'s own plan goes as they wrote it, with no label or joining of the app\'s');
     assert.doesNotMatch(again[1].content, /She counts the accounts/,
         'the beats of the previous plan would return the same scenes');
     assert.match(again[1].content, /Goal and obstacle: She wants the ledger to balance\./,
