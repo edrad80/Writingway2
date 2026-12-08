@@ -83,12 +83,34 @@ const typeRun = async page => {
 run(async page => {
     const { project, chapter, first, second } = await openProject(page);
 
+    // Feedback reads the prose of the scene the writer is in, so a button with no
+    // scene to read says so, rather than looking pressable and doing nothing when
+    // it is pressed.
+    await page.evaluate(id => window.__test.getApp().showChapter(id), chapter.id);
+    await page.waitForFunction(() => window.__test.getApp().currentScene === null);
+    assert.equal(await page.locator(BUTTON).isDisabled(), true, 'with no scene open it cannot run');
+    assert.match(await page.locator(BUTTON).getAttribute('title'),
+        /Feedback reads the prose of the scene you are in: open a scene first$/,
+        'and its own tooltip names what it needs');
+    // Dimming is the thing that says it cannot run, and a .btn fades rather than
+    // snapping, so wait for the style the browser settles on.
+    await page.waitForFunction(() => {
+        const button = document.querySelector('.editor-header-actions button[disabled]');
+        return !!button && getComputedStyle(button).opacity === '0.5';
+    }, null, { timeout: 5000 }).catch(() => {});
+    assert.equal(await page.locator(BUTTON).evaluate(button => getComputedStyle(button).opacity), '0.5',
+        'and it is dimmed, so it does not read as ready to press');
+    assert.equal(await page.locator(BUTTON).evaluate(button => getComputedStyle(button).cursor), 'not-allowed',
+        'with the pointer to match');
+
     // The writer types, so the scene on screen holds their prose
     await page.evaluate(async id => {
         await db.scenes.update(id, { povCharacter: 'Sable', tense: 'past' });
         await window.__test.getApp().loadScene(id);
     }, first.id);
     await page.waitForFunction(id => window.__test.getApp().currentScene.id === id, first.id);
+    assert.equal(await page.locator(BUTTON).isDisabled(), false, 'a scene open brings it back');
+    assert.equal(await page.locator(BUTTON).getAttribute('title'), 'Notes on this draft, quoting the prose');
     await page.locator('.editor-textarea').fill(PROSE);
     await page.waitForFunction(prose => window.__test.getApp().currentScene.content === prose, PROSE);
     await page.evaluate(async ({ id, text }) => { await db.content.update(id, { text }); },

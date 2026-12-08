@@ -530,7 +530,9 @@
                             <div class="editor-header-actions" style="display:flex;align-items:center;gap:12px;">
                                 <button class="btn btn-secondary" @click="openDraftFeedback()"
                                     :disabled="!currentScene"
-                                    title="Notes on this draft, quoting the prose"
+                                    :title="currentScene
+                                        ? 'Notes on this draft, quoting the prose'
+                                        : 'Feedback reads the prose of the scene you are in: open a scene first'"
                                     aria-label="Feedback on this draft">Feedback
                                 </button>
                                 <button class="btn btn-secondary"

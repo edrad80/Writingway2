@@ -2740,7 +2740,7 @@ html.light-mode .backup-warning-banner,
     color: white;
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
     background: var(--accent-hover);
 }
 
@@ -2749,7 +2749,7 @@ html.light-mode .backup-warning-banner,
     color: var(--text-primary);
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
     background: var(--bg-primary);
 }
 
@@ -2758,8 +2758,16 @@ html.light-mode .backup-warning-banner,
     color: white;
 }
 
-.btn-danger:hover {
+.btn-danger:hover:not(:disabled) {
     background: #c82333;
+}
+
+/* A button that cannot run says so, rather than looking pressable and doing
+   nothing: dimmed here, and its own tooltip says why it is out (a disabled
+   button still shows the title of the title attribute). */
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .loading-bar {

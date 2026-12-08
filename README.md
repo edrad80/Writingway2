@@ -1138,7 +1138,11 @@ with nothing to suggest.
 
 **Feedback** in the editor header opens a panel that reads the prose on the page and comes back with
 notes, each one quoting the words it is about. Nothing is rewritten and nothing is written over: the
-panel is a second pair of eyes, and the writer decides what to do with what it says.
+panel is a second pair of eyes, and the writer decides what to do with what it says. With no scene open
+there is no prose on the page to read, so the button is greyed out and its tooltip says why — *Feedback
+reads the prose of the scene you are in: open a scene first* — rather than a click that does nothing.
+Any button the app disables looks disabled too: it is drawn faint and its cursor says it will not
+answer.
 
 What is read is either the scene on screen or its whole chapter, scene by scene in order, and the panel
 says how much prose that is before it starts. The checklist decides what is looked for, and anything
@@ -1177,8 +1181,8 @@ the **Draft feedback** provider and model, which can be pointed somewhere of its
 `tests/unit-draft-feedback.js` covers the prompt, the passes and what the writer's note does to a read,
 the story bible going with a read, the notes read out of a half-written answer, the prose each scope
 reads and stopping a read, and `tests/ui-draft-feedback.js` covers the panel, the streamed notes, Copy,
-the checklist, a pass setting it, the writer's note and the bible going out with the read, and the two
-ways a read is stopped.
+the checklist, a pass setting it, the writer's note and the bible going out with the read, the two
+ways a read is stopped, and the button greyed out with its reason while no scene is open.
 
 ## Planning a chapter's scenes
 
@@ -1292,6 +1296,7 @@ What is working now:
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing
 - The scene generator is a prompt of the writer's own: it goes out word for word, with the beat, the scene so far, the synopsis, the cast, the world, the plan of the chapter it belongs to and how the story should read dropped into its `{{ }}` names, and the point of view written out as its rule above it
 - The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the scene plan, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
+- Buttons that cannot run look it: a step's button is greyed out while the click would do nothing, and its tooltip says what is missing rather than leaving the click silent
 - A workshop chat prompt that talks like a story consultant rather than a supportive assistant, and a labelled block of story material that is reference rather than a request
 - A story bible system prompt that says why the format is the format, and block steps told to keep the notes' names and details and invent only what the story needs
 - One temperature per step: 0.9 for prose, 0.8 for the chat, 0.4 for the scene plan, 0.3 for draft feedback and 0.2 for summaries, each with a slider of its own, and the app-wide slider setting them all
