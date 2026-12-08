@@ -948,9 +948,30 @@ steps as context, so it says what happens rather than how it is said. With no AI
 call fails, the summary box falls back to the scene's own first two sentences and a chapter to its
 scene summaries.
 
+**The order the parts go in is also the caching order.** A provider can read the beginning of a request
+out of what it cached for the one before it, which matters where requests repeat, and a chapter drafted
+scene by scene is one request per scene with the same head on each. So the parts are ordered with what a
+request shares with the next first — the app's system line and the point of view above the prompt, then
+the story details and the story bible as the app sends them — and what changes with the scene last: the
+compendium entries and previous scenes the beat pulls in, the scene's own context, the chapter written so
+far, and the scene generator prompt itself, which closes the request. Anthropic is told where that head
+ends: the last part that is the same request to request carries `cache_control: {type: 'ephemeral'}`, or
+the system prompt when every part after it changes with the scene, so the provider writes the head to its
+cache and reads it back for the next scene rather than being sent it again. The parts go as pieces of one
+message in the order they are joined in, so the model receives exactly the text it received before there
+was any of this, and a request handed over as a plain messages array — a summary, a workshop message — is
+sent just as it was.
+
+What a request can reuse is what it carries as a block: with a prose prompt of the writer's own that
+leaves the cast and the world to the app, the story details and the bible open every scene's request, and
+that is the most of it. The app's own prose prompt asks for that material by name, so it travels inside
+the prompt itself, in the scene's own part at the end, and the head a provider can reuse there is the
+system prompt alone.
+
 `tests/gen-buildPrompt.js` covers the scene generator prompt and the names the app fills in it — the
 chapter's plan and the story's style among them — the
-system half and the point of view, the trim order and the summary instructions, `tests/ui-summary.js` covers the built-in summary instruction, a saved
+system half and the point of view, the order the parts go in and which of them are marked as shared, the
+trim order and the summary instructions, `tests/ui-summary.js` covers the built-in summary instruction, a saved
 prompt, the fallback and saving, and `tests/ui-chapter-draft.js` covers what each drafted scene is
 asked for.
 
@@ -1075,8 +1096,9 @@ refused the request rather than writing it.
 
 `tests/unit-workshop.js` covers the chat prompt, the labelled context block and session naming; the other
 unit suites cover their own step's wording, `tests/unit-stream.js` covers what each provider's profile
-sends, the room a thinking step is given, every way an answer can hold no prose, and how a finished
-answer is told apart from one that stopped without its own end, and
+sends, the room a thinking step is given, what the head of a prompt is marked with for the cache, every
+way an answer can hold no prose, and how a finished answer is told apart from one that stopped without
+its own end, and
 `tests/ui-model-budget.js` covers the per-step
 temperatures and the app-wide slider setting them all.
 
@@ -1326,6 +1348,7 @@ What is working now:
 - The scene generator is a prompt of the writer's own: it goes out word for word, with the beat, the scene so far, the synopsis, the cast, the world, the plan of the chapter it belongs to and how the story should read dropped into its `{{ }}` names, and the point of view written out as its rule above it
 - The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the scene plan, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
 - The same wording read inside the app: **Manage Prompts → The app's own prompts** lists every step's system message and prompt in the order the steps run, with **Copy into my prompts** where a prompt of the writer's can replace it and **Copy** to the clipboard where the app keeps the step
+- A prompt built in the order a provider can cache it: what every request of a step shares first, the scene's own material last, and the end of that shared head marked for Anthropic's cache, with a request of a chapter drafted scene by scene reading its head back rather than being sent it again
 - Buttons that cannot run look it: a step's button is greyed out while the click would do nothing, and its tooltip says what is missing rather than leaving the click silent
 - A workshop chat prompt that talks like a story consultant rather than a supportive assistant, and a labelled block of story material that is reference rather than a request
 - A story bible system prompt that says why the format is the format, and block steps told to keep the notes' names and details and invent only what the story needs

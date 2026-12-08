@@ -402,6 +402,68 @@ test('an answer that stops without its own end is reported as cut off', async ()
     // A local server says nothing about why it stopped, so nothing is claimed of it.
     const local = await load(async () => stream(['data: ' + JSON.stringify({ content: 'Prose' }) + '\n\n']))('beat', () => {}, { aiMode: 'local' });
     assert.equal(local.truncated, false);
+    assert.equal(local.stoppedBecause, '', 'a server that says nothing gets nothing said of it');
+});
+
+// A chapter is drafted scene by scene, and every scene's request opens with the
+// same head: the system prompt, the story details and the bible. Anthropic caches
+// a request up to a marked block and reads that much of the next request from its
+// cache, so the head of a prompt is what a built prompt marks, and the scene's own
+// material is left unmarked.
+test('a prompt built part by part marks the head of it as cacheable', async () => {
+    const parts = [
+        { role: 'system', label: 'System prompt', text: 'You write.', stable: true },
+        { role: 'user', label: 'Story details', text: '\n\nSTORY DETAILS:\nGenre: crime', stable: true },
+        { role: 'user', label: 'Story bible', text: '\n\nCAST:\n- Clara', stable: true },
+        { role: 'user', label: 'Previous scenes', text: '\n\nPREVIOUS SCENES:\n- one' },
+        { role: 'user', label: 'The chapter so far', text: '\n\nThe bell rang.' },
+        { role: 'user', label: 'Scene prompt', text: '\n\nWrite the scene.' }
+    ];
+    let sent = null;
+    const generate = load(async (url, request) => {
+        sent = JSON.parse(request.body);
+        return Response.json({ content: [{ type: 'text', text: 'Prose' }] });
+    });
+    await generate({ messages: [{ role: 'system', content: 'You write.' }, { role: 'user', content: 'x' }], parts },
+        () => {}, { aiMode: 'api', aiProvider: 'anthropic', aiApiKey: 'k' });
+
+    assert.deepEqual(sent.system, [{ type: 'text', text: 'You write.' }],
+        'the system prompt goes as a block of its own, unmarked since the user parts carry the head');
+    assert.equal(sent.messages.length, 1, 'and the rest is one user message of parts');
+    assert.deepEqual(sent.messages[0].content.map(piece => piece.text),
+        parts.slice(1).map(part => part.text), 'in the order they are sent');
+    assert.deepEqual(sent.messages[0].content.map(piece => !!piece.cache_control),
+        [false, true, false, false, false],
+        'the cache mark sits on the last part that is the same request to request');
+    assert.equal([...sent.system, ...sent.messages[0].content].map(piece => piece.text).join(''),
+        'You write.' + parts.slice(1).map(part => part.text).join(''),
+        'so the model is sent the same prompt as before, in pieces');
+
+    // A prompt with no stable head marks the system prompt: the one thing every
+    // request of a chapter shares.
+    let plain = null;
+    const bare = load(async (url, request) => {
+        plain = JSON.parse(request.body);
+        return Response.json({ content: [{ type: 'text', text: 'Prose' }] });
+    });
+    await bare({ messages: [{ role: 'system', content: 'You write.' }, { role: 'user', content: 'x' }],
+        parts: [{ role: 'system', label: 'System prompt', text: 'You write.' },
+            { role: 'user', label: 'Scene prompt', text: '\n\nWrite the scene.' }] },
+    () => {}, { aiMode: 'api', aiProvider: 'anthropic', aiApiKey: 'k' });
+    assert.deepEqual(plain.system, [{ type: 'text', text: 'You write.', cache_control: { type: 'ephemeral' } }]);
+    assert.equal(plain.messages[0].content.some(piece => piece.cache_control), false);
+
+    // A prompt handed over as a plain messages array (a summary, a workshop
+    // message) is sent exactly as it was before there was any of this.
+    let array = null;
+    const asMessages = load(async (url, request) => {
+        array = JSON.parse(request.body);
+        return Response.json({ content: [{ type: 'text', text: 'Prose' }] });
+    });
+    await asMessages([{ role: 'system', content: 'Summarize.' }, { role: 'user', content: 'The text.' }],
+        () => {}, { aiMode: 'api', aiProvider: 'anthropic', aiApiKey: 'k' });
+    assert.equal(array.system, 'Summarize.', 'the system stays one string');
+    assert.deepEqual(array.messages, [{ role: 'user', content: 'The text.' }]);
 });
 
 test('cancellation reaches fetch and stops delivery of prose', async () => {

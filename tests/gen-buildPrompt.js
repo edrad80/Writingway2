@@ -195,8 +195,10 @@ async function run() {
         compendiumEntries, sceneSummaries, storyText: 'STORY DETAILS:\nGenre: crime',
         chapterSoFar: 'The bell rang at midnight.'
     });
+    // The order is the caching order: what one request has in common with the next
+    // first, what changes with this scene last.
     assert.deepEqual(Array.from(broken.blocks, block => block.label), [
-        'System prompt', 'The chapter so far', 'Compendium references', 'Previous scenes', 'Scene prompt'
+        'System prompt', 'Compendium references', 'Previous scenes', 'The chapter so far', 'Scene prompt'
     ], 'the parts are named and ordered as they are sent');
     assert.equal(broken.blocks[0].role, 'system');
     assert.ok(broken.blocks.slice(1).every(block => block.role === 'user'));
@@ -209,6 +211,44 @@ async function run() {
     assert.equal(broken.budget.trimmed, false);
     assert.equal(broken.budget.limit, ContextBudget.DEFAULT_BUDGET, 'and sizes it against the default budget');
     assert.equal(broken.budget.words, ContextBudget.report(broken.blocks).words);
+
+    // The same parts message by message, which is what a provider that caches a
+    // request prefix is sent: the head of the prompt that one scene of a chapter
+    // shares with the next is marked stable, and nothing else is (see
+    // cacheableRequest in src/generation.js).
+    const shape = list => Array.from(list, part => [part.role, part.label, part.text, !!part.stable]);
+    assert.deepEqual(shape(broken.parts), shape(broken.blocks),
+        'the parts are the blocks, message by message');
+    assert.deepEqual(Array.from(broken.parts, part => part.stable && part.label).filter(Boolean),
+        ['System prompt'], 'and the story the app knows is the only head one scene shares with the next');
+    assert.equal(broken.parts.map(part => part.text).join(''),
+        broken.messages[0].content + broken.messages[1].content,
+        'and read either way the model is sent the same request');
+    // A prompt whose head is built from the story as the app knows it marks that
+    // head, which is what makes the second scene of a chapter a cache read.
+    const withHead = buildPrompt('A beat.', '', {
+        povCharacter: 'Clara', pov: 'close third', tense: 'past',
+        // A prompt that asks for the beat alone, so the story details and the bible
+        // are the app's own blocks rather than carried by the prompt.
+        prosePrompt: 'Write the scene.\n{{ plan }}\n\n{{ preceding_text }}',
+        storyText: 'STORY DETAILS:\nGenre: crime', bibleText: 'THE STORY BIBLE:\nCAST:\n- Clara'
+    });
+    assert.deepEqual(Array.from(withHead.blocks, block => block.label),
+        ['System prompt', 'Story details', 'Story bible', 'Scene prompt'],
+        'the story as the app knows it goes out before the scene\'s own material');
+    assert.deepEqual(Array.from(withHead.parts, part => part.stable && part.label).filter(Boolean),
+        ['System prompt', 'Story details', 'Story bible'],
+        'and that head is what the app says does not change from one scene to the next');
+
+    // What a part the writer's prompt asks for by name is left out of, and the
+    // scene's own material always last.
+    const late = buildPrompt('She counts the accounts twice.', 'Clara is at the desk.', {
+        povCharacter: 'Clara', pov: 'close third', tense: 'past',
+        chapterSoFar: 'The bell rang at midnight.'
+    });
+    assert.deepEqual(Array.from(late.blocks, block => block.label),
+        ['System prompt', 'The chapter so far', 'Scene prompt'],
+        'the chapter so far is the last thing before the request, since it changes with every scene');
 
     // Over the budget with trimming on, reference material is given up, in order,
     // and the request itself is left alone.

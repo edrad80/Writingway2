@@ -228,14 +228,21 @@
         // gives exactly the string the model receives, so what is counted is what
         // goes out. Only the reference material may be given up when a prompt is
         // over its budget: the request itself is never touched.
-        const blocks = [{ role: 'system', label: 'System prompt', text: systemPrompt }];
+        //
+        // The order is the caching order: what one scene of a chapter has in common
+        // with the next comes first (the story as the app knows it, marked `stable`
+        // below), and what changes with the scene comes last. A provider that caches
+        // a request prefix can then read the unchanged head of the prompt from its
+        // cache on the next scene, which is most of the prompt for the second scene
+        // of a chapter onward. See the cache note in streamGenerationAPI.
+        const blocks = [{ role: 'system', label: 'System prompt', text: systemPrompt, stable: true }];
         for (const part of [
-            { label: 'Current scene', text: named.has('preceding_text') ? '' : contextText },
-            { label: 'The chapter so far', text: chapterText, trimmable: true },
-            { label: 'Story details', text: named.has('synopsis') ? '' : storyText },
-            { label: 'Story bible', text: bibleText },
+            { label: 'Story details', text: named.has('synopsis') ? '' : storyText, stable: true },
+            { label: 'Story bible', text: bibleText, stable: true },
             { label: 'Compendium references', text: compendiumText, trimmable: true },
-            { label: 'Previous scenes', text: sceneSummariesText, trimmable: true }
+            { label: 'Previous scenes', text: sceneSummariesText, trimmable: true },
+            { label: 'Current scene', text: named.has('preceding_text') ? '' : contextText },
+            { label: 'The chapter so far', text: chapterText, trimmable: true }
         ]) {
             if (part.text) blocks.push({ role: 'user', ...part });
         }
@@ -255,9 +262,10 @@
             : (budgets ? budgets.DEFAULT_BUDGET : 0);
         const sent = budgets && options.trim ? budgets.fit(blocks, wanted).blocks : blocks;
 
+        const systemParts = sent.filter(block => block.role === 'system' && block.included !== false);
         const systemText = (sent.find(block => block.role === 'system') || {}).text || '';
-        const userContent = sent.filter(block => block.role !== 'system' && block.included !== false)
-            .map(block => block.text).join('');
+        const userParts = sent.filter(block => block.role !== 'system' && block.included !== false);
+        const userContent = userParts.map(block => block.text).join('');
 
         // Return object with both messages array (for APIs) and string format (for local)
         const result = {
@@ -267,6 +275,13 @@
             ],
             // Every part of the prompt, in order, for the size report and the preview
             blocks: sent,
+            // The same parts, message by message, for a provider that takes a message
+            // as a list of pieces rather than as one string: the pieces it can read
+            // from its own cache on the next call are the ones marked `stable`. The
+            // texts are the texts of the messages above, in the order they are sent,
+            // so a provider read either way is sent the same request.
+            parts: [...systemParts, ...userParts]
+                .map(block => ({ role: block.role, label: block.label, text: block.text, stable: !!block.stable })),
             // Legacy string format for local models with chat template
             asString: function () {
                 return `<|im_start|>system\n${systemText}<|im_end|>\n<|im_start|>user\n${userContent}<|im_end|>\n<|im_start|>assistant\n`;
@@ -384,10 +399,15 @@
         // Convert prompt to appropriate format
         let promptStr = prompt;
         let messages = null;
+        // A built prompt also knows the parts its messages are made of, which is
+        // what a provider that caches a request prefix is sent (see
+        // streamGenerationAPI). A prompt handed over as a messages array has none.
+        let parts = null;
 
         if (typeof prompt === 'object' && prompt.messages) {
             // buildPrompt() result with messages and asString()
             messages = prompt.messages;
+            parts = Array.isArray(prompt.parts) && prompt.parts.length ? prompt.parts : null;
             if (aiMode === 'local') {
                 // Use string format for local server
                 promptStr = prompt.asString();
@@ -404,7 +424,7 @@
         if (aiMode === 'api') {
             // API Mode - use configured provider with messages
             if (resolved.missingKey) throw new Error(noKeyMessage(resolved));
-            return await streamGenerationAPI(messages || promptStr, onToken, aiProvider, aiApiKey, aiModel, aiEndpoint, temperature, maxTokens, app, useProviderDefaults, reasoning, signal, answerShape);
+            return await streamGenerationAPI(messages || promptStr, onToken, aiProvider, aiApiKey, aiModel, aiEndpoint, temperature, maxTokens, app, useProviderDefaults, reasoning, signal, answerShape, parts);
         } else {
             // Local Mode - use llama-server with string prompt
             return await streamGenerationLocal(promptStr, onToken, aiEndpoint, temperature, maxTokens, useProviderDefaults, signal);
@@ -426,6 +446,42 @@
         // Add assistant start tag for completion
         result += '<|im_start|>assistant\n';
         return result;
+    }
+
+    /**
+     * A built prompt as Anthropic takes it: the system prompt as blocks of its own
+     * and everything else as one user message of text blocks, with a cache mark on
+     * the last block that is the same from one request to the next.
+     *
+     * Why this is worth the shape: a chapter is drafted scene by scene, and every
+     * scene's request opens with the same head — the system prompt, the story
+     * details and the story bible. Anthropic caches a request up to the mark and
+     * reads that much of the next request from its cache at a tenth of the price,
+     * so scene 2 onward pays for the head once. The mark therefore goes on the last
+     * part the app marked `stable` (see buildPrompt), and where a prompt has no
+     * such part it goes on the system prompt, the one part a request always shares
+     * with the next.
+     * @param {Array} parts - From buildPrompt: { role, label, text, stable }
+     * @returns {{system: Object[], messages: Object[]}|null} - Null when there are
+     *  no parts to send, and the caller builds the request as it always did
+     */
+    function cacheableRequest(parts) {
+        if (!Array.isArray(parts) || !parts.length) return null;
+        const system = parts.filter(part => part.role === 'system').map(part => part.text).join('\n\n');
+        const user = parts.filter(part => part.role !== 'system');
+        if (!user.length) return null;
+        let lastStable = -1;
+        user.forEach((part, index) => { if (part.stable) lastStable = index; });
+        const mark = { type: 'ephemeral' };
+        return {
+            system: [{ type: 'text', text: system, ...(lastStable === -1 ? { cache_control: mark } : {}) }],
+            messages: [{
+                role: 'user',
+                content: user.map((part, index) => (index === lastStable
+                    ? { type: 'text', text: part.text, cache_control: mark }
+                    : { type: 'text', text: part.text }))
+            }]
+        };
     }
 
     async function streamGenerationLocal(prompt, onToken, endpoint, temperature, maxTokens, useProviderDefaults, signal) {
@@ -452,7 +508,7 @@
         return readResponse(response, 'local', onToken, signal);
     }
 
-    async function streamGenerationAPI(prompt, onToken, provider, apiKey, model, customEndpoint, temperature, maxTokens, app, useProviderDefaults, reasoning, signal, answerShape = 'prose') {
+    async function streamGenerationAPI(prompt, onToken, provider, apiKey, model, customEndpoint, temperature, maxTokens, app, useProviderDefaults, reasoning, signal, answerShape = 'prose', parts = null) {
         // API Mode - construct request based on provider
         let url, headers, body;
 
@@ -525,10 +581,18 @@
                 'x-api-key': apiKey,
                 'anthropic-version': '2023-06-01'
             };
+            // The parts the prompt was built from, where the caller has them: this
+            // is the provider that can read the head of one request from the cache
+            // it wrote on the last, which is what a chapter drafted scene by scene
+            // needs. See cacheableRequest.
+            const cacheable = cacheableRequest(parts);
             body = {
                 model: model || 'claude-sonnet-5-5',
-                messages: messages.filter(message => message.role !== 'system'),
-                system: messages.filter(message => message.role === 'system').map(message => message.content).join('\n\n'),
+                messages: cacheable ? cacheable.messages
+                    : messages.filter(message => message.role !== 'system'),
+                system: cacheable ? cacheable.system
+                    : messages.filter(message => message.role === 'system')
+                        .map(message => message.content).join('\n\n'),
                 stream: !userForcedNonStreaming
             };
             // Only include temperature/max_tokens if not using provider defaults
