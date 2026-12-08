@@ -182,6 +182,12 @@ function createAppState() {
         chapterDraftSceneId: '', // The scene being streamed right now
         chapterDraftStatus: '', // How the last draft went
         chapterDraftTone: '',
+        // The room a chapter draft gives each scene, as a share of the length the
+        // chapter's reminder divides between them: 1 is the share the outline asks
+        // for, and more is for a chapter whose scenes keep stopping short of their
+        // end. Kept for the browser, since it is how this writer drafts rather than
+        // a fact about the story (see src/app.js and src/modules/chapter-draft.js).
+        chapterSceneRoom: 1,
 
         // ========== Scene Tags ==========
         sceneTags: '', // Comma-separated tags for current scene

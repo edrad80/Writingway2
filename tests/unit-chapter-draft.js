@@ -93,3 +93,28 @@ test('a scene plays its own beat, or goes by its title when it has none', () => 
     assert.equal(draft.beatOf({ title: 'The bell rings twice' }), 'The bell rings twice');
     assert.equal(draft.beatOf(null), '');
 });
+
+// The room a scene is given: the share of the chapter the outline's own length
+// reminder divides between its scenes, and the dial beside the Draft button, which
+// gives every scene more than that share when they keep stopping short of their end.
+test('a scene\'s room is the outline\'s share of the chapter, or more at the dial', () => {
+    assert.deepEqual(draft.ROOM_SCALES, [1, 1.5, 2, 3], 'the shares the dial offers');
+    assert.equal(draft.sceneRoom(583, 1), 583, 'the share the outline asks for, to the word');
+    assert.equal(draft.sceneRoom(583, 1.5), 875, 'and more of it, rounded to a word');
+    assert.equal(draft.sceneRoom(583, 3), 1749);
+    assert.equal(draft.roomScale('2'), 2, 'what the control reads back is one of the shares');
+    assert.equal(draft.roomScale(4), 1, 'and anything the dial does not offer is the outline\'s share');
+    assert.equal(draft.roomScale('lots'), 1);
+    assert.equal(draft.roomScale(undefined), 1);
+    assert.equal(draft.roomScale(null), 1, 'a dial of nothing is a share of one');
+
+    // Two tokens a word is the room that comes with those words: six hundred of
+    // them at the least, and eight thousand at the most, since a scene that long
+    // is not one scene.
+    assert.deepEqual(
+        [draft.tokenBudget(100), draft.tokenBudget(583), draft.tokenBudget(5000)],
+        [600, 1166, 8000]);
+    assert.deepEqual(
+        [1, 1.5, 2, 3].map(scale => draft.tokenBudget(draft.sceneRoom(583, scale))),
+        [1166, 1750, 2332, 3498], 'and the room follows the dial');
+});

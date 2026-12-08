@@ -273,8 +273,10 @@ document.addEventListener('alpine:init', () => {
                     }, 500);
                 }
 
-                // Load light mode preference early to avoid flash
+                // Load light mode preference early to avoid flash, and how much
+                // room a chapter draft gives each scene, which the dial shows.
                 this.loadLightModePreference();
+                this.loadChapterRoom();
 
                 this.updateLoadingScreen(85, 'Almost ready...', 'Finalizing setup...');
 
@@ -1300,6 +1302,68 @@ document.addEventListener('alpine:init', () => {
                 return this.chapterDraftPlan(where).write.length > 0;
             },
 
+            // ---- How much room each scene of a chapter draft is given ----
+
+            // The shares the dial offers, and what each one comes to in words for
+            // this chapter: its own length reminder divided between its scenes.
+            chapterRoomChoices(where) {
+                const draft = window.ChapterDraft;
+                const plan = this.chapterDraftPlan(where);
+                if (!draft || !plan.perSceneWords) return [];
+                return draft.ROOM_SCALES.map(scale => {
+                    const words = draft.sceneRoom(plan.perSceneWords, scale).toLocaleString('en-US');
+                    return {
+                        scale,
+                        label: scale === 1
+                            ? `${words} words (the outline's share)`
+                            : `${words} words (${scale}× the outline's share)`
+                    };
+                });
+            },
+
+            // What the dial is set to now. A stored value the dial no longer
+            // offers (an older browser's setting) reads as the outline's share.
+            chapterRoom() {
+                return window.ChapterDraft
+                    ? window.ChapterDraft.roomScale(this.chapterSceneRoom) : 1;
+            },
+
+            // What the dial means, for the control's own tooltip: the room every
+            // scene of the next draft is given, and why a writer would raise it.
+            chapterRoomHint(where) {
+                const plan = this.chapterDraftPlan(where);
+                const scale = this.chapterRoom();
+                const words = window.ChapterDraft && plan.perSceneWords
+                    ? window.ChapterDraft.sceneRoom(plan.perSceneWords, scale).toLocaleString('en-US')
+                    : '';
+                const share = scale === 1
+                    ? 'the share the chapter\'s length reminder gives it'
+                    : `${scale}× the share the chapter's length reminder gives it`;
+                return 'How much room each scene of the next draft is given' +
+                    (words ? `: about ${words} words, ${share}` : '') +
+                    '. Raise it when a scene stopped short because it ran out of room. ' +
+                    'It does not change the chapter\'s target.';
+            },
+
+            setChapterSceneRoom(value) {
+                const scale = window.ChapterDraft ? window.ChapterDraft.roomScale(value) : 1;
+                this.chapterSceneRoom = scale;
+                try {
+                    localStorage.setItem('writingway:chapterRoom', String(scale));
+                } catch (e) { /* ignoring storage errors */ }
+            },
+
+            // The dial is kept for the browser rather than the project: it is how
+            // this writer likes to draft, not a fact about the story. What was
+            // stored is read as it stands and checked when it is used, so the page
+            // does not care what order its scripts load in.
+            loadChapterRoom() {
+                try {
+                    const saved = Number(localStorage.getItem('writingway:chapterRoom'));
+                    if (saved > 0) this.chapterSceneRoom = saved;
+                } catch (e) { /* ignoring storage errors */ }
+            },
+
             // The button names the work rather than the arithmetic behind it: how
             // many scenes it will write, and how long they come to, are the plan's
             // business and not the writer's to read before pressing a button.
@@ -1322,11 +1386,32 @@ document.addEventListener('alpine:init', () => {
             async runChapterDraft(where) {
                 const { chapter, fields } = this.chapterSceneTarget(where);
                 if (!chapter || !window.ChapterDraft) return;
-                await window.ChapterDraft.run(this, chapter, { fields });
+                await window.ChapterDraft.run(this, chapter, {
+                    fields, roomScale: this.chapterRoom()
+                });
             },
 
             cancelChapterDraft() {
                 if (window.ChapterDraft) window.ChapterDraft.cancel(this);
+            },
+
+            // A scene a draft stopped short of, said in the strip: why it stopped
+            // there, where the app was told. The two reasons are the writer's to
+            // tell apart, since only one of them is theirs to fix.
+            sceneShortLabel(scene) {
+                return scene && scene.stoppedWhy === 'room'
+                    ? 'stopped short: out of room'
+                    : 'stopped short';
+            },
+
+            sceneShortHint(scene) {
+                if (scene && scene.stoppedWhy === 'room') {
+                    return 'The draft ran out of the room this scene was given, so what it holds ' +
+                        'is the start of a scene. Give each scene more room under the Draft ' +
+                        'button, then Generate Chapter again to finish it.';
+                }
+                return 'The draft stopped before the end of this scene. Generate Chapter again ' +
+                    'to write it.';
             },
 
             // Placeholder: generate a quick summary from the scene content (client-side heuristic)

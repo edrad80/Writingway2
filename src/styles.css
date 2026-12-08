@@ -1940,6 +1940,29 @@ body {
     color: var(--text-tertiary);
 }
 
+/* The room a scene of the chapter is given, beside the button that writes it:
+   the chapter's own length reminder divided between its scenes, and a dial for
+   the writer when a scene keeps running out of it. */
+.chapter-draft-room {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 11px;
+    color: var(--text-tertiary);
+}
+
+.chapter-draft-room select {
+    max-width: 100%;
+    padding: 3px 6px;
+    font-size: 11px;
+    font-family: inherit;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+
 @media (max-width: 768px) {
     .chapter-scene-strip {
         max-height: 52vh;

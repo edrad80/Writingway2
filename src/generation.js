@@ -883,7 +883,12 @@
         // A local server says nothing about why it stopped, so only a provider that
         // answers with a finish reason is read here.
         const speaks = provider !== 'local';
-        return { finishReason, truncated: speaks && (ranOut || !(ended || finishReason)) };
+        const stopped = speaks && (ranOut || !(ended || finishReason));
+        // Why an answer stopped before its own end, since the two are the writer's
+        // to tell apart: 'room' is the room this answer was given, which a longer
+        // Max Length or more room per scene can raise, and 'stream' is the stream
+        // being cut off, which is nobody's setting. Empty when the answer finished.
+        return { finishReason, truncated: !!stopped, stoppedBecause: stopped ? (ranOut ? 'room' : 'stream') : '' };
     }
 
     async function* streamEvents(body) {

@@ -368,6 +368,7 @@ test('an answer that stops without its own end is reported as cut off', async ()
     const done = await load(async () => stream([opener, tail, 'data:[DONE]\n\n']))('beat', () => {}, api);
     assert.equal(done.finishReason, null);
     assert.equal(done.truncated, false, 'a stream that says it is done finished');
+    assert.equal(done.stoppedBecause, '', 'and nothing is claimed of why it stopped');
 
     const stopped = await load(async () => stream([
         opener, 'data:{"choices":[{"delta":{"content":"E"},"finish_reason":"stop"}]}\n\n'
@@ -377,11 +378,14 @@ test('an answer that stops without its own end is reported as cut off', async ()
 
     const cut = await load(async () => stream([opener, tail]))('beat', () => {}, api);
     assert.equal(cut.truncated, true, 'a stream that just stops was cut off');
+    assert.equal(cut.stoppedBecause, 'stream',
+        'and the writer is told it was the stream, which no setting of theirs caused');
 
     const ranOut = await load(async () => stream([
         opener, 'data:{"choices":[{"delta":{"content":"E"},"finish_reason":"length"}]}\n\ndata:[DONE]\n\n'
     ]))('beat', () => {}, api);
     assert.equal(ranOut.truncated, true, 'running into the room it was given is not an ending either');
+    assert.equal(ranOut.stoppedBecause, 'room', 'and that is the room, which is the writer\'s to raise');
 
     // The stream the app's own proxy leaves behind when Vercel kills the function:
     // prose, and then nothing at all.
@@ -390,6 +394,7 @@ test('an answer that stops without its own end is reported as cut off', async ()
         'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"found the other side"}}\n\n'
     ]))('beat', () => {}, { aiMode: 'api', aiProvider: 'anthropic', aiApiKey: 'k' });
     assert.equal(proxy.truncated, true, 'a hosted answer cut by the proxy is not finished');
+    assert.equal(proxy.stoppedBecause, 'stream', 'and it was the stream, not the room it was given');
 
     const wholeBody = await load(async () => Response.json({ choices: [{ message: { content: 'Prose' } }] }))('beat', () => {}, api);
     assert.equal(wholeBody.truncated, false, 'one body rather than a stream is the answer entire');

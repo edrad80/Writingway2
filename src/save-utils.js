@@ -55,8 +55,9 @@
                             // from at draft time: a save carries no mentions.
                             mentions: [],
                             // A save from the editor is the writer's own, so it takes
-                            // the draft's "stopped short" mark off the scene.
-                            marks: { stoppedShort: false },
+                            // the draft's "stopped short" mark off the scene, and the
+                            // reason it carried with it.
+                            marks: { stoppedShort: false, stoppedWhy: '' },
                             loadedUpdatedAt: scene.loadedUpdatedAt,
                             contentLoadedUpdatedAt: scene.contentLoadedUpdatedAt,
                             overwrite
@@ -83,8 +84,10 @@
                 const fields = {
                     wordCount, summaryStale: saved.summaryStale,
                     // The scene is the writer's now, so a mark the draft left on it
-                    // comes off: what it holds is written by hand from here.
+                    // comes off, and the reason that went with it: what it holds is
+                    // written by hand from here.
                     stoppedShort: false,
+                    stoppedWhy: '',
                     loadedUpdatedAt: saved.updatedAt, contentLoadedUpdatedAt: saved.updatedAt
                 };
                 Object.assign(scene, fields);
@@ -136,9 +139,11 @@
      * @param {Object} app - Alpine app instance
      * @param {Object} scene - The scene record to write into
      * @param {string} text - The prose
-     * @param {{ stoppedShort?: boolean }} [options] - whether the answer stopped
-     *  before the end of the scene, which the scene carries so the writer is told
-     *  and the next draft writes it again
+     * @param {{ stoppedShort?: boolean, because?: string }} [options] - whether the
+     *  answer stopped before the end of the scene, which the scene carries so the
+     *  writer is told and the next draft writes it again, and why it stopped
+     *  ('room' for an answer that ran out of the room it was given, 'stream' for
+     *  one that was cut off)
      * @returns {Promise<Object>} - The saved scene
      */
     async function writeSceneText(app, scene, text, options = {}) {
@@ -149,14 +154,17 @@
             tense: scene.tense || app.tense || 'past'
         };
         const stoppedShort = !!options.stoppedShort;
+        // Why it stopped, kept with the mark: a scene that ran out of its room is
+        // the writer's to give more to, and one whose answer was cut off is not.
+        const stoppedWhy = stoppedShort ? String(options.because || '') : '';
         const response = await fetch('/api/scene-save', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 sceneId: scene.id, text, settings, mentions: [],
                 // The scene's own marks rather than its settings: whether this is a
-                // whole scene or the start of one.
-                marks: { stoppedShort }
+                // whole scene or the start of one, and why it is one or the other.
+                marks: { stoppedShort, stoppedWhy }
             })
         });
         const result = await response.json().catch(() => ({}));
@@ -165,11 +173,12 @@
         const updatedAt = saved ? saved.updatedAt : Date.now();
         const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
 
-        Object.assign(scene, { wordCount, stoppedShort, updatedAt });
+        Object.assign(scene, { wordCount, stoppedShort, stoppedWhy, updatedAt });
         for (const list of [app.scenes, ...(app.chapters || []).map(chapter => chapter.scenes)]) {
             const item = list?.find(entry => entry.id === scene.id);
             if (item) {
-                Object.assign(item, { title: scene.title, summary: scene.summary, wordCount, updatedAt, stoppedShort });
+                Object.assign(item,
+                    { title: scene.title, summary: scene.summary, wordCount, updatedAt, stoppedShort, stoppedWhy });
             }
         }
         // The scene on screen is bound to the editor: show the new prose at once.
@@ -178,6 +187,7 @@
                 content: text,
                 wordCount,
                 stoppedShort,
+                stoppedWhy,
                 summaryStale: saved ? saved.summaryStale : app.currentScene.summaryStale,
                 loadedUpdatedAt: updatedAt,
                 contentLoadedUpdatedAt: updatedAt

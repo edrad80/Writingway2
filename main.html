@@ -784,10 +784,15 @@
                                                                 title="The beat this scene plays: the chapter is written from it. Name a compendium entry as @[Title] or another scene as #[Title] to write with them."></textarea>
                                                             <span class="chapter-scene-strip-words"
                                                                 x-text="`${scene.wordCount || 0} words`"></span>
+                                                            <!-- A scene the draft stopped
+                                                                 short of, and why it
+                                                                 stopped: src/app.js --
+                                                                 sceneShortLabel -->
                                                             <span class="chapter-scene-strip-short"
                                                                 x-show="scene.stoppedShort" x-cloak
-                                                                title="The draft stopped before the end of this scene. Generate Chapter again to write it."
-                                                                aria-label="This scene stopped short of the end">stopped short</span>
+                                                                :title="sceneShortHint(scene)"
+                                                                :aria-label="sceneShortHint(scene)"
+                                                                x-text="sceneShortLabel(scene)"></span>
                                                             <button type="button" class="chapter-scene-strip-remove"
                                                                 @click="removeSceneRow(scene)" title="Delete this scene"
                                                                 aria-label="Delete this scene">Delete</button>
@@ -807,6 +812,21 @@
                                                     x-text="chapterDraftLabel('editor')"></button>
                                                 <button type="button" class="btn btn-secondary chapter-draft-stop"
                                                     x-show="chapterDraftBusy" @click="cancelChapterDraft()">Stop</button>
+                                                <!-- The room each scene is given: the chapter's own
+                                                     length reminder, divided between its scenes.
+                                                     See src/modules/chapter-draft.js -->
+                                                <label class="chapter-draft-room"
+                                                    x-show="chapterRoomChoices('editor').length" x-cloak
+                                                    :title="chapterRoomHint('editor')">
+                                                    <span>Room per scene</span>
+                                                    <select class="chapter-room-select" x-model="chapterSceneRoom"
+                                                        @change="setChapterSceneRoom($event.target.value)"
+                                                        aria-label="How much room each scene of this draft is given">
+                                                        <template x-for="choice in chapterRoomChoices('editor')" :key="choice.scale">
+                                                            <option :value="choice.scale" x-text="choice.label"></option>
+                                                        </template>
+                                                    </select>
+                                                </label>
                                                 <span class="chapter-draft-hint"
                                                     x-show="chapterDraftHint('editor')"
                                                     x-text="chapterDraftHint('editor')"></span>
@@ -1328,6 +1348,19 @@
                                     :title="chapterDraftHint()" x-text="chapterDraftLabel()"></button>
                                 <button type="button" class="btn btn-secondary chapter-draft-cancel"
                                     x-show="chapterDraftBusy" x-cloak @click="cancelChapterDraft()">Cancel</button>
+                                <!-- The room each scene is given, as the strip above the
+                                     editor offers it: one dial for both places -->
+                                <label class="chapter-draft-room" x-show="chapterRoomChoices().length" x-cloak
+                                    :title="chapterRoomHint()">
+                                    <span>Room per scene</span>
+                                    <select class="chapter-room-select" x-model="chapterSceneRoom"
+                                        @change="setChapterSceneRoom($event.target.value)"
+                                        aria-label="How much room each scene of this draft is given">
+                                        <template x-for="choice in chapterRoomChoices()" :key="choice.scale">
+                                            <option :value="choice.scale" x-text="choice.label"></option>
+                                        </template>
+                                    </select>
+                                </label>
                                 <span class="sheet-field-hint" x-show="chapterDraftHint()"
                                     x-text="chapterDraftHint()"></span>
                             </div>

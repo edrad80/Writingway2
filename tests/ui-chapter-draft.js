@@ -19,7 +19,9 @@ const statusText = async page => (await page.locator(STATUS).textContent()).trim
 // for the abort instead of answering, so a draft can be cancelled mid-scene. A
 // call made while window.__gate is set waits for window.__release, so what the
 // chapter box holds between two scenes can be read. A call whose beat names the
-// text in window.__cut comes back as an answer that stopped short of its end.
+// text in window.__cut comes back as an answer that stopped short of its end, for
+// the reason in window.__cutWhy: 'room' (the app's own room per scene) or 'stream'
+// (an answer cut off by the clock of whatever was carrying it).
 const stubDraft = page => page.evaluate(() => {
     window.__prompts = [];
     window.__calls = [];
@@ -27,6 +29,7 @@ const stubDraft = page => page.evaluate(() => {
     window.__gate = false;
     window.__release = null;
     window.__cut = null;
+    window.__cutWhy = 'room';
     window.Generation.streamGeneration = async (prompt, emit, app, options = {}) => {
         const user = prompt.messages.find(message => message.role === 'user').content;
         window.__prompts.push(user);
@@ -46,7 +49,8 @@ const stubDraft = page => page.evaluate(() => {
             options.signal?.throwIfAborted();
             emit(piece);
         }
-        return { text: answer, truncated: !!window.__cut && beat.includes(window.__cut) };
+        const truncated = !!window.__cut && beat.includes(window.__cut);
+        return { text: answer, truncated, stoppedBecause: truncated ? window.__cutWhy : '' };
     };
 });
 
@@ -64,7 +68,7 @@ const scenesOf = (page, projectId, chapterId) => page.evaluate(async ({ projectI
         rows.push({
             title: scene.title, beat: scene.summary || '',
             words: (content && content.wordCount) || 0, text: (content && content.text) || '',
-            stoppedShort: !!scene.stoppedShort
+            stoppedShort: !!scene.stoppedShort, stoppedWhy: scene.stoppedWhy || ''
         });
     }
     return rows;
@@ -317,6 +321,16 @@ run(async page => {
         })
         .map(row => row.querySelector('.chapter-scene-strip-name').value));
 
+    // What the marked row says on its own line: how the writer is told why the
+    // scene stopped short.
+    const stripShortText = () => page.evaluate(() => {
+        const row = [...document.querySelectorAll('.chapter-scene-strip-row')].find(item => {
+            const mark = item.querySelector('.chapter-scene-strip-short');
+            return mark && getComputedStyle(mark).display !== 'none';
+        });
+        return row ? row.querySelector('.chapter-scene-strip-short').textContent.trim() : '';
+    });
+
     // An answer the model stopped short of its own end is kept rather than thrown
     // away, and the app says so: the scene carries the mark, the strip shows it,
     // and the writer is told which scene is unfinished rather than finding it.
@@ -335,12 +349,18 @@ run(async page => {
     await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === false &&
         /^Wrote \d+ scenes? in /.test(window.__test.getApp().chapterDraftStatus));
     assert.equal(await statusText(page), 'Wrote 2 scenes in "Cut chapter": 1 stopped short of the ' +
-        'end (Cut one). Generate Chapter again to write them.');
+        'end (Cut one, which ran out of the room it was given). Give each scene more room under ' +
+        'the Draft button, then Generate Chapter again to write them.',
+        'the writer is told which scene is unfinished, why it stopped, and what would fix it');
     assert.deepEqual((await scenesOf(page, project.id, cut)).map(scene => [scene.text, scene.stoppedShort]), [
         ['Prose for Cut one.', true],
         ['Prose for Whole two.', false]
     ], 'the cut scene keeps what it got and carries the mark, and the whole one does not');
+    assert.deepEqual((await scenesOf(page, project.id, cut)).map(scene => scene.stoppedWhy),
+        ['room', ''], 'and the reason it stopped is kept on the scene itself');
     assert.deepEqual(await shortMarks(), ['Cut one'], 'and the strip says which scene stopped short');
+    assert.equal(await stripShortText(page), 'stopped short: out of room',
+        'and why it stopped: this one is the writer\'s to give more room to');
     assert.equal(await page.locator(DRAFT).isDisabled(), false,
         'the button can run again, because the chapter is not finished');
     assert.equal(await page.locator(HINT).textContent(), '', 'and says nothing beside it');
@@ -385,6 +405,65 @@ run(async page => {
         'and what the writer typed is what the scene holds');
     assert.deepEqual(await shortMarks(), []);
     assert.equal(await page.locator(HINT).textContent(), 'Every one of the 2 scenes already has prose');
+
+    // Why a scene stopped short is the writer's to tell apart, since only one of
+    // the two reasons is theirs to fix: a scene that ran out of its room wants more
+    // room, which the dial beside the Draft button gives it, and one whose answer
+    // was cut off wants the draft run again. The dial is the outline's own share of
+    // the chapter, or more of it, and it moves nothing else.
+    const roomy = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const made = await window.__test.seedChapter(app.currentProject.id, 'Roomy chapter');
+        await window.__test.seedScene(app.currentProject.id, made.id, 'Roomy one');
+        await window.__test.seedScene(app.currentProject.id, made.id, 'Roomy two');
+        await db.chapters.update(made.id, {
+            fields: { 'Length and POV': 'Length and POV reminder: ~2,000 words, close third, past tense' },
+            modified: new Date(), updatedAt: Date.now()
+        });
+        await app.loadChapters();
+        await app.openChapterSummary(made.id);
+        app.setChapterSceneRoom(1);
+        window.__cut = 'Roomy two';
+        window.__cutWhy = 'stream';
+        return made.id;
+    });
+    await page.waitForSelector('.summary-panel.open .sheet-fields');
+    const ROOM = '.summary-panel .chapter-draft-room';
+    assert.deepEqual(await page.locator(`${ROOM} option`).allTextContents(), [
+        '1,000 words (the outline\'s share)',
+        '1,500 words (1.5× the outline\'s share)',
+        '2,000 words (2× the outline\'s share)',
+        '3,000 words (3× the outline\'s share)'
+    ], 'the dial offers the chapter\'s own length reminder, divided between its scenes, and more of it');
+    assert.match(await page.locator(ROOM).getAttribute('title'),
+        /about 1,000 words, the share the chapter's length reminder gives it/,
+        'and says what that room comes to');
+
+    const roomyBefore = (await calls(page)).length;
+    await page.locator(`${ROOM} select`).selectOption('2');
+    assert.equal(await page.evaluate(() => window.__test.getApp().chapterSceneRoom), 2,
+        'the dial is the app\'s setting rather than only the control\'s');
+    assert.equal(await page.evaluate(() => localStorage.getItem('writingway:chapterRoom')), '2',
+        'and it is kept for this browser');
+    await page.locator(DRAFT).click();
+    await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === false &&
+        /^Wrote \d+ scenes? in /.test(window.__test.getApp().chapterDraftStatus));
+    assert.deepEqual((await calls(page)).slice(roomyBefore).map(call => call.maxTokens), [4000, 4000],
+        'every scene of the draft is given twice the room the outline\'s share comes to');
+    assert.equal(await statusText(page), 'Wrote 2 scenes in "Roomy chapter": 1 stopped short of the ' +
+        'end (Roomy two, which was cut off before its end). Generate Chapter again to write them.',
+        'and a stream cut off by a clock is not blamed on the room the writer set');
+    assert.deepEqual((await scenesOf(page, project.id, roomy))
+        .map(scene => [scene.stoppedShort, scene.stoppedWhy]),
+    [[false, ''], [true, 'stream']], 'the reason it stopped is kept with the mark');
+    assert.equal(await stripShortText(page), 'stopped short',
+        'and a cut-off answer is not said to have run out of room');
+    await page.evaluate(() => {
+        const app = window.__test.getApp();
+        window.__cut = null;
+        window.__cutWhy = 'room';
+        app.setChapterSceneRoom(1);
+    });
 
     console.log('Chapter draft: the plan, the prompts, the scene-by-scene write and the ' +
         'chapter filling as it goes passed.');

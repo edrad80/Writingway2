@@ -24,6 +24,29 @@
     // A whole scene needs more room than the 300 tokens the next paragraph gets.
     const MAX_TOKENS = 8000;
 
+    // The room a scene is given, as a share of the length the chapter's own
+    // reminder divides between its scenes. A scene's worth of prose is a length
+    // and its room follows from it, so the dial is on the words: 1 is the share
+    // the outline asks for, and a draft whose scenes keep stopping short of their
+    // end can be given more without the chapter's own target moving. See the
+    // draft-room control beside the Draft button (main.html).
+    const ROOM_SCALES = [1, 1.5, 2, 3];
+
+    // A dial that says nothing, or says something else, is the share the outline
+    // asks for: the room is never left to whatever the browser had stored.
+    function roomScale(value) {
+        const scale = Number(value);
+        return ROOM_SCALES.includes(scale) ? scale : 1;
+    }
+
+    // Why an answer stopped before the end of its scene, in the writer's terms:
+    // 'room' is the room the scene was given (the fix is more of it), 'stream' is
+    // the answer being cut off, which no setting of the writer's caused. Empty
+    // when the answer stopped for a reason the app was not told.
+    const shortPhrase = because => because === 'room'
+        ? 'which ran out of the room it was given'
+        : because === 'stream' ? 'which was cut off before its end' : '';
+
     // The controller for a running draft, keyed by app instance, so a second
     // press or the Cancel button reaches the one that is streaming.
     const active = new WeakMap();
@@ -114,9 +137,17 @@
         return textSoFar.length <= SO_FAR_LIMIT ? textSoFar : textSoFar.slice(textSoFar.length - SO_FAR_LIMIT);
     }
 
-    // Enough output tokens for a scene's worth of prose.
+    // Enough output tokens for a scene's worth of prose. Two tokens a word is
+    // room to work in rather than a measurement: prose runs about 1.4, and the
+    // rest is the model's own margin.
     function tokenBudget(sceneWords) {
         return Math.min(MAX_TOKENS, Math.max(600, Math.round(sceneWords * 2)));
+    }
+
+    // The words a scene is aimed at, and the room that comes with them: the share
+    // the chapter's own reminder divides between its scenes, at the writer's dial.
+    function sceneRoom(perSceneWords, scale) {
+        return Math.max(1, Math.round(perSceneWords * roomScale(scale)));
     }
 
     // The prompt history keeps what the model was asked, as a single beat does.
@@ -193,7 +224,9 @@
      * Write the chapter's prose from its scenes, one scene at a time.
      * @param {Object} app - Alpine app instance
      * @param {Object} chapter - The chapter to draft
-     * @param {{ fields?: Object }} [options] - The chapter's outline fields
+     * @param {{ fields?: Object, roomScale?: number }} [options] - The chapter's
+     *  outline fields, and the share of a scene's share of the chapter it is given
+     *  room for (the dial beside the Draft button; see ROOM_SCALES)
      * @returns {Promise<string>} - What happened, for tests
      */
     async function run(app, chapter, options = {}) {
@@ -238,6 +271,12 @@
             const perScene = before.targetWords > 0
                 ? Math.max(1, Math.round(before.targetWords / entries.length))
                 : SCENE_WORDS;
+            // The room each scene is given: the share the chapter's own reminder
+            // divides between its scenes, at the dial beside the Draft button. A
+            // scene that runs out of its room is the writer's to give more to, and
+            // that dial is where they give it.
+            const scale = roomScale(options.roomScale === undefined ? app.chapterSceneRoom : options.roomScale);
+            const roomWords = sceneRoom(perScene, scale);
             // The chapter's plan, from the outline: what the panel is showing, else
             // what the chapter itself holds. Every scene is written to it.
             const chapterFields = options.fields && Object.keys(options.fields).length
@@ -267,7 +306,8 @@
                 }
                 const beat = beatOf(entry.scene);
                 app.chapterDraftSceneId = entry.scene.id;
-                setStatus(app, `Writing "${title}"… scene ${done + 1} of ${write.length} (${wordCount(perScene)} words)`);
+                setStatus(app, `Writing "${title}"… scene ${done + 1} of ${write.length} ` +
+                    `(${wordCount(roomWords)} words each)`);
                 const prompt = await window.Generation.buildBeatPrompt(app, beat, '', false, {
                     chapterSoFar: soFar(written),
                     // The chapter draft is its own feature, with its own provider and
@@ -284,29 +324,40 @@
                 const answer = await window.Generation.streamGeneration(prompt, token => {
                     signal.throwIfAborted();
                     prose += token;
-                }, app, { signal, task: 'drafting', maxTokens: tokenBudget(perScene) });
+                }, app, { signal, task: 'drafting', maxTokens: tokenBudget(roomWords) });
                 signal.throwIfAborted();
                 if (!prose.trim()) throw new Error(`The model returned no prose for "${entry.scene.title}".`);
                 // An answer that stopped before its own end is kept rather than
                 // thrown away, and the scene is marked: what it holds is not a
                 // finished scene, so the writer is told, and the next draft writes
-                // it again instead of counting it as done.
+                // it again instead of counting it as done. Why it stopped is kept
+                // with the mark, since the two are the writer's to tell apart: a
+                // scene that ran out of its room wants more room, which is theirs
+                // to give, and one whose stream was cut off wants the draft run
+                // again (see readResponse in src/generation.js).
                 const stoppedShort = !!(answer && answer.truncated);
+                const because = stoppedShort ? text(answer.stoppedBecause) : '';
 
-                await window.Save.writeSceneText(app, entry.scene, prose.trim(), { stoppedShort });
+                await window.Save.writeSceneText(app, entry.scene, prose.trim(), { stoppedShort, because });
                 flashWritten(app);
                 await remember(app, entry.scene, beat, prompt);
                 entry.text = prose.trim();
                 written += (written ? '\n\n' : '') + entry.text;
                 done++;
-                if (stoppedShort) stopped.push(text(entry.scene.title) || 'an untitled scene');
+                if (stoppedShort) {
+                    stopped.push({
+                        title: text(entry.scene.title) || 'an untitled scene', because
+                    });
+                }
                 // The chapter box takes what the chapter is now, scene by scene, so
                 // the chapter comes together in one place as it is written rather
                 // than appearing whole at the end or leaving only the last scene on
                 // the page. A draft the writer stops keeps what it got this far.
                 await saveChapterText(app, chapter, assembled(entries, position));
+                const phrase = shortPhrase(because);
                 setStatus(app, stoppedShort
-                    ? `Wrote scene ${done} of ${write.length} in "${title}", which stopped short of its end`
+                    ? `Wrote scene ${done} of ${write.length} in "${title}", ` +
+                        (phrase || 'which stopped short of its end')
                     : `Wrote scene ${done} of ${write.length} in "${title}"`,
                 stoppedShort ? 'warning' : 'info');
             }
@@ -316,10 +367,21 @@
             // last one written, which already held prose of their own.
             await saveChapterText(app, chapter, assembled(entries, entries.length));
 
+            // Which scenes stopped short, and why each one did: the writer is told
+            // the difference, because the two reasons take different things from
+            // them. A scene that ran out of its room wants more room, which the
+            // dial beside the Draft button gives it; one whose answer was cut off
+            // wants no more than the draft run again.
+            const named = stopped.map(item => {
+                const phrase = shortPhrase(item.because);
+                return phrase ? `${item.title}, ${phrase}` : item.title;
+            }).join('; ');
+            const advice = stopped.some(item => item.because === 'room')
+                ? 'Give each scene more room under the Draft button, then Generate Chapter again to write them.'
+                : 'Generate Chapter again to write them.';
             const message = stopped.length
                 ? `Wrote ${count(done, 'scene', 'scenes')} in "${title}": ` +
-                    `${stopped.length} stopped short of the end (${stopped.join(', ')}). ` +
-                    'Generate Chapter again to write them.'
+                    `${stopped.length} stopped short of the end (${named}). ${advice}`
                 : `Wrote ${count(done, 'scene', 'scenes')} in "${title}"`;
             const tone = stopped.length ? 'warning' : 'success';
             const hold = stopped.length ? 14000 : 8000;
@@ -347,7 +409,12 @@
         active.get(app.instanceKey || app)?.abort();
     }
 
-    const ChapterDraft = { plan, beatOf, run, cancel, promptForScene, SCENE_WORDS };
+    const ChapterDraft = {
+        plan, beatOf, run, cancel, promptForScene, SCENE_WORDS,
+        // The dial beside the Draft button: the shares it offers, the share a
+        // value means, and the room a scene comes to at one of them.
+        ROOM_SCALES, roomScale, sceneRoom, tokenBudget
+    };
 
     window.ChapterDraft = ChapterDraft;
 
