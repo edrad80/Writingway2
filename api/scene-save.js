@@ -14,6 +14,10 @@ module.exports = handler(async (req, res) => {
     const id = String(sceneId);
     const text = typeof body.text === 'string' ? body.text : '';
     const settings = body.settings && typeof body.settings === 'object' ? body.settings : {};
+    // What the save knows about the scene itself rather than about the prose: the
+    // chapter draft marks a scene it stopped short of, and the editor's own save
+    // takes that mark off. Carried apart from the settings so the two do not mix.
+    const marks = body.marks && typeof body.marks === 'object' ? body.marks : {};
     const mentions = Array.isArray(body.mentions) ? body.mentions : [];
 
     const db = await database();
@@ -32,7 +36,7 @@ module.exports = handler(async (req, res) => {
         const updatedAt = Math.max(Date.now(), (previous.updatedAt || 0) + 1, (content?.updatedAt || 0) + 1);
         const modified = new Date().toISOString();
         const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
-        const patch = { ...settings, modified, updatedAt, wordCount };
+        const patch = { ...settings, ...marks, modified, updatedAt, wordCount };
         if (mentions.length) patch.mentionedEntries = mentions;
         if (previous.summary && (content?.text || '') !== text) patch.summaryStale = true;
 

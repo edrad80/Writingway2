@@ -114,6 +114,12 @@ single password protects the whole app.
 - Local GGUF/llama.cpp, the in-app updater, and local versioned backups are not
   available. Get a project JSON backup from **Main Menu → Download Backup
   (.json)** and re-import it later.
+- A long answer has a clock of its own. `/api/ai` streams Anthropic's and
+  DeepSeek's answers, and Vercel ends a function that runs longer than its
+  `maxDuration` — 300 seconds in `vercel.json`, the ceiling on the Hobby plan.
+  That is why a chapter of long scenes is written rather than cut. An answer that
+  stops before its own end is noticed rather than filed as finished: see
+  [A scene that stopped short of its end](#a-scene-that-stopped-short-of-its-end).
 - The hosted page ships only what it uses. JSZip (ZIP/EPUB export and ZIP
   import) is fetched the first time one of those runs instead of loading with
   the page, and the browser-test helpers and the desktop updater are left out on
@@ -723,7 +729,9 @@ below.
 A chapter's name in the sidebar opens the chapter: it comes into the workspace with no scene open, so
 the strip and the chapter's own text below it are what the page shows. The chapter's scenes are listed
 in that strip above the prose editor. Each row edits the title of the scene and the beat it plays, and
-both are saved onto the scene, with the strip showing *Saving*, *Saved* or *Save failed*. Editing a beat
+both are saved onto the scene, with the strip showing *Saving*, *Saved* or *Save failed*, and a scene the
+draft stopped short of saying *stopped short* beside its length until the writer finishes it. Editing a
+beat
 there updates the matching line of the chapter's outline, and the prose already written in a scene is
 never touched.
 
@@ -794,8 +802,8 @@ import that finds a chapter by its link after it is renamed.
 `tests/ui-chapter-scenes.js` covers planning the scenes from the bible, the editable rows, the chapter's
 own text that takes the page while no scene is open, a row that drops its scene, and a chapter of six
 scenes the strip shows whole, and `tests/unit-chapter-draft.js` and `tests/ui-chapter-draft.js` cover the
-plan of a chapter draft, the prompts it sends, the scene-by-scene write and the chapter's own text
-filling as each scene lands.
+plan of a chapter draft, the prompts it sends, the scene-by-scene write, the chapter's own text
+filling as each scene lands, and the scene a stopped-short answer is kept in and written again from.
 
 ## Rewriting a selection
 
@@ -1013,7 +1021,8 @@ refused the request rather than writing it.
 
 `tests/unit-workshop.js` covers the chat prompt, the labelled context block and session naming; the other
 unit suites cover their own step's wording, `tests/unit-stream.js` covers what each provider's profile
-sends, the room a thinking step is given and every way an answer can hold no prose, and
+sends, the room a thinking step is given, every way an answer can hold no prose, and how a finished
+answer is told apart from one that stopped without its own end, and
 `tests/ui-model-budget.js` covers the per-step
 temperatures and the app-wide slider setting them all.
 
@@ -1183,8 +1192,8 @@ not have made. The scenes use the **Scene planning** provider and model, and the
 wants less surprise than prose. Where the provider's profile asks for something else, or for no
 temperature at all, the profile is what decides (see **What a provider is sent**). The scene plan is also
 asked for without the model's thinking first, because the plan is a short piece of JSON sharing one
-request with the model's reasoning, and the hosted app has a minute to answer in: a model that thinks
-first spends that minute thinking and the JSON arrives half-written or not at all. That is the step's own
+request with the model's reasoning: a model that thinks first spends that request thinking and the JSON
+arrives half-written or not at all. That is the step's own
 setting, and it outranks what the provider's profile would otherwise ask for (see `PROFILES` in
 `src/generation.js`).
 
@@ -1318,3 +1327,22 @@ a key it will not take, a rate limit, a model it does not have. The app adds the
 cannot know — which key is missing on the server, or that the key it was given was refused. Anthropic
 and OpenAI nest that sentence inside an error object, so it is read out of the object and shown as the
 sentence it is.
+
+### A scene that stopped short of its end
+
+The app tells a finished answer apart from a cut-off one: the provider ending its turn — `[DONE]`,
+Anthropic's `message_stop` — or naming a finish reason is a finished answer, and a stream that simply
+stops is not one. An answer that ran into the room it was given, stopped with `max_tokens` or `length`,
+is reported the same way, because raising **Max Length** for that step is the writer's to do.
+
+A scene written from an answer that stopped short is kept rather than thrown away, and marked: the strip
+above the editor shows *stopped short* beside that scene's length, the line under **Generate Chapter**
+names the scenes that did it, and the next press writes them again rather than counting them as
+finished. Writing in a marked scene yourself takes the mark off it. On the hosted app a cut to a
+chapter's scene usually comes from the function's own clock — `/api/ai` streams Anthropic's and
+DeepSeek's answers, and `vercel.json` gives that function 300 seconds, the ceiling on Vercel's Hobby
+plan; a 60-second setting there is what used to cut a long scene mid-word.
+
+A step whose answer holds no prose at all says which way it failed instead: the model was still thinking
+when it stopped, the answer ran into the room it was given, the model sent nothing back, or it refused
+the request rather than writing it.

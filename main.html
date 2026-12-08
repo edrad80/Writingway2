@@ -549,7 +549,9 @@
                     <div x-show="outlineNotice" x-cloak class="outline-notice"
                         :style="outlineNoticeTone === 'error'
                             ? 'color:#ff8a80;'
-                            : (outlineNoticeTone === 'info' ? 'color:var(--text-secondary);' : 'color:#66bb6a;')">
+                            : (outlineNoticeTone === 'warning'
+                                ? 'color:#ffb74d;'
+                                : (outlineNoticeTone === 'info' ? 'color:var(--text-secondary);' : 'color:#66bb6a;'))">
                         <span x-text="outlineNotice"></span>
                         <button class="outline-notice-close" @click="outlineNotice = ''"
                             title="Dismiss this message" aria-label="Dismiss this message">Dismiss</button>
@@ -778,6 +780,10 @@
                                                                 title="The beat this scene plays: the chapter is written from it. Name a compendium entry as @[Title] or another scene as #[Title] to write with them."></textarea>
                                                             <span class="chapter-scene-strip-words"
                                                                 x-text="`${scene.wordCount || 0} words`"></span>
+                                                            <span class="chapter-scene-strip-short"
+                                                                x-show="scene.stoppedShort" x-cloak
+                                                                title="The draft stopped before the end of this scene. Generate Chapter again to write it."
+                                                                aria-label="This scene stopped short of the end">stopped short</span>
                                                             <button type="button" class="chapter-scene-strip-remove"
                                                                 @click="removeSceneRow(scene)" title="Delete this scene"
                                                                 aria-label="Delete this scene">Delete</button>

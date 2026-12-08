@@ -70,6 +70,22 @@ test('a chapter with no scenes has nothing to draft', () => {
     assert.deepEqual(draft.plan(null, {}), plan, 'and neither has no chapter at all');
 });
 
+// A scene the draft stopped short of the end holds prose but is not finished, so
+// it is written again rather than counted as done. The writer's own save takes the
+// mark off it, and from then on it is left alone like any other written scene.
+test('a scene that stopped short is written again rather than counted as done', () => {
+    const cut = { ...scene('b', 412), stoppedShort: true };
+    const plan = draft.plan(chapter([scene('a', 0), cut, scene('c', 0)]), {});
+    assert.deepEqual(plan.write.map(item => item.id), ['a', 'b', 'c'],
+        'the scene that stopped short goes back into the run, in its place');
+    assert.deepEqual(plan.skip.map(item => item.id), ['b'],
+        'and is still a scene that holds prose of its own');
+    assert.equal(plan.estimate, draft.SCENE_WORDS * 3,
+        'the run is sized for writing it again');
+    assert.deepEqual(draft.plan(chapter([{ ...cut, stoppedShort: false }]), {}).write, [],
+        'a scene the writer has been in since is left alone');
+});
+
 test('a scene plays its own beat, or goes by its title when it has none', () => {
     assert.equal(draft.beatOf({ title: 'The bell rings twice', summary: 'She counts the accounts' }),
         'She counts the accounts');

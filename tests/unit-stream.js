@@ -356,6 +356,49 @@ test('a refusal that is not about the temperature is reported rather than asked 
     }
 });
 
+// Whether an answer was finished is the writer's business: a hosted proxy on its
+// own clock cuts the stream, and prose saved as a finished scene is a scene that
+// breaks off mid-word. The provider ending its turn ("[DONE]", Anthropic's
+// "message_stop") or naming a finish reason is what says the answer is whole; a
+// stream that simply stops, or one that ran into the room it was given, did not.
+test('an answer that stops without its own end is reported as cut off', async () => {
+    const opener = 'data:{"choices":[{"delta":{"content":"It\'s a GREAT duck. "}}]}\n\n';
+    const tail = 'data:{"choices":[{"delta":{"content":"E"}}]}\n\n';
+
+    const done = await load(async () => stream([opener, tail, 'data:[DONE]\n\n']))('beat', () => {}, api);
+    assert.equal(done.finishReason, null);
+    assert.equal(done.truncated, false, 'a stream that says it is done finished');
+
+    const stopped = await load(async () => stream([
+        opener, 'data:{"choices":[{"delta":{"content":"E"},"finish_reason":"stop"}]}\n\n'
+    ]))('beat', () => {}, api);
+    assert.equal(stopped.finishReason, 'stop');
+    assert.equal(stopped.truncated, false, 'a provider naming a finish reason says the turn ended');
+
+    const cut = await load(async () => stream([opener, tail]))('beat', () => {}, api);
+    assert.equal(cut.truncated, true, 'a stream that just stops was cut off');
+
+    const ranOut = await load(async () => stream([
+        opener, 'data:{"choices":[{"delta":{"content":"E"},"finish_reason":"length"}]}\n\ndata:[DONE]\n\n'
+    ]))('beat', () => {}, api);
+    assert.equal(ranOut.truncated, true, 'running into the room it was given is not an ending either');
+
+    // The stream the app's own proxy leaves behind when Vercel kills the function:
+    // prose, and then nothing at all.
+    const proxy = await load(async () => stream([
+        'event: message_start\ndata: {"type":"message_start","message":{"content":[]}}\n\n' +
+        'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"found the other side"}}\n\n'
+    ]))('beat', () => {}, { aiMode: 'api', aiProvider: 'anthropic', aiApiKey: 'k' });
+    assert.equal(proxy.truncated, true, 'a hosted answer cut by the proxy is not finished');
+
+    const wholeBody = await load(async () => Response.json({ choices: [{ message: { content: 'Prose' } }] }))('beat', () => {}, api);
+    assert.equal(wholeBody.truncated, false, 'one body rather than a stream is the answer entire');
+
+    // A local server says nothing about why it stopped, so nothing is claimed of it.
+    const local = await load(async () => stream(['data: ' + JSON.stringify({ content: 'Prose' }) + '\n\n']))('beat', () => {}, { aiMode: 'local' });
+    assert.equal(local.truncated, false);
+});
+
 test('cancellation reaches fetch and stops delivery of prose', async () => {
     const controller = new AbortController();
     const generate = load(async (_, request) => {

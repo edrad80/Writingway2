@@ -811,6 +811,10 @@
         let finishReason = null;
         let thought = false;
         let remainder = '';
+        // Whether the answer was told where it ends: the providers' own end marker
+        // ("[DONE]", Anthropic's "message_stop"), or a whole body rather than a
+        // stream. An answer that stops without one was cut off rather than finished.
+        let ended = false;
 
         function emit(text) {
             if (!text) return;
@@ -852,16 +856,34 @@
         if (response.headers.get('content-type')?.includes('application/json')) {
             const data = await response.json();
             for (const item of Array.isArray(data) ? data : [data]) consume(item);
+            // One body, not a stream: whatever it holds is the whole answer.
+            ended = true;
         } else {
             for await (const event of streamEvents(response.body)) {
-                if (event === '[DONE]' || consume(JSON.parse(event))) break;
+                if (event === '[DONE]') {
+                    ended = true;
+                    break;
+                }
+                if (consume(JSON.parse(event))) {
+                    ended = true;
+                    break;
+                }
             }
         }
 
         if (!thought) emit(remainder);
         signal?.throwIfAborted();
         if (!hasProse) throw new Error(noProseMessage(provider, thought, finishReason));
-        return { finishReason };
+        // An answer that arrived and then stopped without the provider saying why
+        // stopped before it was finished: the stream was cut (a hosted proxy on its
+        // own clock, a dropped connection) rather than the model ending its turn. A
+        // stop_reason of max_tokens is the model running out of the room it was
+        // given, which is the writer's to raise and so is reported the same way.
+        const ranOut = finishReason === 'max_tokens' || finishReason === 'length';
+        // A local server says nothing about why it stopped, so only a provider that
+        // answers with a finish reason is read here.
+        const speaks = provider !== 'local';
+        return { finishReason, truncated: speaks && (ranOut || !(ended || finishReason)) };
     }
 
     async function* streamEvents(body) {

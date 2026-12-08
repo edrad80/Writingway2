@@ -83,6 +83,35 @@ test('atomic scene save resolves and reports conflicts', async () => {
     assert.equal(content.json.rows[0].text, 'Fresh');
 });
 
+test('a scene save carries the marks the draft sets and the writer clears', async () => {
+    const cookie = await signIn();
+    await callDb(cookie, 'scenes', { op: 'add', record: { id: 's2', projectId: 'p1', title: 'Cut', updatedAt: 100 } });
+
+    // The chapter draft writes a scene it stopped short of and says so, beside the
+    // writer's own settings rather than mixed in with them.
+    const cut = await invoke(sceneSave, { cookie, body: {
+        sceneId: 's2', text: 'It\'s a GREAT duck. E',
+        settings: { pov: 'Clara' }, marks: { stoppedShort: true }
+    } });
+    assert.equal(cut.status, 200);
+    assert.equal(cut.json.scene.pov, 'Clara', 'the writer\'s settings still land');
+    assert.equal(cut.json.scene.stoppedShort, true, 'and so does the draft\'s mark');
+    assert.equal((await callDb(cookie, 'scenes', { op: 'query', id: 's2' })).json.rows[0].stoppedShort, true,
+        'the mark is stored on the scene');
+
+    // The editor's own save carries the mark as false: the writer has been in the
+    // scene since, so it is finished as far as the app is concerned.
+    const typed = await invoke(sceneSave, { cookie, body: {
+        sceneId: 's2', text: 'It\'s a GREAT duck. End of the scene.', marks: { stoppedShort: false }
+    } });
+    assert.equal(typed.json.scene.stoppedShort, false, 'the writer\'s own save clears the mark');
+
+    // A save that says nothing about the marks leaves them where they were.
+    await invoke(sceneSave, { cookie, body: { sceneId: 's2', text: 'Rewritten', marks: { stoppedShort: true } } });
+    const untouched = await invoke(sceneSave, { cookie, body: { sceneId: 's2', text: 'Rewritten again' } });
+    assert.equal(untouched.json.scene.stoppedShort, true, 'a save with no marks disturbs none');
+});
+
 test('project restore validates and replaces atomically', async () => {
     const cookie = await signIn();
     await callDb(cookie, 'projects', { op: 'add', record: { id: 'p2', name: 'Two' } });

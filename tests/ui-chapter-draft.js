@@ -18,13 +18,15 @@ const statusText = async page => (await page.locator(STATUS).textContent()).trim
 // prompt and call the draft makes. A call made while window.__hang is set waits
 // for the abort instead of answering, so a draft can be cancelled mid-scene. A
 // call made while window.__gate is set waits for window.__release, so what the
-// chapter box holds between two scenes can be read.
+// chapter box holds between two scenes can be read. A call whose beat names the
+// text in window.__cut comes back as an answer that stopped short of its end.
 const stubDraft = page => page.evaluate(() => {
     window.__prompts = [];
     window.__calls = [];
     window.__hang = false;
     window.__gate = false;
     window.__release = null;
+    window.__cut = null;
     window.Generation.streamGeneration = async (prompt, emit, app, options = {}) => {
         const user = prompt.messages.find(message => message.role === 'user').content;
         window.__prompts.push(user);
@@ -44,7 +46,7 @@ const stubDraft = page => page.evaluate(() => {
             options.signal?.throwIfAborted();
             emit(piece);
         }
-        return { text: answer };
+        return { text: answer, truncated: !!window.__cut && beat.includes(window.__cut) };
     };
 });
 
@@ -61,7 +63,8 @@ const scenesOf = (page, projectId, chapterId) => page.evaluate(async ({ projectI
         const content = await db.content.get(scene.id);
         rows.push({
             title: scene.title, beat: scene.summary || '',
-            words: (content && content.wordCount) || 0, text: (content && content.text) || ''
+            words: (content && content.wordCount) || 0, text: (content && content.text) || '',
+            stoppedShort: !!scene.stoppedShort
         });
     }
     return rows;
@@ -304,6 +307,84 @@ run(async page => {
         'Prose for The kettle boils.\n\nProse for The door opens.',
         'the growing chapter is saved as it goes, so a draft stopped partway keeps what it wrote');
     await page.evaluate(() => { window.__gate = false; });
+
+    // The scenes the strip is showing as stopped short: which rows carry the mark,
+    // read whatever the pane around them is doing.
+    const shortMarks = () => page.evaluate(() => [...document.querySelectorAll('.chapter-scene-strip-row')]
+        .filter(row => {
+            const mark = row.querySelector('.chapter-scene-strip-short');
+            return mark && getComputedStyle(mark).display !== 'none';
+        })
+        .map(row => row.querySelector('.chapter-scene-strip-name').value));
+
+    // An answer the model stopped short of its own end is kept rather than thrown
+    // away, and the app says so: the scene carries the mark, the strip shows it,
+    // and the writer is told which scene is unfinished rather than finding it.
+    const cut = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const made = await window.__test.seedChapter(app.currentProject.id, 'Cut chapter');
+        await window.__test.seedScene(app.currentProject.id, made.id, 'Cut one');
+        await window.__test.seedScene(app.currentProject.id, made.id, 'Whole two');
+        await app.loadChapters();
+        await app.openChapterSummary(made.id);
+        window.__cut = 'Cut one';
+        return made.id;
+    });
+    await page.waitForSelector('.summary-panel.open .sheet-fields');
+    await page.locator(DRAFT).click();
+    await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === false &&
+        /^Wrote \d+ scenes? in /.test(window.__test.getApp().chapterDraftStatus));
+    assert.equal(await statusText(page), 'Wrote 2 scenes in "Cut chapter": 1 stopped short of the ' +
+        'end (Cut one). Generate Chapter again to write them.');
+    assert.deepEqual((await scenesOf(page, project.id, cut)).map(scene => [scene.text, scene.stoppedShort]), [
+        ['Prose for Cut one.', true],
+        ['Prose for Whole two.', false]
+    ], 'the cut scene keeps what it got and carries the mark, and the whole one does not');
+    assert.deepEqual(await shortMarks(), ['Cut one'], 'and the strip says which scene stopped short');
+    assert.equal(await page.locator(DRAFT).isDisabled(), false,
+        'the button can run again, because the chapter is not finished');
+    assert.equal(await page.locator(HINT).textContent(), '', 'and says nothing beside it');
+
+    // The next run writes the scene that stopped short and leaves the whole one
+    // alone, and the mark goes when the scene is written through.
+    const askedBefore = (await prompts(page)).length;
+    await page.evaluate(() => { window.__cut = null; });
+    await page.evaluate(async id => window.__test.getApp().openChapterSummary(id), cut);
+    await page.waitForSelector('.summary-panel.open .sheet-fields');
+    await page.locator(DRAFT).click();
+    await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === false &&
+        /^Wrote \d+ scenes? in /.test(window.__test.getApp().chapterDraftStatus));
+    assert.equal(await statusText(page), 'Wrote 1 scene in "Cut chapter"');
+    const rewritten = (await prompts(page)).slice(askedBefore);
+    assert.equal(rewritten.length, 1, 'only the scene that stopped short is written again');
+    assert.ok(rewritten[0].includes('\nScene Instructions: Cut one\n'));
+    assert.deepEqual((await scenesOf(page, project.id, cut)).map(scene => scene.stoppedShort), [false, false],
+        'and the mark is off once the scene is whole');
+    assert.deepEqual(await shortMarks(), [], 'so the strip stops saying it');
+    assert.equal(await page.locator(DRAFT).isDisabled(), true, 'now the chapter is done');
+    assert.equal(await page.locator(HINT).textContent(), 'Every one of the 2 scenes already has prose');
+
+    // The writer's own save is what makes a marked scene theirs: once they have
+    // been in it, the draft leaves it alone rather than writing over their work.
+    await page.evaluate(async ({ projectId, chapterId }) => {
+        const app = window.__test.getApp();
+        const scenes = await db.scenes.where('projectId').equals(projectId).toArray();
+        const one = scenes.filter(scene => scene.chapterId === chapterId)
+            .sort((a, b) => (a.order || 0) - (b.order || 0))[0];
+        await db.scenes.update(one.id, { stoppedShort: true });
+        await app.loadChapters();
+        await app.loadScene(one.id);
+        app.currentScene.content = 'Typed by hand.';
+        await app.saveScene();
+        await app.openChapterSummary(chapterId);
+    }, { projectId: project.id, chapterId: cut });
+    await page.waitForFunction(() => document.querySelector('.summary-panel .chapter-draft-button')?.disabled === true);
+    assert.equal((await scenesOf(page, project.id, cut))[0].stoppedShort, false,
+        'saving the scene through the app takes the mark off it');
+    assert.equal((await scenesOf(page, project.id, cut))[0].text, 'Typed by hand.',
+        'and what the writer typed is what the scene holds');
+    assert.deepEqual(await shortMarks(), []);
+    assert.equal(await page.locator(HINT).textContent(), 'Every one of the 2 scenes already has prose');
 
     console.log('Chapter draft: the plan, the prompts, the scene-by-scene write and the ' +
         'chapter filling as it goes passed.');

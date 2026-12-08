@@ -83,8 +83,10 @@
             ? Math.max(1, Math.round(targetWords / scenes.length))
             : SCENE_WORDS;
         // A scene that already holds prose is left alone; the draft fills in the
-        // empty scenes around it.
-        const write = scenes.filter(scene => !(scene.wordCount > 0));
+        // empty scenes around it. A scene the draft stopped short of the end is
+        // still its own to finish, so it is written again rather than counted as
+        // done; the writer's own touch takes that mark off it (see save-utils).
+        const write = scenes.filter(scene => !(scene.wordCount > 0) || !!scene.stoppedShort);
         const skip = scenes.filter(scene => scene.wordCount > 0);
         return {
             scenes, write, skip, total: scenes.length,
@@ -228,7 +230,7 @@
             signal.throwIfAborted();
 
             const entries = await readScenes(app, chapter);
-            const write = entries.filter(entry => !entry.text.trim());
+            const write = entries.filter(entry => !entry.text.trim() || !!entry.scene.stoppedShort);
             if (!write.length) {
                 setStatus(app, `Every one of the ${entries.length} scenes already has prose.`, 'info', 6000);
                 return '';
@@ -244,6 +246,9 @@
 
             let written = '';
             let position = 0;
+            // The scenes the model stopped short of the end of, by title, so the
+            // writer is told which ones are not finished rather than finding them.
+            const stopped = [];
             // The chapter's own text is the page a chapter draft writes to, so the
             // pane holds the chapter rather than following one scene at a time: the
             // chapter comes together in one window, and no scene's editor replaces
@@ -252,9 +257,11 @@
             for (const entry of entries) {
                 signal.throwIfAborted();
                 position++;
-                if (entry.text.trim()) {
+                if (entry.text.trim() && !entry.scene.stoppedShort) {
                     // A scene that already holds prose still counts as part of the
-                    // chapter the next scene has to keep the thread of.
+                    // chapter the next scene has to keep the thread of. One the draft
+                    // stopped short of is written again, so its old prose is left out
+                    // of the chapter the next scene reads.
                     written += (written ? '\n\n' : '') + entry.text.trim();
                     continue;
                 }
@@ -274,25 +281,34 @@
                 signal.throwIfAborted();
 
                 let prose = '';
-                await window.Generation.streamGeneration(prompt, token => {
+                const answer = await window.Generation.streamGeneration(prompt, token => {
                     signal.throwIfAborted();
                     prose += token;
                 }, app, { signal, task: 'drafting', maxTokens: tokenBudget(perScene) });
                 signal.throwIfAborted();
                 if (!prose.trim()) throw new Error(`The model returned no prose for "${entry.scene.title}".`);
+                // An answer that stopped before its own end is kept rather than
+                // thrown away, and the scene is marked: what it holds is not a
+                // finished scene, so the writer is told, and the next draft writes
+                // it again instead of counting it as done.
+                const stoppedShort = !!(answer && answer.truncated);
 
-                await window.Save.writeSceneText(app, entry.scene, prose.trim());
+                await window.Save.writeSceneText(app, entry.scene, prose.trim(), { stoppedShort });
                 flashWritten(app);
                 await remember(app, entry.scene, beat, prompt);
                 entry.text = prose.trim();
                 written += (written ? '\n\n' : '') + entry.text;
                 done++;
+                if (stoppedShort) stopped.push(text(entry.scene.title) || 'an untitled scene');
                 // The chapter box takes what the chapter is now, scene by scene, so
                 // the chapter comes together in one place as it is written rather
                 // than appearing whole at the end or leaving only the last scene on
                 // the page. A draft the writer stops keeps what it got this far.
                 await saveChapterText(app, chapter, assembled(entries, position));
-                setStatus(app, `Wrote scene ${done} of ${write.length} in "${title}"`, 'info');
+                setStatus(app, stoppedShort
+                    ? `Wrote scene ${done} of ${write.length} in "${title}", which stopped short of its end`
+                    : `Wrote scene ${done} of ${write.length} in "${title}"`,
+                stoppedShort ? 'warning' : 'info');
             }
 
             // The chapter as one piece of prose, from the scenes it was written
@@ -300,9 +316,15 @@
             // last one written, which already held prose of their own.
             await saveChapterText(app, chapter, assembled(entries, entries.length));
 
-            const message = `Wrote ${count(done, 'scene', 'scenes')} in "${title}"`;
-            setStatus(app, message, 'success', 8000);
-            if (window.OutlineManager) window.OutlineManager.setNotice(app, message, 'success', 8000);
+            const message = stopped.length
+                ? `Wrote ${count(done, 'scene', 'scenes')} in "${title}": ` +
+                    `${stopped.length} stopped short of the end (${stopped.join(', ')}). ` +
+                    'Generate Chapter again to write them.'
+                : `Wrote ${count(done, 'scene', 'scenes')} in "${title}"`;
+            const tone = stopped.length ? 'warning' : 'success';
+            const hold = stopped.length ? 14000 : 8000;
+            setStatus(app, message, tone, hold);
+            if (window.OutlineManager) window.OutlineManager.setNotice(app, message, tone, hold);
             return message;
         } catch (error) {
             if (!signal.aborted) {

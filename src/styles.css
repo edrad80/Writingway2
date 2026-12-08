@@ -1135,6 +1135,12 @@ body {
     color: var(--danger, #ef4444);
 }
 
+/* A draft that finished, with a scene that did not: the writer has something to
+   act on, which is neither a failure nor a plain success. */
+.sheet-field-status.story-status-warning {
+    color: var(--warning, #ffb74d);
+}
+
 /* ---- The chapter panel: the outline, the scenes it made, then the draft ---- */
 
 .panel-section-title {
@@ -1692,6 +1698,16 @@ body {
     font-size: 11px;
     white-space: nowrap;
     color: var(--text-tertiary);
+}
+
+/* A scene the draft stopped short of the end of: its prose is kept, and said so,
+   so the writer can see which scenes are not finished. */
+.chapter-scene-strip-short {
+    flex: 0 0 auto;
+    padding-top: 5px;
+    font-size: 11px;
+    white-space: nowrap;
+    color: var(--warning, #ffb74d);
 }
 
 /* A scene can be dropped from the row that holds it, the way the sidebar's

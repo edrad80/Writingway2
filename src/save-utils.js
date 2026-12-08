@@ -54,6 +54,9 @@
                             // A scene's links are resolved from the beat it is written
                             // from at draft time: a save carries no mentions.
                             mentions: [],
+                            // A save from the editor is the writer's own, so it takes
+                            // the draft's "stopped short" mark off the scene.
+                            marks: { stoppedShort: false },
                             loadedUpdatedAt: scene.loadedUpdatedAt,
                             contentLoadedUpdatedAt: scene.contentLoadedUpdatedAt,
                             overwrite
@@ -79,6 +82,9 @@
 
                 const fields = {
                     wordCount, summaryStale: saved.summaryStale,
+                    // The scene is the writer's now, so a mark the draft left on it
+                    // comes off: what it holds is written by hand from here.
+                    stoppedShort: false,
                     loadedUpdatedAt: saved.updatedAt, contentLoadedUpdatedAt: saved.updatedAt
                 };
                 Object.assign(scene, fields);
@@ -130,19 +136,28 @@
      * @param {Object} app - Alpine app instance
      * @param {Object} scene - The scene record to write into
      * @param {string} text - The prose
+     * @param {{ stoppedShort?: boolean }} [options] - whether the answer stopped
+     *  before the end of the scene, which the scene carries so the writer is told
+     *  and the next draft writes it again
      * @returns {Promise<Object>} - The saved scene
      */
-    async function writeSceneText(app, scene, text) {
+    async function writeSceneText(app, scene, text, options = {}) {
         if (!scene || !scene.id) throw new Error('No scene to write.');
         const settings = {
             povCharacter: scene.povCharacter ?? app.povCharacter ?? '',
             pov: scene.pov || app.pov || '3rd person limited',
             tense: scene.tense || app.tense || 'past'
         };
+        const stoppedShort = !!options.stoppedShort;
         const response = await fetch('/api/scene-save', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sceneId: scene.id, text, settings, mentions: [] })
+            body: JSON.stringify({
+                sceneId: scene.id, text, settings, mentions: [],
+                // The scene's own marks rather than its settings: whether this is a
+                // whole scene or the start of one.
+                marks: { stoppedShort }
+            })
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.ok) throw new Error(result.error || `Save failed (HTTP ${response.status})`);
@@ -150,16 +165,19 @@
         const updatedAt = saved ? saved.updatedAt : Date.now();
         const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
 
-        Object.assign(scene, { wordCount, updatedAt });
+        Object.assign(scene, { wordCount, stoppedShort, updatedAt });
         for (const list of [app.scenes, ...(app.chapters || []).map(chapter => chapter.scenes)]) {
             const item = list?.find(entry => entry.id === scene.id);
-            if (item) Object.assign(item, { title: scene.title, summary: scene.summary, wordCount, updatedAt });
+            if (item) {
+                Object.assign(item, { title: scene.title, summary: scene.summary, wordCount, updatedAt, stoppedShort });
+            }
         }
         // The scene on screen is bound to the editor: show the new prose at once.
         if (app.currentScene && app.currentScene.id === scene.id) {
             Object.assign(app.currentScene, {
                 content: text,
                 wordCount,
+                stoppedShort,
                 summaryStale: saved ? saved.summaryStale : app.currentScene.summaryStale,
                 loadedUpdatedAt: updatedAt,
                 contentLoadedUpdatedAt: updatedAt
