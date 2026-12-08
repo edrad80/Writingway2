@@ -75,7 +75,7 @@ It gives you:
   A panel that reads the scene on screen, or its whole chapter, against a checklist of eight things — pacing, point of view, continuity, voice, dialogue, clarity, the opening and the tension — and streams back notes that quote the prose they are about. A pass takes a set of them in one click, an optional note says what the writer was trying for, and nothing is rewritten.
 
 - Story bible generation
-  Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted. The bible then rides with the writing: the cast, the world and the chapter's own plan go out with every passage whose scene generator prompt does not ask for them by name, every set of scenes a chapter is planned into, every rewrite and every read of a draft, and the cast and the world go with every workshop chat message.
+  Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted. The bible then rides with the writing: the cast, the world and the chapter's own plan go out with every passage — in the block the app sends, or through the prompt's own `{{ }}` names — with every set of scenes a chapter is planned into, every rewrite and every read of a draft, and the cast and the world go with every workshop chat message.
 
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
@@ -773,8 +773,9 @@ Each scene is written with the chapter so far ahead of it, so scene two knows wh
 cast and the world on file go into the prompt's own `{{ }}` names, the way they do with the scenes a
 chapter is planned into (see [The story bible with the
 writing](#the-story-bible-with-the-writing)), and the chapter's own plan from the outline — its goal
-and obstacle, its beats, its length and POV reminder — rides with a scene generator prompt that leaves
-the cast or the world to the app.
+and obstacle, its beats, its length and POV reminder — goes out with every scene of it, through the
+prompt's `{{ plan }}` name or, for a prompt that leaves the cast or the world to the app, in the block
+the app sends.
 Prompts change as the chapter grows, and it is the tail of the chapter that rides along, so a long
 chapter does not send itself whole. The prose lands in the scene itself, the way a scene written by
 hand does, and the strip above the editor marks the scene being written and shows each scene's new
@@ -865,12 +866,16 @@ point of view, which is the part that changes with the scene:
   thoughts*; `1st person` becomes *Clara tells it in their own voice*; `3rd person omniscient` opens any
   character's thoughts, and `2nd person` addresses the reader as the character. The label the writer
   chose still rides along, so both are in the prompt.
-- **Five names the app fills from the story on file**, so the prompt carries the material rather than
+- **Seven names the app fills from the story on file**, so the prompt carries the material rather than
   pointing at it: `{{ highlighted_text }}` is the beat being written, `{{ preceding_text }}` the prose
   already in the scene, `{{ synopsis }}` the project's story details (synopsis, genre, style, style
-  examples and banned words), and `{{ characters }}` and `{{ worldbuilding }}` the cast and the world
-  from the story bible. A part the prompt names is not also sent as a block of its own, so nothing
-  arrives twice, and a name the app does not know is left in the text as the writer wrote it.
+  examples and banned words), `{{ characters }}` and `{{ worldbuilding }}` the cast and the world from
+  the story bible, `{{ plan }}` the plan the outline gave the chapter the scene belongs to, and
+  `{{ style }}` the half of the story details that says how the story should read: the style and the
+  style examples. A part the prompt names is not also sent as a block of its own, so nothing arrives
+  twice — a prompt that names `{{ style }}` is sent the project's style where it asks for it and not
+  again inside the story details block — and a name the app does not know is left in the text as the
+  writer wrote it.
 
 The app writes no line of its own under the prompt: no restated rules, no word count, and nothing
 saying where the scene sits in its chapter. What it adds is reference material, which is the writer's
@@ -882,9 +887,10 @@ their prompt asks for.
 A prompt that carries the cast and the world — `{{ characters }}` and `{{ worldbuilding }}` — has the
 story's settled facts in it already, so the story bible is not also sent as a block of its own: it goes
 that way only for a prompt that leaves the cast or the world out, and then it holds just the parts the
-prompt did not name. The chapter's own plan, when an outline gave the chapter one, travels in that
-block, so a prompt that names both the cast and the world is written to no plan the app adds; the plan
-still rides with a read of the draft and a rewrite either way.
+prompt did not name. The chapter's own plan, when an outline gave the chapter one, travels in that block
+unless the prompt asks for it by `{{ plan }}`, which the app's own scene generator prompt does — so a
+plan the outline wrote reaches the passage as the beat's own context, and the app sends no block of its
+own beside the prompt. The plan still rides with a read of the draft and a rewrite either way.
 
 A writer who wants different instructions saves a prompt of their own and picks it for the scene: its
 text takes the place of the scene generator prompt and its system message takes the place of the one
@@ -898,7 +904,8 @@ steps as context, so it says what happens rather than how it is said. With no AI
 call fails, the summary box falls back to the scene's own first two sentences and a chapter to its
 scene summaries.
 
-`tests/gen-buildPrompt.js` covers the scene generator prompt and the names the app fills in it, the
+`tests/gen-buildPrompt.js` covers the scene generator prompt and the names the app fills in it — the
+chapter's plan and the story's style among them — the
 system half and the point of view, the trim order and the summary instructions, `tests/ui-summary.js` covers the built-in summary instruction, a saved
 prompt, the fallback and saving, and `tests/ui-chapter-draft.js` covers what each drafted scene is
 asked for.
@@ -951,8 +958,9 @@ default custom instruction no longer asks for something "vivid and polished"; it
 what each sentence means in the fewest words, sharpen the verbs, replace anything general with the
 concrete thing it stands for, and keep the voice.
 
-**Scene planning.** How many scenes a chapter needs is the model's to decide, so the ask names no count:
-it says to work the number out from what the chapter has to do, using the story bible and the chapter's
+**Scene planning.** How many scenes a chapter needs is the model's to decide, so the ask names no count
+and no range to aim at the middle of: it says to work the number out from what the chapter has to do,
+using the story bible and the chapter's
 own plan — a chapter that turns twice needs a scene for each turn, a chapter that is one conversation is
 one scene — and not to pad the count or crush the chapter to fit a smaller one. A scene is one place and
 one stretch of time carrying one thing that changes: a decision, a discovery, a reversal or a cost. Each
@@ -1138,9 +1146,11 @@ ways a read is stopped.
 ## Planning a chapter's scenes
 
 **Generate scenes**, the first step of the chapter panel, asks the model to break a chapter into the
-scenes it is written as, and the count is the model's to decide: the ask names no number, and says to
-work it out from what the chapter has to do, judging from the story bible and the chapter's own plan. A
-chapter that turns twice gets a scene for each turn; a chapter that is one conversation is one scene.
+scenes it is written as, and the count is the model's to decide: the ask names no number and no range to
+aim at the middle of, and says to work it out from what the chapter has to do, judging from the story
+bible and the chapter's own plan. A chapter that turns twice gets a scene for each turn; a chapter that
+is one conversation is one scene. No count is hard coded in the app: all it caps is the runaway answer,
+at 24 scenes.
 Once the chapter holds scenes the button reads **Generate scenes again**, and it asks before it replaces
 them, in the same words, naming what the chapter holds and the prose written in it. **Stop** ends a plan
 that is still running, and the line under the button says what it is doing, then what it planned.
@@ -1235,7 +1245,7 @@ What is working now:
 - Opening a chapter from its name in the sidebar: the chapter's scenes and its own text with no scene open, and the open scene's editor in place of the chapter's text, so the same prose is never in two boxes at once
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text as each scene lands
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing
-- The scene generator is a prompt of the writer's own: it goes out word for word, with the beat, the scene so far, the synopsis, the cast and the world dropped into its `{{ }}` names, and the point of view written out as its rule above it
+- The scene generator is a prompt of the writer's own: it goes out word for word, with the beat, the scene so far, the synopsis, the cast, the world, the plan of the chapter it belongs to and how the story should read dropped into its `{{ }}` names, and the point of view written out as its rule above it
 - The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the scene plan, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
 - A workshop chat prompt that talks like a story consultant rather than a supportive assistant, and a labelled block of story material that is reference rather than a request
 - A story bible system prompt that says why the format is the format, and block steps told to keep the notes' names and details and invent only what the story needs
@@ -1252,7 +1262,8 @@ What is working now:
 - Braindump, story synopsis, genre, style, style examples and banned words, and their place in the prompt context
 - Rewrite with named styles: Tighter, More descriptive and Show, don't tell, each saying how long its answer should run, a custom instruction, the saved prompts, the prompt the modal will send, the marked changes before accepting, and Retry
 - Find and replace in the open scene: match case, whole word, Prev and Next, Replace and Replace all, each one saved
-- Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them, and the bible riding with the writing afterwards: the cast, the world and the chapter's own plan in every passage whose scene generator prompt does not ask for them by name, every set of scenes a chapter is planned into, every rewrite and every read of a draft, and the cast and the world in every workshop chat message
+- Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them, and the bible riding with the writing afterwards: the cast, the world and the chapter's own plan in every passage, in the block the app sends or through the prompt's own `{{ }}` names, every set of scenes a chapter is planned into, every rewrite and every read of a draft, and the cast and the world in every workshop chat message
+- The names a scene generator prompt can ask for: `{{ plan }}` for the plan the outline gave the chapter, and `{{ style }}` for how the story should read, sent where the prompt asks and not again inside the block the app would send
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

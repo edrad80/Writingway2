@@ -21,9 +21,10 @@
         // The scene generator, as the writer wrote it. It goes out word for word,
         // with the material it asks for dropped into its {{ }} names by
         // src/generation.js: the beat, the prose already in the scene, the story
-        // details, the cast and the world. The point of view is the one part that
-        // changes with the scene, so it is sent above the prompt rather than inside
-        // it, and a prompt that names a part replaces the app's own block for it.
+        // details, the cast, the world, the plan of the chapter it belongs to and how
+        // the story should read. The point of view is the one part that changes with
+        // the scene, so it is sent above the prompt rather than inside it, and a
+        // prompt that names a part replaces the app's own block for it.
         SCENE_SYSTEM: 'You are a helpful writing assistant that will follow the directions of the user.',
 
         SCENE_PROMPT: [
@@ -52,6 +53,8 @@
             '- In either case, ensure that the characters, setting, tone, and plot progress logically.',
             '- Use creativity to produce the next segment of the narrative in a coherent and engaging way.',
             '',
+            '{{ plan }}',
+            '',
             'Preceding Text:',
             '{{ preceding_text }}',
             '',
@@ -64,7 +67,9 @@
             'Worldbuilding info:',
             '{{ worldbuilding }}',
             '',
-            'writing style:',
+            'Writing style:',
+            '{{ style }}',
+            '',
             'Ensure that:',
             '• When dialogue is explicitly referenced, the response includes abundant, extended dialogue.',
             "• The dialogue consistently reflects each character's personality, motivations, and " +
@@ -124,8 +129,8 @@
             'Decide the number of scenes the chapter needs from what it has to do, worked out from ' +
                 'the story bible and the chapter\'s own plan. A chapter that turns twice needs a ' +
                 'scene for each turn; a chapter that is one conversation is one scene.',
-            'Do not pad the count and do not crush the chapter to fit a smaller number. Most ' +
-                'chapters need between three and eight scenes.',
+            'Do not pad the count and do not crush the chapter to fit a smaller number: what the ' +
+                'chapter has to do sets the count, and nothing else.',
             'A scene is one place and one stretch of time, carrying one thing that changes: a ' +
                 'decision, a discovery, a reversal or a cost.',
             'Give each scene a title of three to six words that names the moment rather than the ' +

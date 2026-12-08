@@ -101,11 +101,16 @@ run(async page => {
         'the braindump lands on the project record');
     assert.equal(await countLabel(page), '5 of 6 filled');
 
-    // Both prompts carry the fields, the style examples last.
+    // Both prompts carry the fields. The prose prompt asks for the style by name,
+    // so the style goes where the prompt asks for it rather than into the block
+    // with the rest of the details, and is not said twice.
     const prose = await prosePrompt(page);
-    assert.ok(prose.includes('STORY DETAILS:\nSynopsis: ' + STORY + '\nGenre: near-future thriller\n' +
-        'Style: close third, dry and spare\nStyle examples: ' + EXAMPLES),
-    `the prose prompt carries the details, saw:\n${prose}`);
+    assert.ok(prose.includes('STORY DETAILS:\nSynopsis: ' + STORY + '\nGenre: near-future thriller'),
+        `the prose prompt carries the details, saw:\n${prose}`);
+    assert.ok(prose.includes('Style: close third, dry and spare\nStyle examples: ' + EXAMPLES),
+        'with the style in the prompt\'s own style section');
+    assert.ok(!prose.includes('STORY DETAILS:\nSynopsis: ' + STORY + '\nGenre: near-future thriller\n' +
+        'Style:'), 'and not a second time inside the block');
     assert.ok(!prose.includes('Braindump:'), 'and leaves the notes behind the synopsis out');
     const workshop = await workshopPrompt(page);
     assert.ok(workshop.includes('STORY DETAILS:\nSynopsis: ' + STORY), 'the workshop prompt carries them too');
@@ -119,7 +124,7 @@ run(async page => {
         'the banned words land on the project record');
     assert.equal(await countLabel(page), '6 of 6 filled');
     const proseWithBanned = await prosePrompt(page);
-    assert.ok(proseWithBanned.includes('Style examples: ' + EXAMPLES + '\nAvoid these words: ' + BANNED),
+    assert.ok(proseWithBanned.includes('Genre: near-future thriller\nAvoid these words: ' + BANNED),
         `the prompt carries them last of all, saw:\n${proseWithBanned}`);
     assert.ok((await workshopPrompt(page)).includes('Avoid these words: ' + BANNED),
         'and the workshop chat carries them too');

@@ -5,7 +5,8 @@ const vm = require('node:vm');
 
 const sandbox = { window: {}, console: { debug() {}, warn: console.warn } };
 vm.createContext(sandbox);
-for (const file of ['src/modules/instructions.js', 'src/modules/context-budget.js', 'src/modules/model-budgets.js', 'src/generation.js',
+for (const file of ['src/modules/instructions.js', 'src/modules/csv-format.js', 'src/modules/outline-csv.js',
+    'src/modules/story-bible.js', 'src/modules/context-budget.js', 'src/modules/model-budgets.js', 'src/generation.js',
     'src/modules/beat-mentions.js', 'src/modules/context-panel.js', 'src/modules/story-details.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), sandbox, { filename: file });
 }
@@ -133,8 +134,32 @@ async function run() {
     assert.equal(context.match(/-- The First Battle --/g).length, 2);
     assert.ok(context.includes('Full manuscript context'));
     assert.ok(!context.includes('They fought before.'));
-    assert.ok(context.includes('STORY DETAILS:\nSynopsis: A heist in the rain.\nGenre: crime\nStyle: spare'),
-        'the project\'s story details go with the prompt');
+    assert.ok(context.includes('STORY DETAILS:\nSynopsis: A heist in the rain.\nGenre: crime\n'),
+        'the project\'s story details go with the prompt, without the style in them');
+    assert.ok(context.includes('Writing style:\nStyle: spare'),
+        'because the prompt asks for the style by name, and the style goes where it asks');
+
+    // The chapter's own plan reaches the passage by the name the prompt asks for it
+    // by. The built-in prompt names the cast and the world too, so the bible block
+    // itself is empty: every part of it is carried by the prompt.
+    sandbox.db.compendium = rows([{ id: 'clara', title: 'Clara', category: 'characters', body: 'A counter of accounts.' }]);
+    const planned = await sandbox.window.Generation.buildBeatPrompt({
+        ...app,
+        currentScene: { chapterId: 'ch1' },
+        chapters: [{ id: 'ch1', title: 'Twelve Accounts', scenes: [], fields: { 'Goal and obstacle': 'She wants the ledger to balance.' } }],
+        resolveProsePromptInfo: async () => ({}),
+        buildContextFromPanel: async () => ({ compendiumEntries: [], sceneSummaries: [] }),
+        resolveCompendiumEntriesFromBeat: async () => [],
+        resolveSceneSummariesFromBeat: async () => []
+    }, 'She counts the accounts twice.', '');
+    const plannedText = planned.messages[1].content;
+    const plannedLabels = Array.from(planned.blocks, block => block.label);
+    assert.ok(plannedText.includes('THE CHAPTER BEING WRITTEN ("Twelve Accounts"), whose plan this passage serves:'),
+        'the chapter\'s plan goes into the prompt\'s {{ plan }}');
+    assert.ok(plannedText.includes('Goal and obstacle: She wants the ledger to balance.'),
+        'with the plan the outline wrote for it');
+    assert.ok(!plannedLabels.includes('Story bible'),
+        'and nothing of the bible is sent beside it, since the prompt carries every part');
 
     // What a beat's prompt is sized against follows the context window of the
     // model the prompt goes to, and the prompt says where that number came from

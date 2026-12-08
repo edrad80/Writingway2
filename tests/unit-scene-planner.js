@@ -121,7 +121,9 @@ test('the prompt carries the story bible, the chapter before it and the chapter\
 
     assert.equal(prompt[0].role, 'system');
     assert.match(system, /JSON alone/);
-    assert.match(system, /Most\s+chapters need between three and eight scenes/);
+    assert.match(system, /what the chapter has to do sets the count/);
+    assert.doesNotMatch(system, /between three and eight/,
+        'the count is the model\'s to decide, with no range to aim at the middle of');
     assert.match(system, /\{"scenes": \[\{"title"/);
     assert.match(user, /CAST:\n- Sable, a counter of accounts/);
     assert.match(user, /THE CHAPTER'S PLAN:/);

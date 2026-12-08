@@ -375,7 +375,9 @@ run(async page => {
         '- Thorne — The man the town believes drowned.'), 'with the cast on file, one line each');
     assert.ok(passage.includes('WORLD:\n- The Bell Docks (places) — Where the town keeps its boats.'),
         'and the world, in the half each element belongs to');
-    assert.ok(!passage.includes('THE STORY BIBLE') && !passage.includes('THE CHAPTER BEING WRITTEN'),
+    assert.ok(passage.includes('THE CHAPTER BEING WRITTEN ("1 - Twelve Accounts"), whose plan this passage serves:'),
+        'and the plan of the chapter the scene is written for, which the prompt asks for by {{ plan }}');
+    assert.ok(!passage.includes('THE STORY BIBLE'),
         'and no block of the app\'s beside it: a prompt that carries the cast and the world has the ' +
         'story in it, and the app writes nothing of its own under the prompt');
     assert.ok(!passage.includes('BEAT TO EXPAND:') && !passage.includes('HOW TO WRITE THIS PASSAGE'),

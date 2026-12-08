@@ -180,7 +180,13 @@
             preceding_text: String(sceneContext || '').trim(),
             synopsis: storyText.trim(),
             characters: String(options.castText || '').trim(),
-            worldbuilding: String(options.worldText || '').trim()
+            worldbuilding: String(options.worldText || '').trim(),
+            // The chapter's own plan, and the half of the story details that says how
+            // the prose should read. A prompt asks for them by name when it wants them
+            // somewhere of its own rather than in the block the app would send, and
+            // what it names is then left out of that block.
+            plan: String(options.planText || '').trim(),
+            style: String(options.styleText || '').trim()
         };
         const named = namesIn(sceneTemplate);
         const sceneText = sceneTemplate.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (whole, name) =>
@@ -972,17 +978,22 @@
                 manual: app.promptBudget, follow: app.followModelBudget !== false
             })
             : { tokens: app.promptBudget, follows: false, window: null, source: 'manual' };
+        // The story details as the prompt carries them: the whole block, less the
+        // style when the prompt asks for the style by name and carries it itself.
+        const details = window.StoryDetails || null;
+        const storyValues = details ? details.values(app) : {};
+        const styleSkip = details && taken.includes('style') ? details.STYLE_FIELDS : [];
         const prompt = buildPrompt(beat, content, {
             povCharacter: app.povCharacter, pov: app.pov, tense: app.tense,
             prosePrompt: prose?.text, systemPrompt: prose?.systemText, preview,
-            // The story's synopsis, genre and style go with every prose prompt.
-            storyText: window.StoryDetails
-                ? window.StoryDetails.contextText(window.StoryDetails.values(app))
-                : '',
+            storyText: details ? details.contextText(storyValues, styleSkip) : '',
+            styleText: details ? details.styleText(storyValues) : '',
             // The bible the passage has to keep to: the cast, the world, and this
-            // chapter's own plan. The cast and the world are also passed on their own
-            // for a scene generator prompt that asks for them by name.
+            // chapter's own plan. Every part is also passed on its own, for a scene
+            // generator prompt that asks for it by name, and a part the prompt names
+            // is left out of the block.
             bibleText,
+            planText: bible ? bible.plan : '',
             castText: bible ? bible.cast : '',
             worldText: bible ? bible.world : '',
             chapterSoFar: extra.chapterSoFar || '',

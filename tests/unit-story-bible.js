@@ -319,6 +319,14 @@ test('a prompt that carries the cast and the world is sent none of the bible', a
     assert.ok(worldLeft.includes('- The Drowned Bell (places)'), 'the part it did not name');
     assert.ok(!worldLeft.includes('Mira Vance'), 'and not the part it did');
 
+    // A prompt that asks for the chapter's plan by name carries it itself, so the
+    // block is not sent it a second time either.
+    const planTaken = await bible.promptText(app, { skip: ['plan'] });
+    assert.ok(planTaken.startsWith('THE STORY BIBLE'),
+        'a prompt that names the plan still gets the rest of the bible');
+    assert.ok(planTaken.includes('- Mira Vance'), 'the cast it did not name');
+    assert.ok(!planTaken.includes('THE CHAPTER BEING WRITTEN'), 'and not the plan it did');
+
     // With nothing of the cast and the world to send, the plan is the chapter's own
     // block: it goes without the heading that names a story bible.
     withCompendium([], [CHAPTER]);

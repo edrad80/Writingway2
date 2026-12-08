@@ -481,8 +481,9 @@
      * in it already, and the plan it would be left with is a note about the passage
      * rather than the bible, so nothing of the block is sent.
      * @param {{cast: string, world: string, plan: string}} parts - From bibleParts
-     * @param {string[]} [skip] - 'characters' and 'worldbuilding' when the prompt
-     *  that is being sent carries them itself
+     * @param {string[]} [skip] - The names the prompt being sent asks for itself:
+     *  'characters' and 'worldbuilding' for the story's settled facts, 'plan' for
+     *  the chapter's own plan, which a prose prompt can take as {{ plan }}
      * @returns {string} - The block, or '' when there is nothing left to send
      */
     function bibleText(parts, skip = []) {
@@ -491,7 +492,7 @@
         if (parts.cast && !skip.includes('characters')) kept.push(parts.cast);
         if (parts.world && !skip.includes('worldbuilding')) kept.push(parts.world);
         const settled = kept.length > 0;
-        if (parts.plan) kept.push(parts.plan);
+        if (parts.plan && !skip.includes('plan')) kept.push(parts.plan);
         if (!kept.length) return '';
         const body = kept.join('\n\n');
         return settled

@@ -19,6 +19,10 @@
     // What the prompts carry. The banned words come last: they are the one line a
     // model should read after everything it is allowed to use.
     const PROMPT_FIELDS = ['synopsis', 'genre', 'style', 'styleExamples', 'bannedWords'];
+    // The half of the details that says how the story should read rather than what
+    // happens in it. They travel together: a style says what the voice is, and the
+    // examples show it.
+    const STYLE_FIELDS = ['style', 'styleExamples'];
     const LABELS = {
         braindump: 'Braindump',
         synopsis: 'Synopsis',
@@ -50,21 +54,39 @@
      * The braindump stands in for the synopsis while there is no synopsis, since
      * it is the only description of the story the project has.
      * @param {Object} [values]
+     * @param {string[]} [skip] - Fields to leave out, because the prompt being sent
+     *  asks for them by name and carries them itself
      * @returns {string}
      */
-    function contextText(values) {
+    function contextText(values, skip = []) {
         const details = filled(values);
         const names = details.synopsis ? PROMPT_FIELDS : ['braindump', ...PROMPT_FIELDS];
-        const lines = names.filter(name => details[name]).map(name => `${LABELS[name]}: ${details[name]}`);
+        const lines = names.filter(name => details[name] && !skip.includes(name))
+            .map(name => `${LABELS[name]}: ${details[name]}`);
         return lines.length ? `STORY DETAILS:\n${lines.join('\n')}` : '';
+    }
+
+    /**
+     * How the story should read, on its own: the style and the style examples. A
+     * prompt that asks for the style by name is sent these and not the whole story
+     * details block, so the two are not said twice.
+     * @param {Object} [values]
+     * @returns {string} - The labelled lines, or '' when the project has neither
+     */
+    function styleText(values) {
+        const details = filled(values);
+        return STYLE_FIELDS.filter(name => details[name])
+            .map(name => `${LABELS[name]}: ${details[name]}`).join('\n');
     }
 
     const StoryDetails = {
         FIELDS,
         PROMPT_FIELDS,
+        STYLE_FIELDS,
         LABELS,
         filled,
         contextText,
+        styleText,
 
         /**
          * The details the prompts should use: what the editor holds for the open

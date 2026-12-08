@@ -36,6 +36,26 @@ test('a project with no details adds nothing to a prompt', () => {
     assert.equal(story.contextText({ synopsis: '   ', genre: '', style: null }), '');
 });
 
+test('the style and the examples go on their own, for a prompt that names them', () => {
+    const all = { synopsis: 'A heist.', genre: 'thriller', style: 'dry', styleExamples: 'The rain came sideways.' };
+    assert.equal(story.styleText(all), 'Style: dry\nStyle examples: The rain came sideways.');
+    assert.equal(story.styleText({ style: 'dry' }), 'Style: dry', 'the style alone is enough');
+    assert.equal(story.styleText({ synopsis: 'A heist.' }), '', 'a project with no style sends none');
+    assert.equal(story.styleText(), '');
+});
+
+test('a field a prompt asks for by name is left out of the block', () => {
+    const all = { synopsis: 'A heist.', genre: 'thriller', style: 'dry', styleExamples: 'The rain came sideways.' };
+    assert.equal(story.contextText(all, story.STYLE_FIELDS),
+        'STORY DETAILS:\nSynopsis: A heist.\nGenre: thriller',
+        'a prompt that carries the style itself is not sent it again inside the block');
+    assert.equal(story.contextText(all, ['style']),
+        'STORY DETAILS:\nSynopsis: A heist.\nGenre: thriller\nStyle examples: The rain came sideways.',
+        'and only what it asks for is left out');
+    assert.equal(story.contextText({ style: 'dry' }, story.STYLE_FIELDS), '',
+        'a project whose only detail is the style sends no block at all');
+});
+
 test('the braindump stands in for the synopsis until there is one', () => {
     assert.equal(story.contextText({ braindump: 'A bell, a wreck, a lie.' }),
         'STORY DETAILS:\nBraindump: A bell, a wreck, a lie.',
