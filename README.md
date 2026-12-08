@@ -730,8 +730,13 @@ below.
 ### The scenes above the editor
 
 A chapter's name in the sidebar opens the chapter: it comes into the workspace with no scene open, so
-the strip and the chapter's own text below it are what the page shows. The chapter's scenes are listed
-in that strip above the prose editor. Each row edits the title of the scene and the beat it plays, and
+the strip and the chapter's own text below it are what the page shows. The same name clicked again
+hides the chapter's scenes and leaves the chapter's own text at full height, so the strip is put away
+and brought back from the name rather than from a button somewhere else; a name's tooltip says which of
+the two it will do — *Open "Harbour": its scenes and its own text* for a chapter that is not on screen,
+*Show "Harbour"'s scenes* or *Hide "Harbour"'s scenes* for the one that is. A chapter that is open with a scene in the editor is
+opened rather than toggled, since the click there is about getting to the chapter. The chapter's scenes
+are listed in that strip above the prose editor. Each row edits the title of the scene and the beat it plays, and
 both are saved onto the scene, with the strip showing *Saving*, *Saved* or *Save failed*, and a scene the
 draft stopped short of saying *stopped short* beside its length until the writer finishes it. Editing a
 beat
@@ -1282,7 +1287,7 @@ What is working now:
 - Chapter outline CSV import and export from the Outline page, where the outline's rows are also listed and edited as the text an outline sheet writes for them
 - A chapter's own outline: its beats and scene titles, **Generate scenes** planning the chapter's scenes from the story bible, the scenes listed in the panel with an editable title and beat, and the editable scene rows above the editor
 - A chapter linked to a row of the project's kept outline: **Link to this chapter's outline** and **Link to the preceding chapter's outline** beside the full list of rows in the chapter's Options dialog, where the list is the rows the project really holds and never a row read off a chapter, the row's fields and beats giving the chapter its plan, a chapter with no scenes taking the row's beats as its scenes, **Load an outline sheet** keeping a sheet's rows alone for that linking, and an outline import that finds the chapter by its link after it has been renamed
-- Opening a chapter from its name in the sidebar: the chapter's scenes and its own text with no scene open, and the open scene's editor in place of the chapter's text, so the same prose is never in two boxes at once
+- Opening a chapter from its name in the sidebar: the chapter's scenes and its own text with no scene open, the open scene's editor in place of the chapter's text, so the same prose is never in two boxes at once, and the same name clicked again folding the strip of scenes away and leaving the chapter's text at full height
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text as each scene lands
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing
 - The scene generator is a prompt of the writer's own: it goes out word for word, with the beat, the scene so far, the synopsis, the cast, the world, the plan of the chapter it belongs to and how the story should read dropped into its `{{ }}` names, and the point of view written out as its rule above it

@@ -2344,6 +2344,43 @@ document.addEventListener('alpine:init', () => {
                 return this.showChapter(chapterId);
             },
 
+            // The chapter's name in the list does one of two things. A chapter that is
+            // not the one in hand is opened in the workspace, as it always was. The
+            // chapter already in hand is not opened again — there is nothing to open —
+            // so the click folds its scenes away and back instead: the list of scenes
+            // is the thing the name holds, and it is the writer's to put aside.
+            async clickChapterName(chapterId) {
+                const chapter = (this.chapters || []).find(item => item.id === chapterId);
+                if (!chapter) return;
+                this.mobileSidebarOpen = false;
+                if (this.chapterOnScreen(chapter)) {
+                    chapter.expanded = !chapter.expanded;
+                    return;
+                }
+                await this.openChapterWorkspace(chapterId);
+                chapter.expanded = true;
+            },
+
+            // Whether the workspace is showing this chapter itself. A scene open in
+            // the chapter has the page, so the chapter is not on screen then: its own
+            // text is what opening it puts in the editor's place.
+            chapterOnScreen(chapter) {
+                const open = this.openChapter();
+                return !!chapter && !!open && open.id === chapter.id && !this.currentScene;
+            },
+
+            // What the name will do, said in the tooltip: open the chapter, or fold
+            // the scenes of the chapter the writer is already in.
+            chapterNameHint(chapter) {
+                if (!chapter) return '';
+                if (!this.chapterOnScreen(chapter)) {
+                    return `Open ${chapter.title}: its scenes and its own text`;
+                }
+                return chapter.expanded
+                    ? `Hide ${chapter.title}'s scenes`
+                    : `Show ${chapter.title}'s scenes`;
+            },
+
             // The chapter in hand with no scene open: the chapter's scenes above,
             // its own text below. The editor's scene is put down, so the same prose
             // is not on the page twice.

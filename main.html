@@ -441,10 +441,12 @@
                                                 :title="`${chapter.title}: ${chapter.summary ? (chapter.summaryStale ? 'Summary outdated' : 'Has summary') : 'No summary yet'}`"
                                                 :aria-label="`${chapter.title}: ${chapter.summary ? (chapter.summaryStale ? 'Summary outdated' : 'Has summary') : 'No summary yet'}`"></span>
                                             <!-- The chapter's name opens the chapter: its scenes
-                                                 and its own text in the workspace -->
+                                                 and its own text in the workspace. On the
+                                                 chapter already in hand it folds the scenes
+                                                 away and back, rather than doing nothing. -->
                                             <button type="button" class="chapter-open"
-                                                @click="openChapterWorkspace(chapter.id); chapter.expanded = true; mobileSidebarOpen = false"
-                                                :title="`Open ${chapter.title}: its scenes and its own text`"
+                                                @click="clickChapterName(chapter.id)"
+                                                :title="chapterNameHint(chapter)"
                                                 x-text="chapter.title"></button>
                                             <div
                                                 style="font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;">
