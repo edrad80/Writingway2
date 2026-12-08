@@ -971,6 +971,20 @@ Every instruction follows the same rule: name the thing to do rather than the qu
 of bans ("no clichés", "avoid purple prose") mostly teaches the model the banned shape, which is why the
 app asks for what it wants rather than for what it does not.
 
+**Reading them in the app.** **Manage Prompts** in the main menu has a **The app's own prompts** button
+that lists every step's own wording — its system message and the prompt or rule under it — in the order
+the steps run, each with a line saying what it is for. A step whose wording a saved prompt can replace
+(the prose prompt, the summaries, the workshop, the rewrite instruction and its styles) carries
+**Copy into my prompts**: the wording is added to the writer's own prompts, opened and ready to edit, and
+the step sends that prompt from then on. The steps the app keeps for itself — planning a chapter's
+scenes, reading a draft, the story bible, naming a conversation — are there to read, with **Copy** putting
+one on the clipboard for a writer who wants a prompt of their own in that shape. Nothing shown is a
+second copy of the wording: `src/modules/app-prompts.js` names what each step uses and reads the words
+out of `src/modules/instructions.js`, so what is listed is what is sent.
+`tests/unit-app-prompts.js` holds every entry against the instruction it comes from, and
+`tests/ui-app-prompts.js` covers the panel: the list, the two kinds of copy, and the prompt a copy
+makes.
+
 **Workshop chat.** The default prompt is no longer one line asking for a helpful assistant. It is a
 story consultant sitting with the author: two or three paragraphs of talk rather than a list or an
 essay; quote the line, the beat or the note you are answering; say the thing you would change and what
@@ -1311,6 +1325,7 @@ What is working now:
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing
 - The scene generator is a prompt of the writer's own: it goes out word for word, with the beat, the scene so far, the synopsis, the cast, the world, the plan of the chapter it belongs to and how the story should read dropped into its `{{ }}` names, and the point of view written out as its rule above it
 - The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the scene plan, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
+- The same wording read inside the app: **Manage Prompts → The app's own prompts** lists every step's system message and prompt in the order the steps run, with **Copy into my prompts** where a prompt of the writer's can replace it and **Copy** to the clipboard where the app keeps the step
 - Buttons that cannot run look it: a step's button is greyed out while the click would do nothing, and its tooltip says what is missing rather than leaving the click silent
 - A workshop chat prompt that talks like a story consultant rather than a supportive assistant, and a labelled block of story material that is reference rather than a request
 - A story bible system prompt that says why the format is the format, and block steps told to keep the notes' names and details and invent only what the story needs

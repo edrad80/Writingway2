@@ -3084,6 +3084,86 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
     pointer-events: none;
 }
 
+/* The app's own prompts, read in the Prompts panel: one card per step, its
+   wording in the box it would be sent from. See src/modules/app-prompts.js */
+.app-prompts {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+    padding-right: 4px;
+}
+
+.app-prompts-what {
+    margin: 0 0 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.app-prompts-status {
+    margin: 0 0 12px;
+    font-size: 12px;
+    color: var(--accent);
+}
+
+.app-prompt {
+    margin-bottom: 16px;
+    padding: 12px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.app-prompt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.app-prompt-copy {
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    font-size: 12px;
+}
+
+.app-prompt-use {
+    margin: 6px 0 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.app-prompt-part {
+    margin-top: 8px;
+}
+
+.app-prompt-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-tertiary);
+}
+
+.app-prompt-part pre {
+    margin: 0;
+    padding: 10px;
+    max-height: 220px;
+    overflow: auto;
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
 @media (max-width: 900px) {
     .slide-panel-right.prompts-panel {
         width: 92vw !important;

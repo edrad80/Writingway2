@@ -48,6 +48,8 @@
     <script defer src="src/modules/draft-feedback.js"></script>
     <script defer src="src/generation.js"></script>
     <script defer src="src/prompts.js"></script>
+    <!-- The app's own prompts, listed for the writer to read -->
+    <script defer src="src/modules/app-prompts.js"></script>
     <script defer src="src/ai.js"></script>
     <script defer src="src/save-utils.js"></script>
     <script defer src="src/modules/project-data.js"></script>
@@ -2080,6 +2082,10 @@
             <div class="slide-panel-header">
                 <h3 style="margin:0;">Prompts</h3>
                 <div style="display:flex;gap:8px;align-items:center;">
+                    <!-- What the app says for each step, read-only: src/modules/app-prompts.js -->
+                    <button class="btn btn-secondary" @click="showAppPromptsToggle()"
+                        :class="{ 'btn-primary': showAppPrompts }"
+                        title="Read the app's own wording for each step, and copy it into your own prompts">The app's own prompts</button>
                     <button class="btn btn-secondary" @click="exportPrompts()" title="Export prompts to JSON">Export</button>
                     <label class="btn btn-secondary" style="margin:0;cursor:pointer;" title="Import prompts from JSON">
                         Import
@@ -2090,7 +2096,8 @@
             </div>
             <div class="slide-panel-body">
                 <div style="display:flex;gap:12px;height:100%;">
-                    <div style="width:220px;min-width:180px;overflow:auto;">
+                    <div style="width:220px;min-width:180px;overflow:auto;"
+                        x-show="!showAppPrompts" x-cloak>
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                             <strong style="color:var(--text-primary);">Categories</strong>
                         </div>
@@ -2147,7 +2154,8 @@
                         </template>
                     </div>
 
-                    <div style="flex:1;display:flex;flex-direction:column;min-width:0;">
+                    <div style="flex:1;display:flex;flex-direction:column;min-width:0;"
+                        x-show="!showAppPrompts">
                         <div style="flex:0 0 auto;margin-bottom:6px;">
                             <div x-show="!currentPrompt" style="color:var(--text-secondary);">Select a prompt or create
                                 a new one.</div>
@@ -2201,6 +2209,49 @@
                             <button class="btn btn-secondary" @click="deletePrompt(currentPrompt.id)"
                                 x-show="currentPrompt">Delete</button>
                         </div>
+                    </div>
+
+                    <!-- The app's own prompts, word for word: what each step says when
+                         the writer has saved no prompt of their own. A step whose
+                         wording a saved prompt can replace is copied into the writer's
+                         own prompts; the steps the app keeps for itself are read only.
+                         See src/modules/app-prompts.js -->
+                    <div class="app-prompts" x-show="showAppPrompts" x-cloak>
+                        <p class="app-prompts-what">
+                            These are the app's own words for each step, exactly as they are sent. A step whose
+                            wording a prompt of yours can replace is yours to copy and edit. The steps the app keeps
+                            for itself — planning a chapter's scenes, reading a draft, the story bible, naming a
+                            conversation — are here to read, and Copy puts one on your clipboard.
+                        </p>
+                        <p class="app-prompts-status" x-show="appPromptsStatus" x-cloak
+                            x-text="appPromptsStatus"></p>
+                        <template x-for="entry in appPromptList()" :key="entry.id">
+                            <div class="app-prompt">
+                                <div class="app-prompt-head">
+                                    <strong x-text="entry.name"></strong>
+                                    <button type="button" class="btn btn-secondary app-prompt-copy"
+                                        @click="useAppPrompt(entry.id)"
+                                        :title="entry.category
+                                            ? 'Add this wording to your own prompts, where it is yours to edit'
+                                            : 'Copy this wording to the clipboard'"
+                                        x-text="entry.category ? 'Copy into my prompts' : 'Copy'"></button>
+                                </div>
+                                <p class="app-prompt-use" x-text="entry.use"></p>
+                                <template x-if="entry.system">
+                                    <div class="app-prompt-part">
+                                        <span class="app-prompt-label"
+                                            x-text="entry.systemLabel || 'System message'"></span>
+                                        <pre x-text="entry.system"></pre>
+                                    </div>
+                                </template>
+                                <template x-if="entry.text">
+                                    <div class="app-prompt-part">
+                                        <span class="app-prompt-label" x-text="entry.partLabel || 'Prompt'"></span>
+                                        <pre x-text="entry.text"></pre>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
                     </div>
                 </div>
             </div>

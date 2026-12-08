@@ -2036,6 +2036,47 @@ document.addEventListener('alpine:init', () => {
                 this.prompts = [];
             },
 
+            // ---- The app's own prompts, read in the Prompts panel ----
+
+            // What the app says for each step when the writer has saved no prompt of
+            // their own. The wording itself lives in src/modules/instructions.js;
+            // this is the list of it. See src/modules/app-prompts.js.
+            appPromptList() {
+                return window.AppPrompts ? window.AppPrompts.list() : [];
+            },
+
+            // The panel opens on the writer's own prompts: this reads the app's.
+            showAppPromptsToggle() {
+                this.showAppPrompts = !this.showAppPrompts;
+                this.appPromptsStatus = '';
+            },
+
+            // One of the app's own prompts, taken: into the writer's own prompts
+            // where a saved prompt can stand in for the app's wording, and onto the
+            // clipboard where it cannot, since the steps the app keeps for itself
+            // are read rather than replaced.
+            async useAppPrompt(id) {
+                if (!window.AppPrompts) return;
+                const entry = window.AppPrompts.list().find(item => item.id === id);
+                if (!entry) return;
+                if (!entry.category) {
+                    await this.copyAppPrompt(entry);
+                    return;
+                }
+                const copied = await window.AppPrompts.into(this, entry);
+                this.appPromptsStatus = copied
+                    ? `"${entry.name}" is now one of your prompts, open here to edit`
+                    : 'That prompt could not be copied';
+            },
+
+            async copyAppPrompt(entry) {
+                const value = window.AppPrompts ? window.AppPrompts.textOf(entry) : '';
+                const copied = window.AppPrompts ? await window.AppPrompts.copy(value) : false;
+                this.appPromptsStatus = copied
+                    ? `"${entry.name}" copied to the clipboard`
+                    : 'This browser would not let the app copy to the clipboard';
+            },
+
             // Compendium methods - delegated to CompendiumManager
             async openCompendium(mode) {
                 await window.CompendiumManager.openCompendium(this, mode);

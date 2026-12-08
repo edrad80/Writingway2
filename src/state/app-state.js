@@ -218,6 +218,11 @@ function createAppState() {
         newPromptTitle: '',
         selectedProsePromptId: '', // Selected prose prompt for generation (empty string = fallback)
         promptsPanelWidth: 700, // Default width in pixels, resizable
+        // The app's own wording for each step, read in the Prompts panel: the panel
+        // shows it in place of the editor while this is on, and says what was last
+        // copied. See src/modules/app-prompts.js.
+        showAppPrompts: false,
+        appPromptsStatus: '',
 
         // ========== Story Details (braindump, synopsis, genre, style) ==========
         // Edited in the Compendium panel and sent with every prose and workshop
