@@ -1500,6 +1500,7 @@
                             <option value="openrouter">OpenRouter (Multi-model, has free options)</option>
                             <option value="anthropic">Anthropic (Claude)</option>
                             <option value="deepseek">DeepSeek</option>
+                            <option value="kimi">Kimi (Moonshot AI)</option>
                             <option value="openai">OpenAI (GPT)</option>
                             <option value="google">Google AI (Gemini)</option>
                             <option value="nanogpt">NanoGPT (nano-gpt.com)</option>
@@ -1510,12 +1511,13 @@
 
                     <div class="rounded-2 panel-success-plain mb-16px p-10px" x-show="runtimeInfo.hosted">
                         <p class="text-muted m-0px fs-12px lh-1-5">
-                            This hosted instance provides the Anthropic and DeepSeek keys on the server.
+                            This hosted instance provides the Anthropic, DeepSeek and Kimi keys on the
+                            server.
                             Pick a provider and model below; no API key is needed here.
                         </p>
                     </div>
 
-                    <div class="mb-16px" x-show="aiProvider !== 'lmstudio' && !(runtimeInfo.hosted && (aiProvider === 'anthropic' || aiProvider === 'deepseek'))">
+                    <div class="mb-16px" x-show="aiProvider !== 'lmstudio' && !(runtimeInfo.hosted && (aiProvider === 'anthropic' || aiProvider === 'deepseek' || aiProvider === 'kimi'))">
                         <label
                             class="d-block text-body mb-6px fs-13px fw-600">API
                             Key</label>
@@ -1537,6 +1539,9 @@
                             <template x-if="aiProvider === 'nanogpt'">Get your key at <a
                                     class="text-primary"
                                     href="https://nano-gpt.com/api" target="_blank">nano-gpt.com/api</a></template>
+                            <template x-if="aiProvider === 'kimi'">Get your key at <a
+                                    class="text-primary"
+                                    href="https://platform.kimi.ai/console/api-keys" target="_blank">platform.kimi.ai</a></template>
                         </p>
                     </div>
 
@@ -1559,7 +1564,7 @@
                                 class="d-block text-body fs-13px fw-600">Model</label>
                             <button class="btn btn-secondary model-refresh-button" @click="fetchProviderModels()"
                                 x-show="aiProvider !== 'nanogpt' && aiProvider !== 'custom'"
-                                :disabled="(aiProvider !== 'lmstudio' && !aiApiKey && !(runtimeInfo.hosted && (aiProvider === 'anthropic' || aiProvider === 'deepseek'))) || fetchingModels"
+                                :disabled="(aiProvider !== 'lmstudio' && !aiApiKey && !(runtimeInfo.hosted && (aiProvider === 'anthropic' || aiProvider === 'deepseek' || aiProvider === 'kimi'))) || fetchingModels"
                                 title="Refresh available models from provider"><span x-show="!fetchingModels">Refresh</span>
                                 <span x-show="fetchingModels">Loading...</span>
                             </button>

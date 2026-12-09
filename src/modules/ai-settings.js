@@ -55,6 +55,7 @@
         openrouter: 'OpenRouter',
         anthropic: 'Anthropic',
         deepseek: 'DeepSeek',
+        kimi: 'Kimi',
         openai: 'OpenAI',
         google: 'Google',
         nanogpt: 'NanoGPT',
@@ -66,6 +67,7 @@
     const AI_PROVIDERS = [
         { id: 'anthropic', name: 'Anthropic (Claude)' },
         { id: 'deepseek', name: 'DeepSeek' },
+        { id: 'kimi', name: 'Kimi (Moonshot AI)' },
         { id: 'openai', name: 'OpenAI (GPT)' },
         { id: 'google', name: 'Google AI (Gemini)' },
         { id: 'openrouter', name: 'OpenRouter' },
@@ -161,7 +163,7 @@
     // one and the writer is not asked for it. This list is the client half of the
     // hosted AI proxy: to serve another provider, add its id here and add its
     // entry in api/ai.js (see the note at the top of that file).
-    const HOSTED_PROVIDERS = ['anthropic', 'deepseek'];
+    const HOSTED_PROVIDERS = ['anthropic', 'deepseek', 'kimi'];
 
     // Providers whose keys live on the hosted server, or that need no key.
     function providerKeyless(app, provider) {
@@ -413,6 +415,11 @@
                     app.modelsFetched = true;
                 } else if (provider === 'deepseek') {
                     // DeepSeek doesn't expose a models list, keep the known names
+                    app.modelsFetched = true;
+                } else if (provider === 'kimi') {
+                    // Kimi's line-up is small and stable and its key stays on the
+                    // server, so the app keeps the known names rather than asking
+                    // for a list the browser has no key to fetch
                     app.modelsFetched = true;
                 } else if (provider === 'google') {
                     // Google AI doesn't have a public models list API for free tier

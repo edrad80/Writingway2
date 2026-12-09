@@ -409,6 +409,11 @@ function createAppState() {
                 { id: 'deepseek-flash', name: 'DeepSeek V4.1 Flash', recommended: true },
                 { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro' }
             ],
+            kimi: [
+                { id: 'kimi-k3.1-pro', name: 'Kimi K3.1 Pro', recommended: true },
+                { id: 'kimi-k3.1-pro-highspeed', name: 'Kimi K3.1 Pro Highspeed' },
+                { id: 'kimi-k3', name: 'Kimi K3' }
+            ],
             openai: [
                 { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', recommended: true },
                 { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra' },

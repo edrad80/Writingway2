@@ -101,15 +101,49 @@ test('a feature whose provider has no key is reported rather than silently using
     assert.equal(window.AISettings.taskNeedsKey(state, 'workshop'), false);
 });
 
-test('hosted deployments treat Anthropic and DeepSeek as keyless for every feature', () => {
+test('hosted deployments treat Anthropic, DeepSeek and Kimi as keyless for every feature', () => {
     const { window, makeApp } = loadApp(ok);
     const state = makeApp({
         runtimeInfo: { hosted: true },
-        aiTaskSettings: { writing: { provider: 'deepseek', model: 'deepseek-v4-pro' }, workshop: { provider: 'openai', model: 'gpt-6.2-sol' } }
+        aiTaskSettings: { writing: { provider: 'kimi', model: 'kimi-k3.1-pro' }, workshop: { provider: 'openai', model: 'gpt-6.2-sol' } }
     });
     assert.equal(window.AISettings.resolveTask(state, 'writing').missingKey, false);
+    assert.equal(window.AISettings.resolveTask(state, 'writing').apiKey, '');
     // A provider the server holds no key for still needs one
     assert.equal(window.AISettings.resolveTask(state, 'workshop').missingKey, true);
+
+    const deepseek = makeApp({
+        runtimeInfo: { hosted: true },
+        aiTaskSettings: { writing: { provider: 'deepseek', model: 'deepseek-v4-pro' }, workshop: { provider: '', model: '' } }
+    });
+    assert.equal(window.AISettings.resolveTask(deepseek, 'writing').missingKey, false);
+});
+
+test('a hosted provider the server was given no key for is reported as missing one', () => {
+    const { window, makeApp } = loadApp(ok);
+    const state = makeApp({
+        runtimeInfo: { hosted: true, providerKeys: { anthropic: true, deepseek: true, kimi: false } },
+        aiTaskSettings: { writing: { provider: 'kimi', model: 'kimi-k3.1-pro' }, workshop: { provider: '', model: '' } }
+    });
+    assert.equal(window.AISettings.resolveTask(state, 'writing').missingKey, true,
+        'the browser holds no key, so the server is the one that says it has none');
+    assert.equal(window.AISettings.serverKeyMissing(state, 'kimi'), true);
+    assert.equal(window.AISettings.serverKeyMissing(state, 'deepseek'), false);
+});
+
+test('every provider the pickers offer is also written into the markup', () => {
+    const { window } = loadApp(ok);
+    const html = readFileSync('main.html', 'utf8');
+    for (const option of window.AISettings.AI_PROVIDERS) {
+        assert.ok(html.includes(`<option value="${option.id}">`),
+            `${option.id} is one the default-provider picker can choose`);
+    }
+    // A hosted provider is named in the app's own sentences, so it needs a name of
+    // its own rather than falling back to its id.
+    for (const provider of window.AISettings.HOSTED_PROVIDERS) {
+        assert.notEqual(window.AISettings.providerName(provider), provider,
+            `${provider} is named rather than written as its id`);
+    }
 });
 
 test('local GGUF mode ignores per-feature choices', () => {

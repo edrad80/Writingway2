@@ -42,13 +42,29 @@
         deepseek: {
             prose: { temperature: 1.3, thinking: 'none' },
             structured: { temperature: false, thinking: 'low' }
+        },
+        // Kimi's K3 line always thinks: it has no way to turn thinking off, and
+        // reasoning_effort (low, high, max, defaulting to max) is all that says how
+        // hard it works. A passage is asked for at the lowest of the three, since a
+        // fiction step has nothing to reason about and the thinking is paid for in
+        // the same request as the answer. It takes no temperature.
+        kimi: {
+            prose: { temperature: false, thinking: 'low' },
+            structured: { temperature: false, thinking: 'low' }
         }
     };
 
     // What each provider's reasoning switch is called, and where its effort level
     // goes, where it has either.
-    const REASONING_SWITCH = { deepseek: 'reasoning_effort' };
+    const REASONING_SWITCH = { deepseek: 'reasoning_effort', kimi: 'reasoning_effort' };
     const EFFORT_FIELD = { anthropic: 'output_config' };
+
+    // A provider whose models always think cannot be asked not to, so the least it
+    // offers is what a step that asked for none is given -- and the thinking room
+    // comes with it, since a step given only the answer's worth spends the whole of
+    // it reasoning and comes back with nothing at all. Kimi's K3 line is the one:
+    // thinking is on and reasoning_effort says how hard it works.
+    const THINKING_FLOOR = { kimi: 'low' };
 
     /**
      * What a provider is sent for one request: the profile that applies to the
@@ -420,7 +436,11 @@
             : (Number(resolved.temperature) > 0
                 ? Number(resolved.temperature)
                 : (Number(app?.temperature) || 0.8));
-        const reasoning = thinkFirst ? (profile.thinking || 'default') : 'none';
+        // A step that asked not to think, for a provider that cannot be asked
+        // that: the least thinking it offers, with the room it needs to do it in
+        // (see THINKING_FLOOR).
+        const asked = thinkFirst ? (profile.thinking || 'default') : 'none';
+        const reasoning = asked === 'none' ? (THINKING_FLOOR[aiProvider] || 'none') : asked;
         // A caller that asks for a whole scene needs more room than the app's
         // setting allows for the next couple of paragraphs. This is the room for
         // the answer itself, and a step that thinks is given the thinking room on
@@ -701,6 +721,25 @@
                 if (takesTemperature) body.temperature = temp;
                 body.max_tokens = maxTok;
             }
+        } else if (provider === 'kimi') {
+            // Kimi (Moonshot AI) uses an OpenAI-compatible API. `max_tokens` is
+            // deprecated there in favour of max_completion_tokens, and the thinking
+            // is counted in that same room.
+            url = 'https://api.moonshot.ai/v1/chat/completions';
+            headers = {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`
+            };
+            body = {
+                model: model || 'kimi-k3.1-pro',
+                messages: messages,
+                stream: !shouldDisableStreaming
+            };
+            // Only include temperature/max_tokens if not using provider defaults
+            if (!useProviderDefaults) {
+                if (takesTemperature) body.temperature = temp;
+                body.max_completion_tokens = maxTok;
+            }
         } else if (provider === 'lmstudio') {
             // LM Studio uses OpenAI-compatible API
             // Normalize endpoint: strip trailing slashes and any /v1/* paths
@@ -745,7 +784,8 @@
         // Claude 5 line: `thinking: disabled` is an error) is sent nothing here,
         // and its effort level below is what steers how hard it works.
         const reasoningSwitch = REASONING_SWITCH[provider];
-        if (reasoningSwitch && (reasoning === 'none' || reasoning === 'low')) {
+        if (reasoningSwitch && (reasoning === 'none' || reasoning === 'low') &&
+            !noEffort.has(temperatureKey(provider, model))) {
             body[reasoningSwitch] = reasoning;
         }
         // The effort the whole answer is asked at, thinking included, for a provider
@@ -759,7 +799,8 @@
         // Hosted deployments route keyed providers through the server so the
         // API keys never reach the browser. The provider list is shared with
         // src/modules/ai-settings.js (see the note at the top of api/ai.js).
-        const hostedProviders = (window.AISettings && window.AISettings.HOSTED_PROVIDERS) || ['anthropic', 'deepseek'];
+        const hostedProviders = (window.AISettings && window.AISettings.HOSTED_PROVIDERS)
+            || ['anthropic', 'deepseek', 'kimi'];
         const routed = hosted && hostedProviders.includes(provider);
 
         const send = async () => {
@@ -797,10 +838,15 @@
         // Same for the effort level: a model behind the provider name that has
         // moved past it says so rather than nudging the provider to a default, and
         // the writer's step still has to run.
-        if (!response.ok && body.output_config) {
+        // The same for the level itself, wherever the provider carries it: a field
+        // of the request's own (Anthropic's output_config) or the reasoning switch
+        // above (DeepSeek's and Kimi's reasoning_effort).
+        const levelField = body.output_config ? 'output_config'
+            : (reasoningSwitch && body[reasoningSwitch] !== undefined ? reasoningSwitch : '');
+        if (!response.ok && levelField) {
             if (missesEffort(await refusalText(response))) {
                 noEffort.add(temperatureKey(provider, model));
-                delete body.output_config;
+                delete body[levelField];
                 response = await send();
             }
         }

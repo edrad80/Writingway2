@@ -7,7 +7,7 @@
     // the keys live on the server; the list is shared with
     // src/modules/ai-settings.js (see api/ai.js).
     const hostedProviders = () => (window.AISettings && window.AISettings.HOSTED_PROVIDERS) ||
-        ['anthropic', 'deepseek'];
+        ['anthropic', 'deepseek', 'kimi'];
 
     // What the chosen provider, the mode and the keys the server was given add up
     // to. A keyless provider is ready only when the server that holds the key has

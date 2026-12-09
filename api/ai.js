@@ -24,6 +24,11 @@ const PROVIDERS = {
         url: 'https://api.deepseek.com/chat/completions',
         key: () => process.env.DEEPSEEK_API_KEY,
         headers: key => ({ 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` })
+    },
+    kimi: {
+        url: 'https://api.moonshot.ai/v1/chat/completions',
+        key: () => process.env.KIMI_API_KEY,
+        headers: key => ({ 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` })
     }
 };
 

@@ -48,6 +48,11 @@
         // only flags a prompt earlier, never too late.
         { provider: 'deepseek', match: /^deepseek-(chat|reasoner)/, tokens: 131072 },
         { provider: 'deepseek', match: /^deepseek-/, tokens: 1048576 },
+        // Kimi publishes a 1,048,576-token context window for the K3 series
+        // (kimi-k3.1-pro, kimi-k3.1-pro-highspeed, kimi-k3). The older Kimi names
+        // are left without one rather than guessed at: a budget smaller than the
+        // window only flags a prompt early, and one larger would not flag it at all.
+        { provider: 'kimi', match: /^kimi-k3/, tokens: 1048576 },
         // Google publishes 1,048,576 input tokens for Gemini 1.5 and newer.
         { provider: 'google', match: /^gemini-/, tokens: 1048576 },
         // OpenRouter passes the vendor's model name through in the id, and writes

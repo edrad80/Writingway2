@@ -30,7 +30,7 @@ It gives you:
   Your work is saved to the database as you type, and projects can also be downloaded to disk as project files.
 
 - Flexible AI setup
-  Use OpenRouter, Anthropic, OpenAI, Google, NanoGPT, LM Studio, custom OpenAI-compatible endpoints, or a local GGUF model via llama.cpp. Draft writing, the chapter draft, the scene plan and the workshop chat can each use their own provider and model.
+  Use OpenRouter, Anthropic, DeepSeek, Kimi (Moonshot AI), OpenAI, Google, NanoGPT, LM Studio, custom OpenAI-compatible endpoints, or a local GGUF model via llama.cpp. Draft writing, the chapter draft, the scene plan and the workshop chat can each use their own provider and model.
 
 - Interface motion
   Panels, modals, list rows and a step's status line move with short GSAP transitions that follow the system's "reduce motion" setting and stay off when GSAP is unavailable.
@@ -109,7 +109,7 @@ single password protects the whole app.
   columns, or that was imported from the old local database, is repaired once on
   the server, recorded in the `ww_meta` table, rather than scanned in the
   browser on every start.
-- Anthropic and DeepSeek calls go through `/api/ai`, so their API keys stay on
+- Anthropic, DeepSeek and Kimi calls go through `/api/ai`, so their API keys stay on
   the server and never reach the browser. To serve another provider from that
   proxy, add its entry in `api/ai.js`, set its key variable in Vercel, and add
   its id to `HOSTED_PROVIDERS` in `src/modules/ai-settings.js`; the note at the
@@ -117,8 +117,8 @@ single password protects the whole app.
 - Local GGUF/llama.cpp, the in-app updater, and local versioned backups are not
   available. Get a project JSON backup from **Main Menu → Download Backup
   (.json)** and re-import it later.
-- A long answer has a clock of its own. `/api/ai` streams Anthropic's and
-  DeepSeek's answers, and Vercel ends a function that runs longer than its
+- A long answer has a clock of its own. `/api/ai` streams Anthropic's, DeepSeek's
+  and Kimi's answers, and Vercel ends a function that runs longer than its
   `maxDuration` — 300 seconds in `vercel.json`, the ceiling on the Hobby plan.
   That is why a chapter of long scenes is written rather than cut. An answer that
   stops before its own end is noticed rather than filed as finished: see
@@ -140,6 +140,7 @@ single password protects the whole app.
    SESSION_SECRET    optional signing secret (defaults to APP_PASSWORD)
    ANTHROPIC_API_KEY optional, enables Anthropic
    DEEPSEEK_API_KEY  optional, enables DeepSeek
+   KIMI_API_KEY      optional, enables Kimi (Moonshot AI)
    ```
 
 3. Deploy the repository. Vercel serves the static app and the `api/` functions.
@@ -219,6 +220,8 @@ Use this for:
 
 - OpenRouter
 - Anthropic
+- DeepSeek
+- Kimi (Moonshot AI)
 - OpenAI
 - Google AI
 - NanoGPT
@@ -1620,15 +1623,18 @@ feedback and summaries). The Claude 5 line is asked at an effort level, `output_
 cannot be turned off at all: the effort steers the thinking and the answer together. DeepSeek's prose is
 asked for with its thinking off and at a temperature of 1.3, while an answer of its own the app reads back
 keeps its thinking on at a low effort — `reasoning_effort: 'low'` — and is sent no temperature, which that
-mode ignores. A provider the table says nothing about is asked the way the app always asked it.
+mode ignores. Kimi's K3 line always thinks and has no switch that stops it, so `reasoning_effort` is what
+says how hard it works there — the lowest of its three levels, `'low'` — and no temperature is sent
+either. A provider the table says nothing about is asked the way the app always asked it.
 
 Where the table names a temperature for a shape of answer, that is the one sent, and a temperature the
 writer set for the feature themselves outranks it. A model that has stopped taking one is asked without
 it: sending it anyway is a refused request rather than a nudge — Anthropic's Claude 5 line answers
 `` `temperature` is deprecated for this model. `` The app reads that refusal, asks again without the
-temperature, and leaves it out for the rest of the session, and it answers a refused effort level the
-same way, so a step runs at the provider's own default instead of failing on a parameter the model has
-moved past.
+temperature, and leaves it out for the rest of the session. It answers a refused effort level the same
+way, whether the level rides on a field of its own — Anthropic's `output_config` — or on the reasoning
+switch — DeepSeek's and Kimi's `reasoning_effort` — so a step runs at the provider's own default instead
+of failing on a parameter the model has moved past.
 
 **Room for the model's thinking.** A step that thinks before it answers has to hold room for the
 thinking as well as for the answer, because both share one request's output budget: the Anthropic API
@@ -1638,7 +1644,11 @@ caller asks for is the answer — the writer's **Max Length** for the next parag
 or a rewrite is worth — and the steps that think are given 6,000 tokens above it, in
 `src/generation.js`. Whether a step thinks is what its provider's profile says for that shape of answer,
 so a step asked for its answer without the thinking — the scene plan, see above — and one whose provider
-writes prose with the thinking off are sent the answer's room alone. An answer with no prose at all says
+writes prose with the thinking off are sent the answer's room alone. A provider that cannot be asked to
+stop thinking is the exception, and gets the room as well: the least its thinking can be turned down to
+is what such a step is given, since the answer's room alone would be spent on the reasoning and come
+back with nothing written. Kimi's K3 line is the one — a step that asked for no thinking is sent
+`reasoning_effort: 'low'` — and the 6,000 tokens come with it. An answer with no prose at all says
 which way it went wrong: the thinking was all that came back, the answer ran into the room it was given,
 the model sent nothing, or the model refused the request rather than writing it. Which of the four it was
 rides on the failure as its `reason`, so a caller can tell the two a bigger room would have answered — an
@@ -1679,7 +1689,8 @@ the AI settings and are never sent to the provider.
 
 **Follow the model's context window** is on by default, so the budget is half the window of the model
 that will receive the prompt: 500,000 tokens for Claude Sonnet 5.5, 525,000 for GPT-6.2 Sol, 524,288
-for Gemini, and 8,192 for the original gpt-4, which takes far less than any of them. Half leaves room
+for Gemini and for Kimi's K3 models, and 8,192 for the original gpt-4, which takes far less than any of
+them. Half leaves room
 for the answer the model is asked to write and slack for the size estimate being rough, and it is what
 makes the number mean the same thing on a small model and on a million-token one. Each feature's own
 model sizes its prompts — the drafting feature's model a chapter draft, the scene planning feature's
@@ -1922,7 +1933,7 @@ What is working now:
 - A workshop chat prompt that talks like a story consultant rather than a supportive assistant, and a labelled block of story material that is reference rather than a request
 - A story bible system prompt that says why the format is the format, and block steps told to keep the notes' names and details and invent only what the story needs
 - One temperature per step: 0.9 for prose, 0.8 for the chat, 0.4 for the scene plan, 0.3 for draft feedback and 0.2 for summaries, each with a slider of its own, and the app-wide slider setting them all
-- What each provider is sent, by shape of answer: an effort level and no temperature for the Claude 5 line, thinking off at 1.3 for DeepSeek's prose, and a low effort with no temperature for an answer the app reads back, all of it dropped for a model that refuses a parameter
+- What each provider is sent, by shape of answer: an effort level and no temperature for the Claude 5 line, thinking off at 1.3 for DeepSeek's prose, the lowest reasoning effort and no temperature for Kimi's always-thinking K3 line, and a low effort with no temperature for an answer the app reads back, all of it dropped for a model that refuses a parameter
 - Summaries with an instruction of their own when the project has no summary prompt, and the scene's own first sentences when there is no AI to call
 - Prompt size and the context budget: the size line in the editor toolbar, the part-by-part preview, and trimming the reference material to fit
 - Prompt budgets that follow the model: half the context window of the model each feature runs on, with the writer's own number for a model with no known window
@@ -2015,8 +2026,8 @@ A scene written from an answer that stopped short is kept rather than thrown awa
 above the editor shows *stopped short* beside that scene's length, the line under **Generate Chapter**
 names the scenes that did it, and the next press writes them again rather than counting them as
 finished. Writing in a marked scene yourself takes the mark off it. On the hosted app a cut to a
-chapter's scene usually comes from the function's own clock — `/api/ai` streams Anthropic's and
-DeepSeek's answers, and `vercel.json` gives that function 300 seconds, the ceiling on Vercel's Hobby
+chapter's scene usually comes from the function's own clock — `/api/ai` streams Anthropic's, DeepSeek's
+and Kimi's answers, and `vercel.json` gives that function 300 seconds, the ceiling on Vercel's Hobby
 plan; a 60-second setting there is what used to cut a long scene mid-word.
 
 A step whose answer holds no prose at all says which way it failed instead: the model was still thinking

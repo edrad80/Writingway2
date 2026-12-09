@@ -14,7 +14,8 @@ module.exports = handler(async (req, res) => {
         llamaSetupRecommended: false,
         providerKeys: {
             anthropic: !!process.env.ANTHROPIC_API_KEY,
-            deepseek: !!process.env.DEEPSEEK_API_KEY
+            deepseek: !!process.env.DEEPSEEK_API_KEY,
+            kimi: !!process.env.KIMI_API_KEY
         }
     });
 });

@@ -141,6 +141,65 @@ test('each provider is sent what its profile says for the shape of the answer', 
     assert.equal(bodies[5].max_tokens, 4096);
 });
 
+// Kimi's K3 line always thinks, so a step that asked for no thinking is given the
+// least there is rather than none, and with it the room to do that thinking in --
+// the answer alone would be spent on reasoning (see THINKING_FLOOR in
+// src/generation.js). What its API is sent differs too: max_completion_tokens
+// rather than the deprecated max_tokens, and no temperature.
+test('Kimi is asked the way its API takes it, with room for the thinking it cannot stop', async () => {
+    const bodies = [];
+    const urls = [];
+    const generate = loadWithTasks(async (url, request) => {
+        urls.push(url);
+        bodies.push(JSON.parse(request.body));
+        return Response.json({ choices: [{ message: { content: 'Prose' }, finish_reason: 'stop' }] });
+    });
+    const app = { aiMode: 'api', aiProvider: 'kimi', aiApiKey: 'private-key', aiModel: 'kimi-k3.1-pro' };
+
+    await generate('beat', () => {}, app, { task: 'writing', maxTokens: 1000 });
+    await generate('beat', () => {}, app, { task: 'scenes', maxTokens: 1000 });
+
+    assert.equal(urls[0], 'https://api.moonshot.ai/v1/chat/completions');
+    assert.ok(!('temperature' in bodies[0]), 'the K3 line is not asked at a temperature');
+    assert.equal(bodies[0].max_completion_tokens, 7000, 'the room is the answer plus the thinking room');
+    assert.ok(!('max_tokens' in bodies[0]), 'the deprecated parameter is not sent');
+    assert.equal(bodies[0].reasoning_effort, 'low', 'and the least thinking it can be asked for');
+
+    assert.equal(bodies[1].reasoning_effort, 'low',
+        'a step that asked for no thinking gets the least the provider has rather than none');
+    assert.equal(bodies[1].max_completion_tokens, 7000, 'and the room to do it in');
+});
+
+// The reasoning switch is refused the same way a temperature is: a model behind the
+// provider name that has moved past reasoning_effort says so, and the step has to
+// run without it (see the effort retry in src/generation.js).
+test('a model that refuses the reasoning switch is asked again without it', async () => {
+    const bodies = [];
+    const generate = loadWithTasks(async (url, request) => {
+        const body = JSON.parse(request.body);
+        bodies.push(body);
+        if (body.reasoning_effort && bodies.length === 1) {
+            return Response.json({
+                error: { message: 'reasoning_effort: Extra inputs are not permitted' }
+            }, { status: 400 });
+        }
+        return Response.json({ choices: [{ message: { content: 'Prose' }, finish_reason: 'stop' }] });
+    });
+    const app = { aiMode: 'api', aiProvider: 'kimi', aiApiKey: 'private-key', aiModel: 'kimi-k3.1-pro' };
+
+    let output = '';
+    await generate('beat', token => { output += token; }, app, { task: 'writing' });
+    assert.equal(output, 'Prose', 'the step runs once the switch is left out');
+    assert.equal(bodies.length, 2, 'the request is asked a second time');
+    assert.equal(bodies[0].reasoning_effort, 'low', 'the first ask carried the switch');
+    assert.ok(!('reasoning_effort' in bodies[1]), 'and the second carried none');
+    assert.ok(!('max_tokens' in bodies[0]), 'the answer keeps the room it was given either way');
+
+    await generate('beat', () => {}, app, { task: 'writing' });
+    assert.equal(bodies.length, 3, 'and the model is not asked with the switch again');
+    assert.ok(!('reasoning_effort' in bodies[2]), 'for the rest of the session');
+});
+
 // An older model behind the same provider name refuses the effort level rather than
 // ignoring it, and the step still has to run: the request is asked again without it
 // and the refusal is remembered (see noEffort in src/generation.js).

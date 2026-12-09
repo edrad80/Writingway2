@@ -48,6 +48,9 @@ test('the windows of the models the app offers are known', () => {
     assert.equal(contextWindow('google', 'gemini-4-neon'), 1048576);
     assert.equal(contextWindow('deepseek', 'deepseek-flash'), 1048576);
     assert.equal(contextWindow('deepseek', 'deepseek-v4-pro'), 1048576);
+    assert.equal(contextWindow('kimi', 'kimi-k3.1-pro'), 1048576);
+    assert.equal(contextWindow('kimi', 'kimi-k3.1-pro-highspeed'), 1048576);
+    assert.equal(contextWindow('kimi', 'kimi-k3'), 1048576);
 });
 
 test('a model the app used to offer keeps the window it was published with', () => {
@@ -86,7 +89,7 @@ test('an OpenRouter id carries the vendor\'s model name, dots and all', () => {
 
 test('every model the pickers offer has a window here', () => {
     const { models, budgets: module } = loadWithModelLists();
-    for (const provider of ['anthropic', 'openai', 'google', 'deepseek']) {
+    for (const provider of ['anthropic', 'openai', 'google', 'deepseek', 'kimi']) {
         assert.ok(models[provider].length > 0, `${provider} offers models`);
         for (const model of models[provider]) {
             assert.ok(module.contextWindow(provider, model.id) > 0,
@@ -102,6 +105,8 @@ test('a model whose window is not known is left alone', () => {
     assert.equal(contextWindow('anthropic', ''), null, 'a model that has not been chosen yet');
     assert.equal(contextWindow('anthropic', 'gpt-4o'), null,
         'a window belongs to the provider it was published for');
+    assert.equal(contextWindow('kimi', 'kimi-k2.5'), null,
+        'and a Kimi name outside the K3 series is not given the K3 window');
 });
 
 test('resolve takes half the window, or the writer\'s number', () => {
