@@ -65,7 +65,7 @@ run(async page => {
     assert.equal(fitted.fits, true, 'the default budget takes this prompt');
     assert.equal(fitted.trimmed, false, 'so nothing was given up');
     assert.deepEqual(fitted.blocks.map(block => block.label), [
-        'System prompt', 'Compendium references', 'Scene prompt'
+        'System prompt', 'Compendium references', 'Scene prompt', 'Length for this scene'
     ], 'the parts of the prompt are named in the order they are sent');
 
     // A budget the prompt cannot fit is called out beside the beat. It sits above
@@ -126,6 +126,12 @@ run(async page => {
         'the reference material that was given up is shown as left out');
     const beat = rows.find(row => row[0] === 'Scene prompt');
     assert.deepEqual([beat[1], beat[5]], ['request', 'sent']);
+    // The one line the app writes under the prompt, and part of the request rather
+    // than of the reference material: the length this scene is asked for, which the
+    // size line above measures like any other part.
+    const length = rows.find(row => row[0] === 'Length for this scene');
+    assert.deepEqual([length[1], length[5]], ['request', 'sent'],
+        'the length the scene is asked for is part of the request');
     assert.ok(Number(reference[2].replace(/,/g, '')) > 400, 'and what each part costs in words');
     assert.ok((await page.locator(`${MODAL} tfoot`).textContent()).includes('budget 900 tokens'));
 
@@ -135,8 +141,9 @@ run(async page => {
     assert.ok(shown.includes('Sable counts the accounts twice.'), 'the beat is in it');
     assert.ok(shown.includes('Scene Instructions: Sable counts the accounts twice.'),
         'the prompt carries the beat where it asks for it');
-    assert.ok(shown.trimEnd().endsWith('narration and dialogue as contextually'),
-        'and the app writes nothing of its own under the prompt');
+    assert.ok(shown.trimEnd().endsWith('rather than running long, which takes the chapter past the ' +
+        'length it was planned for.'),
+        'and the one line the app does write under the prompt is the length the scene is asked for');
     assert.ok(!shown.includes('Sable Sable'), 'and the reference material that was given up is not');
 
     // Copy hands the prompt over as one piece of text.
@@ -234,5 +241,6 @@ run(async page => {
     assert.ok(phone.tableOverflow <= 1, `the parts table fits the phone (${phone.tableOverflow}px over)`);
     assert.equal(phone.shareHidden, true, 'and the share column steps aside to make it fit');
 
-    console.log('Context budget: the size line, the trim order and the prompt preview passed.');
+    console.log('Context budget: the size line, the length the scene is asked for, the trim order ' +
+        'and the prompt preview passed.');
 });

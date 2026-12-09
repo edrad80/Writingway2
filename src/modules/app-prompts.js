@@ -49,6 +49,25 @@
         ].join('\n');
     }
 
+    // The one line the app writes under a prompt of the writer's own, and only for
+    // a chapter draft: the length a scene of a chapter is asked for. It is composed
+    // when a draft runs, from the share of the chapter's own length and the length
+    // itself, so what is listed here is that line at two chapter lengths. See
+    // SCENE_LENGTH_ASK in src/modules/instructions.js.
+    function draftLength() {
+        const ask = (window.Instructions || {}).SCENE_LENGTH_ASK;
+        if (typeof ask !== 'function') return '';
+        return [
+            'A chapter planned at 3,500 words over seven scenes, one scene of it:',
+            '',
+            text(ask(500, 3500)),
+            '',
+            'A chapter whose outline names no length, so the app divides out its own size for a scene:',
+            '',
+            text(ask(500, 0))
+        ].join('\n');
+    }
+
     // The rewrite modal's named styles, as the instructions they send.
     function rewriteStyles() {
         const presets = (window.Instructions || {}).REWRITE_PRESETS || [];
@@ -72,6 +91,14 @@
                 systemLabel: 'System message',
                 text: text(instr.SCENE_PROMPT),
                 partLabel: 'Prose prompt'
+            },
+            {
+                id: 'draft-length',
+                name: 'The length a chapter draft asks a scene for',
+                category: '',
+                use: 'The one line the app writes under a prompt of your own, and only for a chapter draft: a scene is a share of the length the chapter\'s own outline asks for. The app keeps this step, since that share is worked out from the chapter\'s length and the number of its scenes rather than being anything the writer wrote.',
+                text: draftLength(),
+                partLabel: 'The line the app writes, at two chapter lengths'
             },
             {
                 id: 'summary',

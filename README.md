@@ -1277,14 +1277,19 @@ chapter a longer length, or finish the scene by hand — rather than sending the
 left to give. See [A scene that stopped short of its end](#a-scene-that-stopped-short-of-its-end).
 
 Each scene is asked for the share of the chapter's own length reminder that belongs to it — a `Length
-and POV` reminder of "~3,500 words" over seven scenes is 500 words each — and **Room per scene** under
-the Draft button (and in the panel's third step) gives the whole draft more room than that: 1.5×, 2× or
-3× the share, with the words each scene will be asked for written beside each choice, *1,000 words (2×
-the outline's share)*. It changes how long each scene runs, not what the chapter comes to: the reminder
-still says what the chapter is meant to be, and the prompt's own budget follows from the room the dial
-gives. Since a scene that runs out of room is written again with twice as much, raising the dial raises
-that whole ladder: it is worth raising when scenes keep running out. The dial is kept in the browser
-rather than with the project, so it is there for the next draft and is never part of a backup.
+and POV` reminder of "~3,500 words" over seven scenes is 500 words each — and the app says so in the
+prompt, in one line of its own under the writer's: *Length: about 500 words, this scene's share of the
+3,500 the chapter is planned for.* That is the one place the app states a word count, and it belongs to
+the app because the share is its own number rather than the writer's: a model that is not told writes a
+scene of whatever length it likes, which is how a chapter planned at 3,500 words comes back at eleven
+thousand. **Room per scene** under the Draft button (and in the panel's third step) then gives the whole
+draft more room to write that share in: 1.5×, 2× or 3× the share, with the words each choice is worth
+written beside it, *1,000 words (2× the outline's share)*. The room is what the answer may run to, not
+the length it is asked for, so raising the dial changes nothing about what the chapter comes to: the
+reminder still says what the chapter is meant to be, and the prompt's own budget follows from the room
+the dial gives. Since a scene that runs out of room is written again with twice as much, raising the dial
+raises that whole ladder: it is worth raising when scenes keep running out. The dial is kept in the
+browser rather than with the project, so it is there for the next draft and is never part of a backup.
 
 `tests/unit-outline-csv.js` covers the block in both directions, the plan as the writer wrote it, the
 scene titles and the POV reading,
@@ -1296,7 +1301,8 @@ import that finds a chapter by its link after it is renamed.
 `tests/ui-chapter-scenes.js` covers planning the scenes from the bible, the editable rows, the chapter's
 own text that takes the page while no scene is open, a row that drops its scene, and a chapter of six
 scenes the strip shows whole, and `tests/unit-chapter-draft.js` and `tests/ui-chapter-draft.js` cover the
-plan of a chapter draft, the prompts it sends, the scene-by-scene write, the chapter's own text
+plan of a chapter draft, the prompts it sends, the length each scene of it is asked for, the scene-by-scene
+write, the chapter's own text
 filling as each scene lands, the room each scene is given at each setting of the dial and the rooms a
 scene that runs out of it is written in again, the scene a stopped-short answer is kept in, the mark
 that goes with it and the way it is written again from, why the strip says a scene stopped short, and
@@ -1447,8 +1453,10 @@ minutes* — and nothing else in the app can put that right. A writer who saves 
 takes their own wording instead.
 
 The app writes no line of its own under the prompt: no restated rules, no word count, and nothing
-saying where the scene sits in its chapter. What it adds is reference material, which is the writer's
-to choose: the scenes the beat mentions with `#`, the compendium entries it names with `@`, and, for a
+saying where the scene sits in its chapter — with one exception, which is the length a chapter draft
+asks a scene for, since that share of the chapter's length is the app's number rather than the writer's.
+What it adds is reference material, which is the writer's to choose: the scenes the beat mentions with
+`#`, the compendium entries it names with `@`, and, for a
 chapter draft, the chapter written so far. That material is the first thing given up when a prompt is
 over its budget. Everything else about the prompt is the writer's, so the passage runs to whatever
 their prompt asks for.
@@ -1641,7 +1649,8 @@ temperatures and the app-wide slider setting them all.
 ## Prompt size and the context budget
 
 A prompt is assembled from the system prompt, the scene, the story details, the story bible, the
-references the beat pulls in and the beat itself, and the app says how big it is before it goes out. A
+references the beat pulls in and the beat itself — and, for a chapter draft, the length the scene is
+asked for — and the app says how big it is before it goes out. A
 moment after the scene's own beat or the Context Panel changes, a line in the editor toolbar gives the
 size of the prompt the chapter draft would send for the scene on screen — `≈8,400 tokens · 7,100
 words` — and **Preview Prompt** opens the same prompt in full.
@@ -1651,9 +1660,9 @@ in words, its estimated tokens and its share of the whole, which prose prompt wa
 text exactly as the model receives it, system prompt first. **Copy** takes the whole prompt.
 
 The parts are split into the request — the system prompt, the scene being written, the story details,
-the story bible and the scene generator prompt that closes them, none of
-which the app will ever give up — and the reference material: previous scenes, compendium references,
-and the chapter written so far.
+the story bible, the scene generator prompt, and the length a chapter draft asks the scene for, which
+closes it, none of which the app will ever give up — and the reference material: previous scenes,
+compendium references, and the chapter written so far.
 **Scene Options → Generation Settings** holds a **Prompt budget** and **Trim context to fit the
 budget**. With trimming
 on, reference material is given up in that order — previous scenes first, then compendium references,
@@ -1894,7 +1903,7 @@ What is working now:
 - A chapter's own outline: its beats and scene titles, **Generate scenes** planning the chapter's scenes from the story bible, the scenes listed in the panel with an editable title and beat, and the editable scene rows above the editor
 - A chapter linked to a row of the project's kept outline: **Link to this chapter's outline** and **Link to the preceding chapter's outline** beside the full list of rows in the chapter's Options dialog, where the list is the rows the project really holds and never a row read off a chapter, the row's fields and beats giving the chapter its plan, a chapter with no scenes taking the row's beats as its scenes, **Load an outline sheet** keeping a sheet's rows alone for that linking, and an outline import that finds the chapter by its link after it has been renamed
 - Opening a chapter from its name in the sidebar: the chapter's scenes and its own text with no scene open, the open scene's editor in place of the chapter's text, so the same prose is never in two boxes at once, and the same name clicked again folding the strip of scenes away and leaving the chapter's text at full height
-- A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text as each scene lands, with **Room per scene** raising what each scene of the next draft is asked for without changing what the chapter's reminder says the chapter comes to, a scene that runs out of its room written again with twice as much before the draft moves on, and a scene the app has nothing more to give marked with why it stopped short (*out of room* or plain *stopped short*)
+- A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, told in the prompt what share of that length each scene is for, and gathered into the chapter's own text as each scene lands, with **Room per scene** raising the room each scene of the next draft is given rather than the length it is asked for, a scene that runs out of its room written again with twice as much before the draft moves on, and a scene the app has nothing more to give marked with why it stopped short (*out of room* or plain *stopped short*)
 - The facts a chapter has already settled: the times, days, counts, distances and durations its prose has given, read out of each scene as the draft lands it, kept on the chapter, sent with every scene written after it and with a rewrite of a passage and a read of the draft, and shown on **Settled facts** in the chapter panel, where the writer reads and corrects the list
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing
 - The scene generator is a prompt of the writer's own: it goes out word for word, with the beat, the scene so far, the synopsis, the cast, the world, the plan of the chapter it belongs to and how the story should read dropped into its `{{ }}` names, and the point of view written out as its rule above it
@@ -1982,9 +1991,10 @@ Anthropic's `message_stop` — or naming a finish reason is a finished answer, a
 stops is not one. An answer that ran into the room it was given, stopped with `max_tokens` or `length`,
 is reported the same way, because raising the room for that step is the writer's to do: **Max Length**
 in the step's own settings, or, for a chapter draft, **Room per scene** beside the Draft button, which
-raises what each scene of the chapter is asked for without changing what the chapter's length reminder
-says the chapter comes to. A chapter draft does not wait for the writer on the first of those: a scene
-that runs out of the room the dial gives it is written again right there with twice as much, twice over
+raises the room each scene of the chapter is written in rather than the length it is asked for, since
+that length is the share the chapter's own reminder gives it and is said in the prompt. A chapter draft
+does not wait for the writer on the first of those: a scene that runs out of the room the dial gives it
+is written again right there with twice as much, twice over
 at most, since the room is the app's to give and the writer asked for the chapter rather than for one
 scene of it. The ladder is the dial's room, then twice it, then twice that again, and a room already at
 the app's ceiling on a single answer — `MAX_TOKENS`, eight thousand tokens — is written in as it stands

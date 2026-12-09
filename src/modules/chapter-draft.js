@@ -9,10 +9,20 @@
 //
 // The chapter's outline sizes the work: a "Length and POV reminder" of "~3,500
 // words" is shared out between the scenes, so the button can say up front how
-// many scenes it will write and roughly how many words that is. A scene that
+// many scenes it will write and roughly how many words that is. That share is
+// not only the size of the room a scene is given: it is the length the scene is
+// asked for, in the prompt, because a model that is not told writes a scene of
+// its own length — a chapter planned at 3,500 words comes back at eleven
+// thousand — and the length the writer asked for is the app's to hold it to.
+// See SCENE_LENGTH_ASK in src/modules/instructions.js. The dial beside the
+// button moves the room and not the length: what a scene is asked for is the
+// outline's share, so a draft given more room still writes the chapter the
+// outline asked for rather than a longer one. A scene that
 // runs out of the room that share gives it is written again at once with twice
 // as much, since the room is the app's to give and the writer asked for the
-// chapter rather than for one scene of it. A scene that runs out of every room
+// chapter rather than for one scene of it; a scene written again is the same
+// scene given more room to finish in, not a longer scene, so the length it is
+// asked for does not grow with the room. A scene that runs out of every room
 // the app gives it is left for the writer, with the reason kept on the scene.
 // A scene the model spends the whole of a room thinking in, and so never starts
 // writing, is written again the same way, since how long a model thinks for is
@@ -127,9 +137,7 @@
             };
         }
         const targetWords = csv ? csv.wordTargetIn(fields || {}) : 0;
-        const perSceneWords = targetWords > 0
-            ? Math.max(1, Math.round(targetWords / scenes.length))
-            : SCENE_WORDS;
+        const perSceneWords = sceneShare(targetWords, scenes.length);
         // A scene that already holds prose is left alone; the draft fills in the
         // empty scenes around it. A scene the draft stopped short of the end is
         // still its own to finish, so it is written again rather than counted as
@@ -199,6 +207,16 @@
     // the chapter's own reminder divides between its scenes, at the writer's dial.
     function sceneRoom(perSceneWords, scale) {
         return Math.max(1, Math.round(perSceneWords * roomScale(scale)));
+    }
+
+    // The share of the chapter's own length one of its scenes is worth: the length
+    // the outline asks for, divided between the scenes the chapter is written in. A
+    // chapter whose outline names no length is drafted a scene at a time, at the
+    // app's own size for one (SCENE_WORDS).
+    function sceneShare(targetWords, sceneCount) {
+        return targetWords > 0
+            ? Math.max(1, Math.round(targetWords / Math.max(1, sceneCount)))
+            : SCENE_WORDS;
     }
 
     // The next room a scene is given when it runs out of the one it had: twice
@@ -305,8 +323,20 @@
         if (at === -1) return null;
         const before = entries.slice(0, at)
             .map(entry => entry.text.trim()).filter(Boolean).join('\n\n');
+        // The chapter's plan, from the outline: what the panel is showing, else what
+        // the chapter itself holds.
+        const chapterFields = fields && Object.keys(fields).length ? fields : (chapter.fields || {});
+        // The length the draft would ask this scene for, built the way run() builds
+        // it: its share of the chapter's own length. The preview is of the prompt the
+        // draft would send, so it carries the same length line the draft sends.
+        const chapterWords = csv ? csv.wordTargetIn(chapterFields) : 0;
+        const asked = sceneShare(chapterWords, entries.length);
         return window.Generation.buildBeatPrompt(app, beatOf(entries[at].scene), '', false, {
             chapterSoFar: soFar(before),
+            // The length this scene is asked for, and the length the chapter it
+            // belongs to was planned at. See SCENE_LENGTH_ASK.
+            sceneWords: asked,
+            chapterWords,
             // The facts the chapter has already settled, which this scene has to
             // keep to. See src/modules/settled-facts.js.
             settledFacts: factsOf(app, chapter),
@@ -314,7 +344,7 @@
             // model, so its prompts follow that model's window.
             task: 'drafting',
             chapter,
-            chapterFields: fields && Object.keys(fields).length ? fields : (chapter.fields || {})
+            chapterFields
         });
     }
 
@@ -366,13 +396,14 @@
                 setStatus(app, `Every one of the ${entries.length} scenes already has prose.`, 'info', 6000);
                 return '';
             }
-            const perScene = before.targetWords > 0
-                ? Math.max(1, Math.round(before.targetWords / entries.length))
-                : SCENE_WORDS;
+            const perScene = sceneShare(before.targetWords, entries.length);
             // The rooms a scene is written in, in the order they are tried: the
             // share the chapter's own reminder divides between its scenes, at the
             // dial beside the Draft button, and twice as much again for a scene
-            // that runs out of it. See roomRounds.
+            // that runs out of it. See roomRounds. The dial is what the room is:
+            // the length a scene is asked for is the outline's share itself, so a
+            // draft given more room still writes the chapter its outline asked for
+            // (see the note at the head of this file).
             const scale = roomScale(options.roomScale === undefined ? app.chapterSceneRoom : options.roomScale);
             const rounds = roomRounds(perScene, scale);
             // The chapter's plan, from the outline: what the panel is showing, else
@@ -445,11 +476,17 @@
                     lastRoom = room;
                     setStatus(app, tries === 1
                         ? `Writing "${title}"… scene ${done + 1} of ${write.length} ` +
-                            `(${wordCount(room.words)} words each)`
-                        : `"${sceneTitle}" ran out of its room: writing it again with ` +
+                            `(${wordCount(perScene)} words each)`
+                        : `"${sceneTitle}" ran out of its room: writing it again with room for ` +
                             `${wordCount(room.words)} words…`);
                     prompt = await window.Generation.buildBeatPrompt(app, beat, '', false, {
                         chapterSoFar: soFar(written),
+                        // The length this scene is asked for, and the length the chapter
+                        // it belongs to was planned at: the app's own line in the prompt,
+                        // and the number the status line above names (see
+                        // SCENE_LENGTH_ASK in src/modules/instructions.js).
+                        sceneWords: perScene,
+                        chapterWords: before.targetWords,
                         // The facts the chapter has already settled, so this scene
                         // keeps to the times, days and counts that are on the page
                         // rather than inventing a second set beside them.

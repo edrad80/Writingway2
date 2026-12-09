@@ -379,9 +379,12 @@ run(async page => {
         'and the plan of the chapter the scene is written for, which the prompt asks for by {{ plan }}');
     assert.ok(!passage.includes('THE STORY BIBLE'),
         'and no block of the app\'s beside it: a prompt that carries the cast and the world has the ' +
-        'story in it, and the app writes nothing of its own under the prompt');
+        'story in it');
     assert.ok(!passage.includes('BEAT TO EXPAND:') && !passage.includes('HOW TO WRITE THIS PASSAGE'),
         'so the beat rides in the prompt itself rather than under a heading of the app\'s');
+    assert.ok(passage.includes('Length: about '),
+        'and the one line the app does write under it is the length the chapter draft asks a scene ' +
+        'for, which is a share of the chapter\'s own length rather than anything about the story');
 
     // The rest of the story bible steps are driven from their pages again.
     await openCompendium(page, 'story');

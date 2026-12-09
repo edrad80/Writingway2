@@ -16,6 +16,10 @@
 // shape of its answer is also the shape of its parser -- so its per-step formats
 // stay in src/modules/story-bible.js and only the standing rule they share is here.
 (function () {
+    // A number as the writer reads it, which is how it goes into a length: a
+    // count of words is easier to hold in the head with its thousands marked.
+    const counted = value => Number(value).toLocaleString('en-US');
+
     const INSTRUCTIONS = {
         // ------------------------------------------------------------- prose
         // The scene generator, as the writer wrote it. It goes out word for word,
@@ -110,7 +114,20 @@
         // The passage is asked for by the scene generator prompt itself, so the app
         // writes no line of its own under it: no restated rules, no word count, and
         // nothing saying where the scene sits in its chapter. A writer who wants one
-        // of those writes it into their prompt.
+        // of those writes it into their prompt. The chapter draft is the one caller
+        // that adds a line of its own, and only about length: it divides the length
+        // the chapter's own outline asks for between the chapter's scenes, so the
+        // length a scene is worth is the app's number rather than the writer's (see
+        // SCENE_LENGTH_ASK), and a scene written as part of a chapter is asked to
+        // keep to it.
+        SCENE_LENGTH_ASK: (sceneWords, chapterWords) => {
+            const share = `Length: about ${counted(sceneWords)} words`;
+            const chapter = Number(chapterWords) > 0
+                ? `, this scene's share of the ${counted(chapterWords)} the chapter is planned for`
+                : '';
+            return `${share}${chapter}. Write the scene to that length and end it there rather ` +
+                'than running long, which takes the chapter past the length it was planned for.';
+        },
 
         // ----------------------------------------------------------- summaries
         // A summary is read back as context by the prose steps, so it says what

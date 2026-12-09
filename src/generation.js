@@ -275,6 +275,18 @@
             text: `\n\n${sceneText}`
         });
 
+        // The length the scene is asked for, sent by the one caller that divides a
+        // chapter's own length between its scenes: the chapter draft (see
+        // SCENE_LENGTH_ASK in src/modules/instructions.js). It goes last, after the
+        // writer's prompt, since it is about the request rather than part of it, and
+        // it is not the kind of part a prompt gives up to stay inside its budget.
+        if (options.lengthText) {
+            blocks.push({
+                role: 'user', label: 'Length for this scene',
+                text: `\n\n${options.lengthText}`
+            });
+        }
+
         // The budget is only reported, and context only given up, when the module
         // that knows how is loaded. Without it a prompt is built exactly as it was
         // before there was a budget, which is what the module's own tests rely on.
@@ -1075,7 +1087,9 @@
      * @param {string} content - The prose already written for this scene
      * @param {boolean} [preview] - Build the prompt as the preview panel shows it
      * @param {Object} [extra] - chapterSoFar (the chapter's prose before this
-     *  scene), task (the feature whose model the prompt budget follows), and
+     *  scene), task (the feature whose model the prompt budget follows), sceneWords
+     *  with chapterWords (the length the scene is asked for, for a caller that
+     *  divides a chapter's length between its scenes), and
      *  chapter with chapterFields (the chapter's own plan from the outline, which
      *  rides with a prompt that does not carry the story's cast and world itself)
      * @returns {Promise<Object>} - The prompt, with `blocks` (every part of it, in
@@ -1120,6 +1134,15 @@
         const details = window.StoryDetails || null;
         const storyValues = details ? details.values(app) : {};
         const styleSkip = details && taken.includes('style') ? details.STYLE_FIELDS : [];
+        // The length this scene is asked for, for the caller that divides the length
+        // the chapter's own outline asks for between the chapter's scenes. The
+        // wording is the app's, in src/modules/instructions.js, and the app writes no
+        // such line for the callers that are not a chapter draft.
+        const sceneWords = Number(extra.sceneWords) > 0 ? Math.round(Number(extra.sceneWords)) : 0;
+        const lengthAsk = instr().SCENE_LENGTH_ASK;
+        const lengthText = sceneWords && typeof lengthAsk === 'function'
+            ? String(lengthAsk(sceneWords, Number(extra.chapterWords) || 0) || '')
+            : '';
         const prompt = buildPrompt(beat, content, {
             povCharacter: app.povCharacter, pov: app.pov, tense: app.tense,
             prosePrompt: prose?.text, systemPrompt: prose?.systemText, preview,
@@ -1134,6 +1157,10 @@
             castText: bible ? bible.cast : '',
             worldText: bible ? bible.world : '',
             chapterSoFar: extra.chapterSoFar || '',
+            // The length this scene is asked for: a chapter draft's scene is a share
+            // of the chapter's own length, and the app says so rather than leaving the
+            // model to write a scene of whatever length it likes.
+            lengthText,
             // The facts the chapter has already settled, which this scene has to
             // keep to rather than inventing a second set beside them. Built by
             // src/modules/settled-facts.js.

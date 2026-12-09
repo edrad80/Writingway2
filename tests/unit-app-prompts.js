@@ -33,8 +33,8 @@ const REPLACEABLE = {
 
 test('every step the app runs is listed, and each entry says what it is for', () => {
     assert.deepEqual(entries.map(entry => entry.id), [
-        'prose', 'summary', 'chapter-summary', 'scenes', 'settled-facts', 'workshop', 'chat-name',
-        'feedback', 'story-bible', 'rewrite', 'rewrite-styles', 'pov'
+        'prose', 'draft-length', 'summary', 'chapter-summary', 'scenes', 'settled-facts', 'workshop',
+        'chat-name', 'feedback', 'story-bible', 'rewrite', 'rewrite-styles', 'pov'
     ]);
     for (const entry of entries) {
         assert.ok(entry.name && /\w/.test(entry.name), `${entry.id} is named`);
@@ -72,6 +72,12 @@ test('the wording listed is the wording the app sends', () => {
     assert.equal(byId('story-bible').system, instr.STORY_BIBLE_SYSTEM);
     assert.equal(byId('story-bible').text, instr.STORY_BIBLE_KEEP);
     assert.equal(byId('rewrite').text, instr.REWRITE_DEFAULT);
+    // The one line of the app's own that rides in a prompt of the writer's, listed
+    // as the app composes it: see SCENE_LENGTH_ASK in src/modules/instructions.js.
+    assert.ok(byId('draft-length').text.includes(instr.SCENE_LENGTH_ASK(500, 3500)),
+        'the length a chapter draft asks a scene for is listed as the app writes it');
+    assert.ok(byId('draft-length').text.includes(instr.SCENE_LENGTH_ASK(500, 0)),
+        'including the line for a chapter whose outline names no length');
     for (const preset of instr.REWRITE_PRESETS) {
         assert.ok(byId('rewrite-styles').text.includes(`${preset.label} — ${preset.instruction}`),
             `${preset.label} is listed with the instruction it sends`);

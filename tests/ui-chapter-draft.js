@@ -220,13 +220,19 @@ run(async page => {
     // scene generator prompt with the story's material dropped into its names.
     const asked = await prompts(page);
     assert.equal(asked.length, 4, 'one prompt per scene written');
+    // The one line the app writes of its own, and the reason it writes it: a scene
+    // is a share of the chapter's own length, and a model that is not told the share
+    // writes a scene of its own length. This chapter's outline names no length, so
+    // the app divides out its own size for one scene (see SCENE_WORDS).
+    const appSize = 'Length: about 500 words. Write the scene to that length and end it there rather ' +
+        'than running long, which takes the chapter past the length it was planned for.';
     for (const user of asked) {
         assert.ok(user.includes('THE CHAPTER SO FAR:'), 'each scene carries the chapter written so far');
         assert.ok(user.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.'),
             'and the cast on file, under the name the prompt asks for it by');
         assert.ok(user.includes('\nScene Instructions: '), 'and its own beat');
-        assert.ok(user.trim().endsWith('narration and dialogue as contextually'),
-            'with the app writing no line of its own around the prompt');
+        assert.ok(user.trim().endsWith('narration and dialogue as contextually\n\n' + appSize),
+            'with the length the scene is asked for under it, and nothing else of the app\'s');
     }
     assert.ok(asked[0].includes('\nScene Instructions: Second scene\n'),
         'the first scene written is the first one without prose');
@@ -474,6 +480,9 @@ run(async page => {
         'the scene that ran out is written again with twice the room each time, and only it');
     assert.equal((await prompts(page)).slice(cutBefore).length, 4,
         'each try is a prompt of its own rather than the same answer read twice');
+    assert.equal((await prompts(page)).slice(cutBefore).every(user => user.includes(appSize)), true,
+        'and every try asks for the same length: a scene written again in a bigger room is the same ' +
+        'scene given room to finish in, not a longer scene');
     assert.deepEqual((await scenesOf(page, project.id, cut)).map(scene => [scene.text, scene.stoppedShort]), [
         ['Prose for Cut one.', true],
         ['Prose for Whole two.', false]
@@ -583,6 +592,11 @@ run(async page => {
         /^Wrote \d+ scenes? in /.test(window.__test.getApp().chapterDraftStatus));
     assert.deepEqual((await calls(page)).slice(roomyBefore).map(call => call.maxTokens), [4000, 4000],
         'every scene of the draft is given twice the room the outline\'s share comes to');
+    assert.equal((await prompts(page)).slice(roomyBefore).every(user => user.includes(
+        'Length: about 1,000 words, this scene\'s share of the 2,000 the chapter is planned for.')), true,
+        'while the length every scene is asked for is still the outline\'s share: the dial moves the ' +
+        'room, so a draft given more of it writes the chapter its outline asked for rather than a ' +
+        'longer one');
     assert.equal(await statusText(page), 'Wrote 2 scenes in "Roomy chapter": 1 stopped short of the ' +
         'end (Roomy two, which was cut off before its end). Generate Chapter again to write them.',
         'and a stream cut off by a clock is not blamed on the room the writer set');
@@ -699,8 +713,8 @@ run(async page => {
     assert.equal(await page.locator(DRAFT).isDisabled(), false, 'and the button can run again');
     await page.evaluate(() => { window.__nothing = null; });
 
-    console.log('Chapter draft: the plan, the prompts, the scene-by-scene write, the facts each ' +
-        'scene settles and the writer corrects, the chapter filling as it goes, the room a scene ' +
-        'that runs out of its own is written again in, the scene a stream cut short, and the scene ' +
-        'a model thought the whole room away passed.');
+    console.log('Chapter draft: the plan, the length every scene is asked for, the prompts, the ' +
+        'scene-by-scene write, the facts each scene settles and the writer corrects, the chapter ' +
+        'filling as it goes, the room a scene that runs out of its own is written again in, the scene ' +
+        'a stream cut short, and the scene a model thought the whole room away passed.');
 });

@@ -366,6 +366,53 @@ async function run() {
         carried.messages[1].content.includes('WORLD:\n- The Drowned Bell'),
         'and the material it names is in the prompt');
 
+    // The one line of its own the app does write, and the one caller that asks for
+    // it: the length a chapter draft asks a scene for. The draft divides the length
+    // the chapter's own outline asks for between the chapter's scenes, so it is the
+    // app rather than the writer that decided what the scene is worth, and a model
+    // that is not told writes a scene of its own length. See SCENE_LENGTH_ASK in
+    // src/modules/instructions.js.
+    const { SCENE_LENGTH_ASK } = sandbox.window.Instructions;
+    const share = SCENE_LENGTH_ASK(700, 3500);
+    const expectedShare = 'Length: about 700 words, this scene\'s share of the 3,500 the chapter is ' +
+        'planned for. Write the scene to that length and end it there rather than running long, ' +
+        'which takes the chapter past the length it was planned for.';
+    assert.equal(share, expectedShare, 'the length reads as the writer\'s own numbers');
+    assert.equal(SCENE_LENGTH_ASK(500, 0),
+        'Length: about 500 words. Write the scene to that length and end it there rather than ' +
+        'running long, which takes the chapter past the length it was planned for.',
+        'a chapter whose outline names no length is asked for the scene alone');
+    assert.ok(SCENE_LENGTH_ASK(1750, 7000).includes('7,000'),
+        'and a count of words is written with its thousands marked');
+    const lengthSized = buildPrompt('She counts the accounts twice.', '', {
+        ...options, lengthText: share, budget: 600, trim: true
+    });
+    assert.deepEqual(Array.from(lengthSized.blocks, block => block.label).slice(-2),
+        ['Scene prompt', 'Length for this scene'],
+        'the length goes last, after the writer\'s own prompt');
+    const lengthBlock = lengthSized.blocks.find(block => block.label === 'Length for this scene');
+    assert.equal(lengthBlock.role, 'user');
+    assert.ok(!lengthBlock.trimmable,
+        'the request is not the reference material a prompt gives up to stay inside its budget');
+    assert.equal(lengthBlock.included, true, 'so a prompt over its budget keeps it');
+    assert.ok(lengthSized.messages[1].content.includes(share), 'and it reaches the model');
+
+    // What the chapter draft sends: its own length line, built from the words the
+    // dial gives the scene and the length the chapter was planned at. No other
+    // caller passes either, so no other caller's prompt carries a line of the app's.
+    const drafted = await sandbox.window.Generation.buildBeatPrompt(
+        beatApp({}), 'She counts the accounts twice.', '', false, { sceneWords: 700, chapterWords: 3500 });
+    assert.ok(drafted.messages[1].content.includes(share),
+        'the scene a draft writes is asked for the length its share comes to');
+    assert.ok(Array.from(drafted.blocks, block => block.label).includes('Length for this scene'));
+    const plain = await sandbox.window.Generation.buildBeatPrompt(beatApp({}), 'A beat.', '');
+    assert.ok(!Array.from(plain.blocks, block => block.label).includes('Length for this scene'),
+        'while a passage written outside a chapter is asked for none');
+    const unknown = await sandbox.window.Generation.buildBeatPrompt(
+        beatApp({}), 'A beat.', '', false, { sceneWords: 0, chapterWords: 0 });
+    assert.ok(!unknown.messages[1].content.includes('Length: about'),
+        'and a caller that divides no length out is asked for none');
+
     // The summary the app asks for when the writer has saved no summary prompt
     // of their own (src/generation.js).
     const { buildSummaryPrompt, SUMMARY_INSTRUCTION, CHAPTER_SUMMARY_INSTRUCTION } = sandbox.window.Generation;
