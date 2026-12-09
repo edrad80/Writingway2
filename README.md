@@ -522,6 +522,60 @@ defines, a rule declared twice, a media query moved after the palette, a literal
 back in an attribute, and a colour rule finding its colour by attribute text again — and
 each break was caught by the assertion meant to catch it.
 
+The spacing came next, and it needed a scale the app could point at. The markup carried 507
+spacing declarations across 565 style attributes — `margin-bottom` 132, `margin` 105,
+`padding` 93, `gap` 87, `margin-top` 69, and the rest single-side paddings and left
+margins. Bootstrap's spacing utilities could not take them over. Its scale moves in rem
+steps — `mt-3` is 1rem, a different number on a reader whose default font size is not 16px
+— and each of its rules compiles to a literal value, `.mb-2 { margin-bottom: .5rem
+!important }`, with nothing inside to point at a px scale. Nor was a name free to borrow: a
+class Bootstrap already defines would be a second meaning for the same word. So the app
+keeps its own scale, in px, at the end of `src/styles.css` behind the palette, and a class
+names the property and the value — `.mb-12px`, `.p-12px`, `.gap-6px`. The scale is written
+down twice, as the `--space-*` tokens in `:root` and as the class each declaration reads,
+because the tokens are the scale: 19 steps from 0 to 60px, every value the markup had been
+setting by hand, so a later pass that wants fewer steps edits one and every class that
+reads it follows.
+
+483 declarations moved, over 412 elements — 216 elements emptied of their spacing
+altogether, 192 keeping some. That is 85 classes over those 19 values. Every one carries
+`!important`, for the same reason the palette's do: what a class replaces is an inline
+declaration, and an inline declaration beats every rule of ordinary weight; the app rules
+that beat it on purpose are `!important` themselves. The pass was safe to make because the
+markup held no `!important`, no `auto` and no negative spacing, no element set one side
+twice, and no Bootstrap `m-*`/`p-*`/`gap-*` class was fighting an inline spacing
+declaration anywhere — so which of the two won was never a question.
+
+Two declarations stayed where they were. `.projects-actions` keeps `margin-top:40px` and
+`gap:16px` in its attribute because the phone media query answers both with `56px` and
+`12px !important`, and a class of the same weight, later in the sheet, would take the
+phone's answer and beat it. Four `clamp()` paddings are not spacing on the scale but a
+responsive size, and they stay too: one pads a block and one margins a heading, both from
+20px to 40px off a 5vw slope, one pads a panel from 18px to 40px off 6vw, and one is a
+block padded by two clamps at once. The 18 declarations Alpine binds, and the 29 `:style`
+bindings beside them, keep everything for the reason the colours did.
+
+The pass turned up a button the guard had never been able to see, and the guard was the
+reason it mattered. Nineteen buttons state their size in their own tag — that is how the
+button stage counted them — but the regex that found them, `<button\b[^>]*>`, stopped at
+the first `>` and this one's `@click` holds a `>` inside `availableLocalModels.length >0`,
+so the walk ended mid-tag and this button's `padding:12px` was never seen to be a size. It
+is the AI Mode / Local GGUF pair, and both now take their 12px through
+`--bs-btn-padding-*` in a rule named `.ai-mode-button` rather than in their tag. The guard
+no longer walks a tag with a first-`>` cut — it finds the enclosing element properly — so
+the hole cannot reopen.
+
+Verified the way the token colours were, and by measurement rather than reading. Every
+element in the document, hidden ones included, was computed before and after the change
+through sixteen screens, at desk width and again at phone width, in both themes, for its
+margin, padding and gap on every side: 19,901 element slots for each of the four
+combinations, no difference in any of them. The 24 screenshots are identical pixel for
+pixel. The guards this stage adds — a class no element carries, a token that disagrees
+with its name, a class setting the other property, a dropped `!important`, a spacing
+declaration back in an attribute, a third declaration a phone rule answers, a button
+stating its size in a tag the old walk stopped short of, and the sized button's rule
+renamed — were broken eight ways and each was caught by the assertion meant to catch it.
+
 ### Interface motion
 
 Side panels slide, modals fade in, list rows arrive in a short stagger, a step's status line

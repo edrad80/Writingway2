@@ -2539,6 +2539,16 @@ body {
     width: 100%;
 }
 
+/* The two AI Mode buttons in AI Settings: a stacked label over a hint. One of
+   them asks for its size in a binding of its own; this is the other, and its
+   padding was in its markup until the spacing pass. It was the one button the
+   guard could not see, because its `@click` holds a `>` and ended the tag the
+   guard was reading (`<button[^>]*>`) early. */
+.ai-mode-button {
+    --bs-btn-padding-y: 12px;
+    --bs-btn-padding-x: 12px;
+}
+
 /* Slide-in right panels for Prompts and Codex */
 .slide-panel-right {
     position: fixed;
@@ -4772,3 +4782,148 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
 .cover-shadow {
     box-shadow: 0 8px 24px rgba(0,0,0,0.4) !important;
 }
+
+/* ---------------------------------------------------------------------------
+   The app's own spacing scale, in px.
+
+   Bootstrap's spacing utilities are rem steps — `mt-3` is 1rem, which is a
+   different number on a reader whose default font size is not 16px — and its
+   utilities compile to literal values with nothing to point at a scale. So
+   the app keeps its own, in px, and a class names the property and the value:
+   `.mb-12px` is `margin-bottom: 12px`, `.gap-8px` is `gap: 8px`.
+
+   The numbers are tokens as well as class names, because the tokens are the
+   scale: a later pass that wants fewer steps edits one, and every class that
+   reads it follows. The list is every value the markup was setting by hand,
+   which is the only scale the app has ever had.
+
+   Every declaration carries !important, for the same reason the palette's do:
+   what a class replaces is an inline declaration, and an inline declaration
+   beats every rule of ordinary weight. The app rules that beat it are
+   !important themselves, and the phone layout leans on two of them — the pair
+   on `.projects-actions` — so those two declarations are still where they were,
+   in the markup.
+---------------------------------------------------------------------------- */
+
+:root {
+    --space-0px: 0px;
+    --space-1px: 1px;
+    --space-2px: 2px;
+    --space-4px: 4px;
+    --space-6px: 6px;
+    --space-8px: 8px;
+    --space-10px: 10px;
+    --space-12px: 12px;
+    --space-14px: 14px;
+    --space-16px: 16px;
+    --space-18px: 18px;
+    --space-20px: 20px;
+    --space-24px: 24px;
+    --space-26px: 26px;
+    --space-28px: 28px;
+    --space-32px: 32px;
+    --space-40px: 40px;
+    --space-50px: 50px;
+    --space-60px: 60px;
+}
+
+/* A margin on all four sides at once: `margin: 8px`. */
+.m-0px { margin: var(--space-0px) !important; }
+
+/* A margin on one side. */
+.mt-0px { margin-top: var(--space-0px) !important; }
+.mt-2px { margin-top: var(--space-2px) !important; }
+.mt-4px { margin-top: var(--space-4px) !important; }
+.mt-6px { margin-top: var(--space-6px) !important; }
+.mt-8px { margin-top: var(--space-8px) !important; }
+.mt-10px { margin-top: var(--space-10px) !important; }
+.mt-12px { margin-top: var(--space-12px) !important; }
+.mt-16px { margin-top: var(--space-16px) !important; }
+.mt-20px { margin-top: var(--space-20px) !important; }
+.mt-24px { margin-top: var(--space-24px) !important; }
+.mt-32px { margin-top: var(--space-32px) !important; }
+
+.mr-0px { margin-right: var(--space-0px) !important; }
+
+.mb-0px { margin-bottom: var(--space-0px) !important; }
+.mb-4px { margin-bottom: var(--space-4px) !important; }
+.mb-6px { margin-bottom: var(--space-6px) !important; }
+.mb-8px { margin-bottom: var(--space-8px) !important; }
+.mb-10px { margin-bottom: var(--space-10px) !important; }
+.mb-12px { margin-bottom: var(--space-12px) !important; }
+.mb-14px { margin-bottom: var(--space-14px) !important; }
+.mb-16px { margin-bottom: var(--space-16px) !important; }
+.mb-18px { margin-bottom: var(--space-18px) !important; }
+.mb-20px { margin-bottom: var(--space-20px) !important; }
+.mb-24px { margin-bottom: var(--space-24px) !important; }
+
+.ml-0px { margin-left: var(--space-0px) !important; }
+.ml-8px { margin-left: var(--space-8px) !important; }
+.ml-12px { margin-left: var(--space-12px) !important; }
+.ml-24px { margin-left: var(--space-24px) !important; }
+.ml-26px { margin-left: var(--space-26px) !important; }
+
+/* A padding on all four sides at once: `padding: 8px`. */
+.p-8px { padding: var(--space-8px) !important; }
+.p-10px { padding: var(--space-10px) !important; }
+.p-12px { padding: var(--space-12px) !important; }
+.p-16px { padding: var(--space-16px) !important; }
+.p-20px { padding: var(--space-20px) !important; }
+.p-24px { padding: var(--space-24px) !important; }
+.p-28px { padding: var(--space-28px) !important; }
+.p-40px { padding: var(--space-40px) !important; }
+
+/* A padding on one side. */
+.pt-1px { padding-top: var(--space-1px) !important; }
+.pt-2px { padding-top: var(--space-2px) !important; }
+.pt-4px { padding-top: var(--space-4px) !important; }
+.pt-6px { padding-top: var(--space-6px) !important; }
+.pt-8px { padding-top: var(--space-8px) !important; }
+.pt-10px { padding-top: var(--space-10px) !important; }
+.pt-12px { padding-top: var(--space-12px) !important; }
+.pt-16px { padding-top: var(--space-16px) !important; }
+.pt-20px { padding-top: var(--space-20px) !important; }
+.pt-24px { padding-top: var(--space-24px) !important; }
+.pt-50px { padding-top: var(--space-50px) !important; }
+.pt-60px { padding-top: var(--space-60px) !important; }
+
+.pr-0px { padding-right: var(--space-0px) !important; }
+.pr-4px { padding-right: var(--space-4px) !important; }
+.pr-6px { padding-right: var(--space-6px) !important; }
+.pr-8px { padding-right: var(--space-8px) !important; }
+.pr-10px { padding-right: var(--space-10px) !important; }
+.pr-12px { padding-right: var(--space-12px) !important; }
+.pr-16px { padding-right: var(--space-16px) !important; }
+.pr-20px { padding-right: var(--space-20px) !important; }
+.pr-60px { padding-right: var(--space-60px) !important; }
+
+.pb-1px { padding-bottom: var(--space-1px) !important; }
+.pb-2px { padding-bottom: var(--space-2px) !important; }
+.pb-4px { padding-bottom: var(--space-4px) !important; }
+.pb-6px { padding-bottom: var(--space-6px) !important; }
+.pb-8px { padding-bottom: var(--space-8px) !important; }
+.pb-10px { padding-bottom: var(--space-10px) !important; }
+.pb-12px { padding-bottom: var(--space-12px) !important; }
+.pb-16px { padding-bottom: var(--space-16px) !important; }
+.pb-50px { padding-bottom: var(--space-50px) !important; }
+.pb-60px { padding-bottom: var(--space-60px) !important; }
+
+.pl-0px { padding-left: var(--space-0px) !important; }
+.pl-4px { padding-left: var(--space-4px) !important; }
+.pl-6px { padding-left: var(--space-6px) !important; }
+.pl-8px { padding-left: var(--space-8px) !important; }
+.pl-10px { padding-left: var(--space-10px) !important; }
+.pl-12px { padding-left: var(--space-12px) !important; }
+.pl-16px { padding-left: var(--space-16px) !important; }
+.pl-20px { padding-left: var(--space-20px) !important; }
+.pl-24px { padding-left: var(--space-24px) !important; }
+.pl-60px { padding-left: var(--space-60px) !important; }
+
+/* The gap between a flex or grid container's children: `gap: 8px`. */
+.gap-4px { gap: var(--space-4px) !important; }
+.gap-6px { gap: var(--space-6px) !important; }
+.gap-8px { gap: var(--space-8px) !important; }
+.gap-10px { gap: var(--space-10px) !important; }
+.gap-12px { gap: var(--space-12px) !important; }
+.gap-16px { gap: var(--space-16px) !important; }
+.gap-20px { gap: var(--space-20px) !important; }

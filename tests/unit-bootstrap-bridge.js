@@ -23,13 +23,17 @@ const bridgeStart = styles.indexOf('Bootstrap bridge');
 const bridgeEnd = styles.indexOf('/* Light mode specific overrides */');
 const bridge = styles.slice(bridgeStart, bridgeEnd);
 
-// The colours the markup used to spell out are a section of their own at the end
-// of the stylesheet, after everything else on purpose: what they replace is an
-// inline declaration, and an inline declaration beats every rule of ordinary
-// weight, so a class taking one's place is last and carries !important.
+// The colours the markup used to spell out, and then the spacing it used to spell
+// out, are sections of their own at the end of the stylesheet, after everything
+// else on purpose: what they replace is an inline declaration, and an inline
+// declaration beats every rule of ordinary weight, so a class taking one's place
+// is last and carries !important.
 const paletteStart = styles.indexOf('The colours the markup used to spell out');
-const palette = styles.slice(paletteStart).replace(/\/\*[\s\S]*?\*\//g, '');
+const spacingStart = styles.indexOf('The app\'s own spacing scale, in px.');
+const palette = styles.slice(paletteStart, spacingStart > paletteStart ? spacingStart : undefined)
+    .replace(/\/\*[\s\S]*?\*\//g, '');
 const paletteClasses = [...new Set([...palette.matchAll(/\.([a-z][a-z0-9-]*)\s*\{/g)].map(match => match[1]))];
+const spacing = spacingStart > 0 ? styles.slice(spacingStart) : '';
 
 // Pulls one rule's declarations out of the bridge, by a prefix of its selector
 // list (`selector {` ... `}`).
@@ -324,9 +328,13 @@ test('a button is named by a class, and its size is not in its markup', () => {
     assert.deepEqual(bare, [], 'these rules style the button element rather than a class');
 
     // And the markup holds up its end: every button in main.html names a class.
+    // The tag is read by hand rather than with `<button[^>]*>`, because a button
+    // whose `@click` holds a `>` — `availableLocalModels.length >0`, say — would
+    // end that tag early and everything after the `>` would go unread. It is how
+    // one button kept a size of its own through three stages of removing them.
     const classless = [];
-    for (const match of html.matchAll(/<button\b[^>]*>/g)) {
-        if (!/\sclass="/.test(match[0])) classless.push(html.slice(0, match.index).split('\n').length);
+    for (const match of html.matchAll(/<button\b/g)) {
+        if (!/\sclass="/.test(enclosingTag(match.index))) classless.push(html.slice(0, match.index).split('\n').length);
     }
     assert.deepEqual(classless, [], 'these buttons carry no class, so only the element can style them');
 
@@ -335,10 +343,12 @@ test('a button is named by a class, and its size is not in its markup', () => {
     // fighting the attribute, and leaves the button it belongs to looking like the
     // one button in the app that did not follow when the button changed. Eighteen of
     // them were set this way; each is named by a class now, in the block above the
-    // slide-in panels in src/styles.css, and each keeps the size it had.
+    // slide-in panels in src/styles.css, and each keeps the size it had. A
+    // nineteenth — the second AI Mode button — was still in its markup, in a tag
+    // this walk could not read.
     const sizing = [];
-    for (const match of html.matchAll(/<button\b[^>]*>/g)) {
-        const style = (match[0].match(/\sstyle="([^"]*)"/) || [])[1] || '';
+    for (const match of html.matchAll(/<button\b/g)) {
+        const style = (enclosingTag(match.index).match(/\sstyle="([^"]*)"/) || [])[1] || '';
         if (/(^|[\s;])(padding|font-size|min-width|min-height|white-space):/.test(style)) {
             sizing.push(html.slice(0, match.index).split('\n').length);
         }
@@ -457,15 +467,16 @@ test('the arrangement is a utility class, and the utility is Bootstrap\'s', () =
     assert.deepEqual(trapped, [], 'these display utilities sit on an element that is shown and hidden');
 
     // Every class in the markup that is in one of these families is a rule
-    // somewhere: Bootstrap's, the bridge's, or one of the names the palette
-    // section gives to a colour the markup used to spell out. A class that looks
-    // like a utility and is in neither is a class that does nothing.
-    const families = /^(d-|align-items-|justify-content-|flex-|text-|position-|overflow|w-|h-|mw-|mh-|rounded-|gap-|cursor-|bg-|border)/;
+    // somewhere: Bootstrap's, the bridge's, one of the names the palette section
+    // gives to a colour the markup used to spell out, or one of the names the
+    // spacing scale gives to a length it used to. A class that looks like a
+    // utility and is in none of them is a class that does nothing.
+    const families = /^(d-|align-items-|justify-content-|flex-|text-|position-|overflow|w-|h-|mw-|mh-|rounded-|cursor-|bg-|border|gap-|m[tbrl]?-|p[tbrl]?-)/;
     const unknown = [];
     for (const match of html.matchAll(/\sclass="([^"]*)"/g)) {
         for (const name of match[1].split(/\s+/)) {
             if (!name || !families.test(name)) continue;
-            if (hasRule(vendorText, name) || hasRule(bridgeText, name) || hasRule(palette, name)) continue;
+            if (hasRule(vendorText, name) || hasRule(bridgeText, name) || hasRule(palette, name) || hasRule(spacing, name)) continue;
             unknown.push(`${name} at line ${html.slice(0, match.index).split('\n').length}`);
         }
     }
@@ -605,4 +616,82 @@ test('no colour is written in an attribute any more, and the light-mode rules na
     const byText = [...styles.matchAll(/\[style\*="([^"]*)"\]/g)].map(match => match[1]);
     const colours = byText.filter(text => /^(#|rgba?\(|hsla?\(|color|background|border|linear-gradient)/i.test(text.trim()));
     assert.deepEqual(colours, [], 'these rules still find a colour by the text of a style attribute');
+});
+
+test('the markup\'s spacing is the app\'s own scale, in px, written down once', () => {
+    assert.ok(spacingStart > 0, 'the spacing scale should be in src/styles.css');
+    assert.ok(spacingStart > styles.lastIndexOf('@media'),
+        'the scale should come after every media query: nothing of the same weight may follow it');
+
+    // One rule per property and value, each of them carried by the markup, and
+    // each saying what its name says: `.mb-12px` is `margin-bottom: 12px`, read
+    // from the token named for that value. A scale that only exists as a list of
+    // classes is a scale nobody can move.
+    const carried = new Set([...html.matchAll(/\sclass="([^"]*)"/g)].flatMap(match => match[1].split(/\s+/)).filter(Boolean));
+    const rules = [...spacing.matchAll(/\.([a-z][a-z0-9-]*) \{ ([a-z-]+): var\((--space-[0-9]+px)\) !important; \}/g)];
+    assert.ok(rules.length > 60, 'the scale should name every side the markup sets');
+    const sides = { t: 'top', r: 'right', b: 'bottom', l: 'left' };
+    const seen = new Set();
+    for (const [, name, property, token] of rules) {
+        assert.ok(!seen.has(name), `.${name} is declared twice`);
+        seen.add(name);
+        assert.ok(carried.has(name), `.${name} belongs to no element in the markup`);
+        const parsed = /^(m|p)([tbrl])?-([0-9]+)px$/.exec(name) || /^(gap)-([0-9]+)px$/.exec(name);
+        assert.ok(parsed, `.${name} does not name a property and a px value`);
+        const expected = parsed[1] === 'gap'
+            ? 'gap'
+            : `${parsed[1] === 'm' ? 'margin' : 'padding'}${parsed[2] ? `-${sides[parsed[2]]}` : ''}`;
+        assert.equal(property, expected, `.${name} should set ${expected}`);
+        assert.equal(token, `--space-${name.slice(name.indexOf('-') + 1)}`,
+            `.${name} should read the token named for its own value`);
+    }
+
+    // Every rule of the section has that shape: a class, one declaration, a token
+    // for its value and the weight of the declaration it took the place of. A rule
+    // that lost any of that would simply not be read above, so this is what sees it.
+    const declared = [...spacing.matchAll(/^\.([a-z][a-z0-9-]*) \{/gm)].map(match => match[1]);
+    assert.equal(declared.length, rules.length,
+        'every rule in the scale should read a token and carry the weight of what it replaced');
+
+    // The tokens are the scale, and they are what a later pass edits: each is
+    // named for the value it holds, and every class reads one of them.
+    const tokens = new Map([...spacing.matchAll(/(--space-[0-9]+px): ([0-9]+px);/g)].map(match => [match[1], match[2]]));
+    assert.ok(tokens.size > 15, 'the scale should hold every value the markup sets');
+    for (const [token, value] of tokens) assert.equal(token, `--space-${value}`, `${token} should be named for its value`);
+    const missing = [...new Set(rules.map(([, , , token]) => token))].filter(token => !tokens.has(token));
+    assert.deepEqual(missing, [], 'these classes read a token the scale does not define');
+
+    // And no margin, padding or gap is left written in a style attribute, except
+    // four that are a clamp — a decision about a viewport is not one length — and
+    // the two a phone rule answers with !important. Those two win that fight
+    // today, and a class of the app's own is at the same weight as the rule and
+    // later in the stylesheet, so it would take the phone layout instead. Naming
+    // them here means a third one cannot appear without this failing.
+    const SPACING = /^(margin|padding|gap|row-gap|column-gap)(-(top|right|bottom|left))?\s*:/;
+    const left = [], answered = [];
+    for (const match of html.matchAll(/\sstyle="([^"]*)"/g)) {
+        const tag = enclosingTag(match.index);
+        if (/\s:style=/.test(tag)) continue;
+        for (const declaration of match[1].split(';').map(text => text.trim()).filter(Boolean)) {
+            if (!SPACING.test(declaration)) continue;
+            const clean = declaration.replace(/\s+/g, ' ');
+            if (/clamp\(/.test(clean)) { left.push(clean); continue; }
+            (/\bprojects-actions\b/.test(tag) ? answered : left).push(clean);
+        }
+    }
+    assert.deepEqual(answered.sort(), ['gap:16px', 'margin-top:40px'],
+        'the phone layout answers these two, so they should still be in the markup');
+    assert.deepEqual(left.sort(), [
+        'margin-bottom:clamp(20px,5vw,40px)',
+        'padding:clamp(18px,6vw,40px)',
+        'padding:clamp(20px,5vw,40px) 20px',
+        'padding:clamp(6px,2vw,8px) clamp(12px,4vw,30px)'
+    ], 'these declarations are still written in a style attribute');
+
+    // And a name of the app's own must not be one Bootstrap also defines: its own
+    // spacing utilities are !important at the same weight, so which of the two
+    // won would come down to nothing a reader could see.
+    const escaped = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const clashes = [...seen].filter(name => new RegExp(`\\.${escaped(name)}(?![\\w-])`).test(vendor.toString('utf8')));
+    assert.deepEqual(clashes, [], 'Bootstrap defines a class of the same name, at the same weight');
 });
