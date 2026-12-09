@@ -478,6 +478,103 @@
         active.get(app.instanceKey || app)?.abort();
     }
 
+    // ------------------------------------------------------- answering a note
+
+    // A quote as the app looks for it: the words the note gave, with any run of
+    // whitespace read as the one space the panel holds them in. A note is asked to
+    // copy the draft word for word, but a quote that crosses a line break in the
+    // prose comes back with a space in it.
+    function quotePattern(quote) {
+        const words = text(quote).split(/\s+/).filter(Boolean);
+        if (!words.length) return null;
+        const escaped = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        return new RegExp(escaped.join('\\s+'));
+    }
+
+    /**
+     * Where a note's own words are in the draft: the scene that holds them, and the
+     * place in its prose. The scene on screen first, then the chapter's other scenes
+     * in order, which is the order a chapter is read in.
+     * @param {Object} app - Alpine app instance
+     * @param {string} quote - The words the note quotes
+     * @returns {Promise<{ scene: Object, start: number, end: number }|null>}
+     */
+    async function findQuote(app, quote) {
+        const pattern = quotePattern(quote);
+        if (!pattern) return null;
+        const scene = app.currentScene;
+        const rows = await db.scenes.where('projectId').equals(app.currentProject.id).toArray();
+        const mine = rows.filter(row => row.chapterId === scene.chapterId)
+            .sort((one, other) => (one.order || 0) - (other.order || 0));
+        for (const row of [scene, ...mine.filter(item => item.id !== scene.id)]) {
+            const found = pattern.exec(await proseOf(app, row));
+            if (found) return { scene: row, start: found.index, end: found.index + found[0].length };
+        }
+        return null;
+    }
+
+    /**
+     * What a rewrite that answers a note is asked for. The note and the words it
+     * points at are handed over as they stand, and the passage is named as the only
+     * thing that may change: the contradiction a note points at is often between this
+     * passage and another, and the other one is not this rewrite's to touch.
+     * @param {Object} note - { label, quote, note }
+     * @param {boolean} whole - Whether the note is about the scene rather than words
+     * @returns {string}
+     */
+    function fixInstruction(note, whole) {
+        return [
+            `A note from a read of this draft${note.label ? ` (${note.label})` : ''} says: ${note.note}`,
+            whole
+                ? 'It points at the scene as a whole rather than at any words in it.'
+                : 'The passage below is the place it points at.',
+            'Rewrite the passage, changing as little as possible, so that the note no longer applies ' +
+                'to it. Keep the names, places, events, voice and length wherever you can, and change ' +
+                'nothing outside it: whatever it contradicts elsewhere in the draft is not yours to ' +
+                'change here.'
+        ].join('\n\n');
+    }
+
+    /**
+     * Answer one note: open the rewrite modal on the words it quotes, with the note
+     * itself as the instruction. The writer reads the prompt that will be sent and
+     * the word-level diff of the answer before it lands, so a note is a passage to
+     * look at rather than a change the app makes to the draft on its own.
+     * @param {Object} app - Alpine app instance
+     * @param {Object} note - A note from the panel: { label, quote, note }
+     * @returns {Promise<boolean>} - Whether the rewrite modal opened
+     */
+    async function fix(app, note) {
+        if (!app || !app.currentScene || !app.currentProject) return false;
+        if (!window.Editor || typeof window.Editor.openRewrite !== 'function') return false;
+        const wanted = note || {};
+        let found = null;
+        try {
+            found = await findQuote(app, wanted.quote);
+        } catch (error) {
+            console.warn('Could not look for the words a note quotes:', error);
+        }
+        if (!found && text(wanted.quote)) {
+            setStatus(app, 'The words this note quotes are not in the draft as it stands.', 'error');
+            return false;
+        }
+        // The panel gives way to the rewrite: the notes have been read, and what the
+        // writer is about to look at is the passage one of them is about. Notes about
+        // another scene go with it, since the scene on screen is what places are in.
+        if (typeof app.closeDraftFeedback === 'function') app.closeDraftFeedback();
+        else app.showDraftFeedback = false;
+        if (found && app.currentScene.id !== found.scene.id) await app.loadScene(found.scene.id);
+        const prose = String(app.currentScene.content || '');
+        const start = found ? found.start : 0;
+        const end = found ? found.end : prose.length;
+        if (!prose.trim() || end <= start) return false;
+        app.rewriteOriginalText = prose.slice(start, end);
+        app.rewriteTextareaStart = start;
+        app.rewriteTextareaEnd = end;
+        app.rewriteSelectionRange = null;
+        return window.Editor.openRewrite(app, { instruction: fixInstruction(wanted, !found) });
+    }
+
     const DraftFeedback = {
         ASPECTS,
         PASSES,
@@ -496,7 +593,12 @@
         previewText,
         readDraft,
         run,
-        cancel
+        cancel,
+        // Answering a note: the words it quotes become the passage, and the note
+        // becomes the instruction the rewrite modal opens on.
+        findQuote,
+        fixInstruction,
+        fix
     };
 
     window.DraftFeedback = DraftFeedback;

@@ -882,6 +882,11 @@ scene, saves it, and leaves the new words selected; **Discard** closes the modal
 untouched. If the scene changed while the modal was open, the app says so and keeps the writer's own
 edit rather than overwriting it.
 
+The modal is not only opened from the toolbar. A note in the draft feedback panel opens it on the words
+the note quoted, with the note itself as the instruction, so the same prompt preview, diff, Retry and
+Accept stand between a note and the draft. That instruction holds for the one rewrite: the style and
+custom instruction the writer had chosen are theirs again once the modal closes.
+
 `tests/unit-editor.js` covers the styles, the instruction each one asks for, the room a passage is
 given the bible leading the prompt and the word diff, and `tests/ui-rewrite.js` covers the modal, a
 rewrite over a real selection, the bible going out with it, the marked changes, accepting the answer,
@@ -1243,11 +1248,24 @@ comment. **Copy notes** takes all of them as one piece of text. **Cancel** stops
 closing the panel. The checklist and the scope save with the rest of the AI settings, and a read uses
 the **Draft feedback** provider and model, which can be pointed somewhere of its own.
 
+A note can be answered where it stands. **Fix it** sits under every note and opens the rewrite the app
+already has: the words the note quoted are the passage, and the note itself is the instruction, which
+says the passage below is the place the note points at, to change as little as possible, and to change
+nothing outside it — a contradiction a note found is often between this passage and another, and the
+other one is not this rewrite's to touch. The writer reads the prompt that will be sent, and the
+word-level diff of the answer, before anything lands on the page. The note's instruction is a one-off:
+whatever they had chosen to rewrite with is theirs again once the modal closes. A note that came back
+without words to point at takes the whole scene as the passage. If the words a note quotes are no longer
+in the draft as it stands, since the passage was rewritten after the read, the panel says so rather than
+opening a rewrite on nothing at all; a note from a chapter read opens the scene that holds the words,
+which is not always the one on screen.
+
 `tests/unit-draft-feedback.js` covers the prompt, the passes and what the writer's note does to a read,
 the story bible going with a read, the notes read out of a half-written answer, the prose each scope
 reads and stopping a read, and `tests/ui-draft-feedback.js` covers the panel, the streamed notes, Copy,
 the checklist, a pass setting it, the writer's note and the bible going out with the read, the two
-ways a read is stopped, and the button greyed out with its reason while no scene is open.
+ways a read is stopped, the button greyed out with its reason while no scene is open, and a note
+answered with the rewrite.
 
 ## Planning a chapter's scenes
 

@@ -431,6 +431,10 @@ function createAppState() {
         // author's own instruction; a saved prompt wins over both.
         rewritePresetId: 'tighter',
         rewriteCustomInstruction: '',
+        // What the writer's own choice was before a draft feedback note put its
+        // own instruction in the modal: a note is a one-off, and it gives the box
+        // back when the modal closes. See holdRewriteChoice in src/modules/editor.js.
+        rewriteHeldChoice: null,
         // What the model changed, as same/add/del runs, or null when the answer
         // is too long to diff.
         rewriteDiff: null,

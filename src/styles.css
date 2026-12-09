@@ -1560,6 +1560,14 @@ body {
     color: var(--text-secondary);
 }
 
+/* Answering a note: the button sits at the foot of the note it belongs to, small
+   enough that the note stays the thing being read. */
+.feedback-note-fix {
+    margin-top: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+}
+
 .feedback-empty {
     margin: 0;
     font-size: 12px;

@@ -3090,6 +3090,15 @@ document.addEventListener('alpine:init', () => {
                 return window.DraftFeedback.run(this);
             },
 
+            // A note is answered with what the app already has for rewriting a
+            // passage: the words the note quotes become the passage, the note itself
+            // becomes the instruction, and the writer reads the prompt, the answer and
+            // the diff before any of it lands. See DraftFeedback.fix.
+            async fixFeedbackNote(note) {
+                if (!window.DraftFeedback) return false;
+                return window.DraftFeedback.fix(this, note);
+            },
+
             cancelDraftFeedback() {
                 if (window.DraftFeedback) window.DraftFeedback.cancel(this);
             },

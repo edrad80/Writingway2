@@ -3622,6 +3622,15 @@
                             <blockquote class="feedback-note-quote" x-show="note.quote" x-text="note.quote">
                             </blockquote>
                             <p class="feedback-note-text" x-text="note.note"></p>
+                            <!-- A note is answered rather than only read: the words it
+                                 quotes become the passage the rewrite modal holds,
+                                 and the note itself becomes the instruction. The
+                                 writer reads the prompt and the diff before any of
+                                 it lands. See DraftFeedback.fix -->
+                            <button type="button" class="btn btn-secondary feedback-note-fix"
+                                @click="fixFeedbackNote(note)"
+                                title="Rewrite the words this note quotes, with the note as the instruction">
+                                Fix it</button>
                         </div>
                     </template>
                     <p class="feedback-empty" x-show="!feedbackBusy && !feedbackNotes.length" x-cloak>

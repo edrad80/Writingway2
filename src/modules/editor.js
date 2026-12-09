@@ -13,6 +13,30 @@
     const presetList = () => (window.Instructions || {}).REWRITE_PRESETS || [];
     const defaultInstruction = () => (window.Instructions || {}).REWRITE_DEFAULT || '';
 
+    // A note from the draft feedback panel carries the instruction its rewrite is
+    // asked for in, and the modal's own instruction box is where it goes so the
+    // writer reads and can change it. What the writer's own choice was is held aside
+    // for as long as that modal is open: a note is a one-off, and the next selection
+    // rewrite starts from the writer's own style, saved prompt and instruction
+    // rather than from the note's words.
+    function holdRewriteChoice(app) {
+        if (app.rewriteHeldChoice) return;
+        app.rewriteHeldChoice = {
+            presetId: app.rewritePresetId,
+            instruction: app.rewriteCustomInstruction,
+            savedPromptId: app.selectedRewritePromptId
+        };
+    }
+
+    function releaseRewriteChoice(app) {
+        const held = app.rewriteHeldChoice;
+        if (!held) return;
+        app.rewritePresetId = held.presetId;
+        app.rewriteCustomInstruction = held.instruction;
+        app.selectedRewritePromptId = held.savedPromptId;
+        app.rewriteHeldChoice = null;
+    }
+
     // Roughly how many tokens a whole passage needs: the model answers near the
     // length of the original, so the app-wide setting (about a paragraph) would
     // cut a longer selection short. Four tokens per word leaves room to spare.
@@ -251,27 +275,55 @@
                         app.rewriteSelectionRange = null;
                     }
                 }
-                app.rewriteScene = app.currentScene;
-                app.rewriteSourceContent = app.currentScene?.content;
-                app.rewriteOutput = '';
-                app.rewriteDiff = null;
-                app.showRewriteDiff = false;
-                app.rewritePromptPreview = '';
-                app.showRewritePromptPreview = false;
-                app.rewriteInProgress = false;
-                // The passage is read with the story: the rewrite has to keep the
-                // names and facts the story has settled, and serve the plan of the
-                // chapter it sits in. It is read before the modal opens, so the
-                // prompt behind the "Prompt" button is the one that will be sent.
-                // See src/modules/story-bible.js.
-                app.rewriteBibleText = await bibleFor(app);
-                app.showRewriteModal = true;
-                app.showRewriteBtn = false;
-                // Have the exact prompt ready behind the "Prompt" button.
-                this.buildRewritePrompt(app);
+                await this.openRewrite(app);
             } catch (e) {
                 console.error('handleRewriteButtonClick error', e);
             }
+        },
+
+        /**
+         * Open the rewrite modal on a passage: the words the writer selected, or a
+         * passage the app found for them, which is how a note from the draft feedback
+         * panel is answered (see DraftFeedback.fix in src/modules/draft-feedback.js).
+         * The caller sets the passage and, when it has one, what to ask for.
+         * @param {Object} app - Alpine app instance
+         * @param {{ instruction?: string }} [options] - The note's own instruction,
+         *  which stands in the modal's instruction box until the writer changes it
+         * @returns {Promise<boolean>} - Whether the modal opened
+         */
+        async openRewrite(app, options = {}) {
+            if (!app || !app.currentScene || !String(app.rewriteOriginalText || '').trim()) return false;
+            const note = String((options || {}).instruction || '').trim();
+            if (note) {
+                holdRewriteChoice(app);
+                // A saved prompt wins over the style and the instruction box, so the
+                // note's instruction is what is asked for rather than what the writer
+                // last picked. Both are given back when the modal closes.
+                app.selectedRewritePromptId = null;
+                app.rewritePresetId = 'custom';
+                app.rewriteCustomInstruction = note;
+            } else {
+                releaseRewriteChoice(app);
+            }
+            app.rewriteScene = app.currentScene;
+            app.rewriteSourceContent = app.currentScene.content;
+            app.rewriteOutput = '';
+            app.rewriteDiff = null;
+            app.showRewriteDiff = false;
+            app.rewritePromptPreview = '';
+            app.showRewritePromptPreview = false;
+            app.rewriteInProgress = false;
+            // The passage is read with the story: the rewrite has to keep the
+            // names and facts the story has settled, and serve the plan of the
+            // chapter it sits in. It is read before the modal opens, so the
+            // prompt behind the "Prompt" button is the one that will be sent.
+            // See src/modules/story-bible.js.
+            app.rewriteBibleText = await bibleFor(app);
+            app.showRewriteModal = true;
+            app.showRewriteBtn = false;
+            // Have the exact prompt ready behind the "Prompt" button.
+            this.buildRewritePrompt(app);
+            return true;
         },
 
         /**
@@ -402,6 +454,7 @@
                 app.rewriteSelectionRange = null;
                 app.rewriteTextareaStart = null;
                 app.rewriteTextareaEnd = null;
+                releaseRewriteChoice(app);
             } catch (e) {
                 console.error('acceptRewrite error', e);
             }
@@ -438,6 +491,7 @@
             app.rewritePromptPreview = '';
             app.rewriteTextareaStart = null;
             app.rewriteTextareaEnd = null;
+            releaseRewriteChoice(app);
         }
     };
 

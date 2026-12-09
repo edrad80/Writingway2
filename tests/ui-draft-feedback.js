@@ -30,14 +30,24 @@ const stubRead = page => page.evaluate(({ pacing, continuity }) => {
     window.__calls = [];
     window.__hold = false;
     window.__hang = false;
+    window.__rewrite = '';
     window.Generation.streamGeneration = async (prompt, emit, app, options = {}) => {
-        const messages = Array.isArray(prompt) ? prompt : prompt.messages;
+        // A read is asked for as messages; a rewrite is asked for as one piece of
+        // text, since that is what the rewrite modal builds.
+        const messages = Array.isArray(prompt) ? prompt
+            : (prompt.messages || [{ role: 'user', content: String(prompt || '') }]);
         const user = messages.find(message => message.role === 'user').content;
         window.__prompts.push(user);
         window.__calls.push({
             task: options.task,
-            system: messages.find(message => message.role === 'system').content
+            system: (messages.find(message => message.role === 'system') || {}).content || ''
         });
+        if (options.task === 'writing') {
+            // A rewrite is answered with the words the test wants to see land, since
+            // answering a note is a rewrite like any other.
+            emit(window.__rewrite || 'Rewritten passage.');
+            return { text: '' };
+        }
         if (window.__hang) {
             await new Promise(resolve => options.signal.addEventListener('abort', resolve, { once: true }));
             options.signal.throwIfAborted();
@@ -348,5 +358,91 @@ run(async page => {
     assert.equal(await page.locator('[x-model="aiTaskSettings[task.id].provider"]').count(), 6,
         'each of the six features has its own provider picker');
 
-    console.log('Draft feedback: the checklist, the streamed notes and Copy passed.');
+    // A note is answered rather than only read: Fix it opens the rewrite the app
+    // already has, holding the words the note quoted with the note itself as the
+    // instruction, so the writer reads the prompt and the diff before anything lands.
+    const heldBefore = await page.evaluate(() => {
+        const app = window.__test.getApp();
+        return { preset: app.rewritePresetId, instruction: app.rewriteCustomInstruction };
+    });
+    await page.evaluate(() => { window.__test.getApp().showAISettings = false; });
+    await page.locator(BUTTON).click();
+    await page.waitForSelector(PANEL);
+    assert.equal(await page.locator(NOTE).count(), 2, 'the notes the last read gave are still there');
+    await page.locator(`${NOTE} .feedback-note-fix`).nth(1).click();
+    await page.waitForSelector('.rewrite-modal');
+    assert.equal(await page.evaluate(() => window.__test.getApp().showDraftFeedback), false,
+        'the notes give way to the passage one of them is about');
+    assert.equal(await page.evaluate(() => window.__test.getApp().rewriteOriginalText), 'the bell rang',
+        'and the passage is the words the note quoted, and nothing else');
+    assert.equal(await page.locator('#rewritePresetSelect').inputValue(), 'custom',
+        'the note is the instruction the modal is holding');
+    const fixInstruction = await page.evaluate(() => window.__test.getApp().rewriteCustomInstruction);
+    assert.ok(fixInstruction.includes('The bell rang at the start of this scene as well.'),
+        'which is the note, as it was read');
+    assert.ok(fixInstruction.includes('change nothing outside it'),
+        'and it says the passage is the only thing there is to change');
+    await page.locator('.rewrite-modal button:has-text("Prompt")').click();
+    const fixPrompt = await page.locator('.rewrite-preview').textContent();
+    assert.ok(fixPrompt.includes('ORIGINAL TEXT:\nthe bell rang\n'), 'the prompt holds the passage');
+    assert.ok(fixPrompt.includes(fixInstruction),
+        'and the note\'s instruction, which is what the writer can read before it runs');
+
+    await page.evaluate(() => { window.__rewrite = 'no bell sounded'; });
+    await page.locator('.rewrite-modal button:has-text("Rewrite")').click();
+    await page.waitForFunction(() => !!window.__test.getApp().rewriteDiff);
+    const rewriteCall = (await page.evaluate(() => window.__calls.slice())).pop();
+    assert.equal(rewriteCall.task, 'writing', 'a note is answered by the rewrite feature, not the read');
+    await page.locator('.rewrite-modal button:has-text("Accept")').click();
+    await page.waitForFunction(() => window.__test.getApp().showRewriteModal === false);
+    assert.equal(await page.evaluate(() => window.__test.getApp().currentScene.content),
+        'The wind took the sail. Sable crossed the yard in three steps and no bell sounded.',
+        'accepting puts the answer where the note said the trouble was');
+    // The note's instruction is a one-off: what the writer had chosen to rewrite with
+    // is theirs again once the modal is closed.
+    assert.deepEqual(await page.evaluate(() => {
+        const app = window.__test.getApp();
+        return { preset: app.rewritePresetId, instruction: app.rewriteCustomInstruction };
+    }), heldBefore, 'and the writer\'s own rewrite settings come back with it');
+    assert.equal(await page.evaluate(() => window.__test.getApp().rewriteHeldChoice), null);
+
+    // The words a note quotes can be gone by the time it is answered, since the
+    // passage may have been rewritten: the note says so rather than opening a rewrite
+    // on nothing at all. The same prose stands in the chapter's other scene as well,
+    // and the writer changes that place too, so the words are gone from the chapter
+    // entire.
+    await page.evaluate(async id => {
+        await db.content.update(id, {
+            text: 'The wind took the sail and the yard was empty. ' +
+                'The harbour bell answered from the far side of the water.'
+        });
+    }, first.id);
+    await page.locator(BUTTON).click();
+    await page.waitForSelector(PANEL);
+    await page.locator(`${NOTE} .feedback-note-fix`).nth(1).click();
+    await page.waitForFunction(() =>
+        /not in the draft as it stands/.test(window.__test.getApp().feedbackStatus));
+    assert.equal(await page.evaluate(() => window.__test.getApp().showRewriteModal), false,
+        'and no rewrite opens on words that are no longer in the draft');
+
+    // A note from a chapter read can point at a scene that is not the one on screen:
+    // the app opens the scene that holds the words, since that is where the passage is.
+    await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        app.showDraftFeedback = true;
+        return window.DraftFeedback.fix(app, {
+            label: 'Continuity', quote: 'The harbour bell answered',
+            note: 'The bell cannot answer twice in one night.'
+        });
+    });
+    await page.waitForSelector('.rewrite-modal');
+    assert.equal(await page.evaluate(() => window.__test.getApp().currentScene.id), first.id,
+        'the scene that holds the words is opened');
+    assert.equal(await page.evaluate(() => window.__test.getApp().rewriteOriginalText),
+        'The harbour bell answered', 'and the passage comes from that scene');
+    await page.locator('.rewrite-modal button:has-text("Discard")').click();
+    await page.waitForFunction(() => window.__test.getApp().showRewriteModal === false);
+
+    console.log('Draft feedback: the checklist, the streamed notes, Copy and the rewrite a note ' +
+        'asks for passed.');
 });
