@@ -576,6 +576,61 @@ declaration back in an attribute, a third declaration a phone rule answers, a bu
 stating its size in a tag the old walk stopped short of, and the sized button's rule
 renamed — were broken eight ways and each was caught by the assertion meant to catch it.
 
+The type came last, and it wanted the same thing the spacing did. The markup set 279 type
+declarations by hand across 349 style attributes — `font-size` 188, `font-weight` 52,
+`line-height` 31, and eight more that set a family, an italic, a line struck through a
+word, a letter spacing or a white space. Bootstrap's type utilities could not take them
+over for the reason its spacing ones could not: `fs-3` is `calc(1.3rem + .6vw)`, a
+different number on a reader whose default font size is not 16px, and `fw-semibold` is a
+literal with nothing inside to point at a scale. Two of them are also words Bootstrap owns
+— `fw-bold` and `fst-italic` — and a rule of the app's own beside one of those, at the
+same weight, would come down to nothing a reader could see. So the app's type scale sits
+after the spacing scale, and a class names the property and the value: `.fs-12px`,
+`.fw-600`, `.lh-1-5`, `.ls-0-12em`. A value's dot is a dash, since a dot cannot be in a
+class name. The scale is ten sizes from 10px to 32px, three weights, six leadings, two
+letter-spacings, two families and three single declarations — 26 classes reading the 26
+tokens named for them, because the tokens are the scale.
+
+270 of the 279 declarations moved, over 210 elements, 185 of them emptied of their type
+altogether. Every class carries `!important` for the reason the palette's and the spacing
+scale's do. Nine stayed behind. Six sit on the thirteen elements whose style attribute
+Alpine binds, for the reason the colours did. Two are `clamp()` sizes, a decision about a
+viewport rather than one size. The last is a single declaration, and it is the only one
+the app's own stylesheet was beating the markup over: the phone media query sets
+`font-size: 16px !important` on `input`, `select` and `textarea` so iOS Safari does not
+zoom the page when a control smaller than 16px takes focus, and exactly one form control
+set a size of its own — the workshop's session search field, at 12px. The inline
+declaration already lost that fight; a class of the app's own is at the same weight as the
+rule and later in the stylesheet, so it would win it instead and undo the fix. The field
+keeps its 12px where it is, and the guard names it, so a second one cannot appear quietly.
+
+Two declarations are written differently from how the markup wrote them, and both are
+arithmetic rather than taste. `font-weight: bold` is the number 700 — the keyword is
+defined as that weight — so it is one class setting `font-weight: 700`, which is also why
+no class is named `fw-bold`: that is Bootstrap's own name for the same declaration. The one
+italic is `text-italic` rather than `fst-italic` for the same reason. Nothing else in the
+pass renamed a value.
+
+The type scale also closed the last hole the colour stage left open. One light-mode rule
+was still finding its element by the text of a style attribute — the Georgia passage, which
+asks for a font family rather than a colour — and the family is a class now
+(`.ff-georgia`), so the rule names the class. No rule anywhere finds its element by
+attribute text any more, and the guard that watched for it now allows none at all rather
+than only none that name a colour.
+
+Verified as strictly as the spacing was, and over more of every element: the whole
+document, hidden parts included, the app as committed against the app after the change,
+through sixteen screens at desk width and again at phone width, in both themes — 19,901
+element slots for each of the four combinations, each element compared on its size, weight,
+leading, family, style, letter spacing and decoration, and on the arrangement and colours
+the earlier stages moved. No difference anywhere, and the 24 screenshots are identical
+pixel for pixel. The guards this stage adds were broken nine ways — a class no element
+carries, a token that disagrees with its name, a class setting the other property, a
+dropped `!important`, a class reading a token the scale does not define, a type declaration
+back in an attribute, the phone rule removed, a weight named the way Bootstrap names it,
+and the Georgia rule finding its element by attribute text again — and each was caught by
+the assertion meant to catch it.
+
 ### Interface motion
 
 Side panels slide, modals fade in, list rows arrive in a short stagger, a step's status line

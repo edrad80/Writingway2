@@ -489,7 +489,7 @@ html.light-mode span.white-90 {
 
 /* Light mode - specific element fixes */
 html.light-mode .editor-preview,
-html.light-mode [style*="font-family:'Georgia'"] {
+html.light-mode .ff-georgia {
     color: #212529 !important;
 }
 
@@ -4927,3 +4927,114 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
 .gap-12px { gap: var(--space-12px) !important; }
 .gap-16px { gap: var(--space-16px) !important; }
 .gap-20px { gap: var(--space-20px) !important; }
+
+/* ---------------------------------------------------------------------------
+   The app's own type scale.
+
+   Bootstrap's type utilities are rem-based steps — `fs-3` is
+   `calc(1.3rem + .6vw)`, a different number on a reader whose default font
+   size is not 16px — or plain literals with nothing to point at a scale.
+   Two of them are also words Bootstrap owns (`fw-bold` and `fst-italic`),
+   and a rule of the app's own beside them would come down to nothing a
+   reader could see. So the app keeps its own scale, and a class names the
+   property and the value: `.fs-12px` is `font-size: 12px`, `.fw-600` is
+   `font-weight: 600`, `.lh-1-5` is `line-height: 1.5`. A value's dot is a
+   dash, since a dot cannot be in a class name.
+
+   The values are tokens as well as class names, because the tokens are the
+   scale: a later pass that wants fewer steps edits one, and every class that
+   reads it follows. The list is every value the markup was setting by hand,
+   which is the only scale the app has ever had.
+
+   Every declaration carries !important, for the same reason the palette's and
+   the spacing scale's do: what a class replaces is an inline declaration, and
+   an inline declaration beats every rule of ordinary weight. The one rule
+   that beats it on purpose is the phone form control's 16px, so the one form
+   field that set a size of its own keeps it in its markup.
+---------------------------------------------------------------------------- */
+
+:root {
+    /* font-size */
+    --fs-10px: 10px;
+    --fs-11px: 11px;
+    --fs-12px: 12px;
+    --fs-13px: 13px;
+    --fs-14px: 14px;
+    --fs-16px: 16px;
+    --fs-17px: 17px;
+    --fs-18px: 18px;
+    --fs-28px: 28px;
+    --fs-32px: 32px;
+
+    /* font-weight */
+    --fw-500: 500;
+    --fw-600: 600;
+    --fw-700: 700;
+
+    /* line-height */
+    --lh-1-4: 1.4;
+    --lh-1-5: 1.5;
+    --lh-1-6: 1.6;
+    --lh-1-7: 1.7;
+    --lh-1-8: 1.8;
+    --lh-2-0: 2.0;
+
+    /* letter-spacing */
+    --ls-0-12em: 0.12em;
+    --ls-0-5px: 0.5px;
+
+    /* font-family */
+    --ff-georgia: 'Georgia',serif;
+    --ff-monospace: monospace;
+
+    /* font-style */
+    --text-italic: italic;
+
+    /* text-decoration */
+    --td-line-through: line-through;
+
+    /* white-space */
+    --ws-pre-wrap: pre-wrap;
+}
+
+/* A text size, in px: `font-size: 12px`. */
+.fs-10px { font-size: var(--fs-10px) !important; }
+.fs-11px { font-size: var(--fs-11px) !important; }
+.fs-12px { font-size: var(--fs-12px) !important; }
+.fs-13px { font-size: var(--fs-13px) !important; }
+.fs-14px { font-size: var(--fs-14px) !important; }
+.fs-16px { font-size: var(--fs-16px) !important; }
+.fs-17px { font-size: var(--fs-17px) !important; }
+.fs-18px { font-size: var(--fs-18px) !important; }
+.fs-28px { font-size: var(--fs-28px) !important; }
+.fs-32px { font-size: var(--fs-32px) !important; }
+
+/* A weight: `font-weight: 600`. */
+.fw-500 { font-weight: var(--fw-500) !important; }
+.fw-600 { font-weight: var(--fw-600) !important; }
+.fw-700 { font-weight: var(--fw-700) !important; }
+
+/* A leading, as a multiple of the text size: `line-height: 1.5`. */
+.lh-1-4 { line-height: var(--lh-1-4) !important; }
+.lh-1-5 { line-height: var(--lh-1-5) !important; }
+.lh-1-6 { line-height: var(--lh-1-6) !important; }
+.lh-1-7 { line-height: var(--lh-1-7) !important; }
+.lh-1-8 { line-height: var(--lh-1-8) !important; }
+.lh-2-0 { line-height: var(--lh-2-0) !important; }
+
+/* Letter spacing: `letter-spacing: 0.12em`. */
+.ls-0-12em { letter-spacing: var(--ls-0-12em) !important; }
+.ls-0-5px { letter-spacing: var(--ls-0-5px) !important; }
+
+/* A typeface: `font-family: 'Georgia',serif`. */
+.ff-georgia { font-family: var(--ff-georgia) !important; }
+.ff-monospace { font-family: var(--ff-monospace) !important; }
+
+/* An italic: `font-style: italic`. */
+.text-italic { font-style: var(--text-italic) !important; }
+
+/* A line struck through: `text-decoration: line-through`. */
+.td-line-through { text-decoration: var(--td-line-through) !important; }
+
+/* Whitespace kept as it was written: `white-space: pre-wrap`. */
+.ws-pre-wrap { white-space: var(--ws-pre-wrap) !important; }
