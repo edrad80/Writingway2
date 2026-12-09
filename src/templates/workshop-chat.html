@@ -6,12 +6,12 @@
     <div class="workshop-sessions">
         <div class="workshop-sessions-header">
             <h4 style="margin:0;font-size:14px;">Conversations</h4>
-            <button class="btn btn-secondary btn-sm" @click="createWorkshopSession" title="New Chat">+</button>
+            <button class="btn btn-secondary btn-sm" @click="createWorkshopSession" title="New Chat">New Chat</button>
         </div>
 
         <!-- Session Search/Select Dropdown -->
-        <div style="padding:8px;border-bottom:1px solid var(--border);position:relative;">
-            <input type="text" 
+        <div class="position-relative border-bottom" style="padding:8px;">
+            <input class="form-control w-100 rounded-2 bg-body-secondary border text-body" type="text" 
                 x-model="workshopSessionSearchQuery" 
                 @focus="workshopSessionDropdownOpen = true"
                 @input="workshopSessionDropdownOpen = true"
@@ -24,14 +24,14 @@
                         if (idx >= 0) { currentWorkshopSessionIndex = idx; workshopSessionSearchQuery = ''; workshopSessionDropdownOpen = false; }
                     }
                 "
-                placeholder="🔍 Search or select chat..."
-                style="width:100%;padding:8px 10px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);font-size:12px;">
+                placeholder="Search or select chat..."
+                style="padding:8px 10px;font-size:12px;">
             
             <!-- Dropdown List -->
-            <div x-show="workshopSessionDropdownOpen" 
+            <div class="position-absolute rounded-2 overflow-y-auto bg-body border dropdown-shadow" x-show="workshopSessionDropdownOpen" 
                 x-cloak
                 @click.away="workshopSessionDropdownOpen = false"
-                style="position:absolute;left:8px;right:8px;top:100%;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;max-height:200px;overflow-y:auto;z-index:100;box-shadow:0 4px 12px rgba(0,0,0,0.3);">
+                style="left:8px;right:8px;top:100%;max-height:200px;z-index:100;">
                 <template x-for="(session, idx) in workshopSessions.filter((s) => !workshopSessionSearchQuery || s.name.toLowerCase().includes(workshopSessionSearchQuery.toLowerCase()))" :key="session.id">
                     <div @click="currentWorkshopSessionIndex = workshopSessions.indexOf(session); workshopSessionSearchQuery = ''; workshopSessionDropdownOpen = false"
                         :class="{ 'active': workshopSessions.indexOf(session) === currentWorkshopSessionIndex }"
@@ -39,12 +39,12 @@
                         :style="workshopSessions.indexOf(session) === currentWorkshopSessionIndex ? 'background:rgba(74,158,255,0.15);' : ''"
                         @mouseenter="$el.style.background = workshopSessions.indexOf(session) === currentWorkshopSessionIndex ? 'rgba(74,158,255,0.2)' : 'rgba(255,255,255,0.05)'"
                         @mouseleave="$el.style.background = workshopSessions.indexOf(session) === currentWorkshopSessionIndex ? 'rgba(74,158,255,0.15)' : 'transparent'">
-                        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" x-text="session.name"></span>
-                        <span style="font-size:10px;color:var(--text-secondary);" x-text="session.messages ? session.messages.length + ' msgs' : '0 msgs'"></span>
+                        <span class="overflow-hidden text-nowrap" style="flex:1;text-overflow:ellipsis;" x-text="session.name"></span>
+                        <span class="text-muted" style="font-size:10px;" x-text="session.messages ? session.messages.length + ' msgs' : '0 msgs'"></span>
                     </div>
                 </template>
-                <div x-show="workshopSessions.filter((s) => !workshopSessionSearchQuery || s.name.toLowerCase().includes(workshopSessionSearchQuery.toLowerCase())).length === 0"
-                    style="padding:12px;text-align:center;color:var(--text-secondary);font-size:12px;">
+                <div class="text-center text-muted" x-show="workshopSessions.filter((s) => !workshopSessionSearchQuery || s.name.toLowerCase().includes(workshopSessionSearchQuery.toLowerCase())).length === 0"
+                    style="padding:12px;font-size:12px;">
                     No matching chats
                 </div>
             </div>
@@ -54,17 +54,17 @@
             <template x-for="(session, idx) in workshopSessions.filter((s) => !workshopSessionSearchQuery || s.name.toLowerCase().includes(workshopSessionSearchQuery.toLowerCase()))" :key="session.id">
                 <div class="workshop-session-item" :class="{ 'active': workshopSessions.indexOf(session) === currentWorkshopSessionIndex }"
                     @click="currentWorkshopSessionIndex = workshopSessions.indexOf(session)" x-data="{ menuOpen: false }">
-                    <span x-text="session.name"
-                        style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
-                    <div style="position:relative;">
-                        <button class="btn-icon-sm" @click.stop="menuOpen = !menuOpen" title="Options">⋯</button>
+                    <span class="overflow-hidden text-nowrap" x-text="session.name"
+                        style="flex:1;min-width:0;text-overflow:ellipsis;"></span>
+                    <div class="position-relative">
+                        <button class="btn-icon-sm" @click.stop="menuOpen = !menuOpen" title="Options">Options</button>
                         <div x-show="menuOpen" @click.away="menuOpen = false" x-cloak class="action-menu"
                             style="right:0;top:100%;margin-top:4px;">
-                            <button @click.stop="renameWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Rename</button>
-                            <button @click.stop="clearWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Clear Messages</button>
-                            <button @click.stop="exportWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Export as Markdown</button>
-                            <button @click.stop="deleteWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false"
-                                style="color:var(--danger,#ef4444);">Delete</button>
+                            <button class="menu-item" @click.stop="renameWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Rename</button>
+                            <button class="menu-item" @click.stop="clearWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Clear Messages</button>
+                            <button class="menu-item" @click.stop="exportWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Export as Markdown</button>
+                            <button class="menu-item menu-item-danger"
+                                @click.stop="deleteWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Delete</button>
                         </div>
                     </div>
                 </div>
@@ -76,11 +76,11 @@
     <div class="workshop-chat-main">
         <!-- Header -->
         <div class="workshop-chat-header">
-            <div style="display:flex;align-items:center;gap:12px;flex:1;flex-wrap:wrap;">
+            <div class="d-flex align-items-center flex-wrap" style="gap:12px;flex:1;">
                 <h3 style="margin:0;font-size:18px;" x-show="workshopMode !== 'embedded'">Workshop Chat</h3>
                 <!-- Workshop chat picks its own provider and model -->
                 <select x-model="aiTaskSettings.workshop.provider"
-                    @change="setAITaskProvider('workshop', $event.target.value)" class="workshop-select"
+                    @change="setAITaskProvider('workshop', $event.target.value)" class="workshop-select form-control"
                     title="Provider used for workshop chat replies" x-show="aiMode === 'api'">
                     <option value="">Default provider</option>
                     <template x-for="option in aiProviderList()" :key="option.id">
@@ -88,51 +88,48 @@
                     </template>
                 </select>
                 <select x-model="aiTaskSettings.workshop.model" @change="saveGenerationParams()"
-                    class="workshop-select" title="AI Model for this chat"
+                    class="workshop-select form-control" title="AI Model for this chat"
                     x-show="aiMode === 'api' && aiTaskProvider('workshop') !== 'nanogpt' && aiTaskProvider('workshop') !== 'custom'">
                     <option value="">Default model</option>
                     <template x-for="model in aiTaskModelChoices('workshop')" :key="model.id">
-                        <option :value="model.id" x-text="model.name + (model.recommended ? ' ⭐' : '')">
+                        <option :value="model.id" x-text="model.name + (model.recommended ? ' — recommended' : '')">
                         </option>
                     </template>
                 </select>
                 <input type="text" x-model="aiTaskSettings.workshop.model" @change="saveGenerationParams()"
-                    class="workshop-select" placeholder="Model name"
+                    class="workshop-select form-control" placeholder="Model name"
                     x-show="aiMode === 'api' && (aiTaskProvider('workshop') === 'nanogpt' || aiTaskProvider('workshop') === 'custom')">
-                <select x-model="aiModel" @change="saveGenerationParams()" class="workshop-select"
+                <select x-model="aiModel" @change="saveGenerationParams()" class="workshop-select form-control"
                     title="Local model for this chat" x-show="aiMode === 'local'">
                     <template x-for="modelName in availableLocalModels" :key="modelName">
                         <option :value="modelName" x-text="modelName"></option>
                     </template>
                 </select>
-                <span x-show="aiTaskNeedsKey('workshop')" class="workshop-select"
-                    style="color:#ffb74d;font-size:11px;">⚠ No API key</span>
-                <span x-show="aiMode === 'local' && availableLocalModels.length === 0"
-                    style="padding:4px 12px;background:rgba(76,175,80,0.1);border:1px solid rgba(76,175,80,0.3);border-radius:6px;font-size:12px;">
-                    ✓ Local GGUF Model Active
+                <span x-show="aiTaskNeedsKey('workshop')" class="workshop-select text-amber"
+                    style="font-size:11px;">No API key</span>
+                <span class="rounded-2 panel-success" x-show="aiMode === 'local' && availableLocalModels.length === 0"
+                    style="padding:4px 12px;font-size:12px;">
+                    Local GGUF Model Active
                 </span>
-                <select x-model="selectedWorkshopPromptId" @change="saveSelectedWorkshopPrompt" class="workshop-select">
+                <select x-model="selectedWorkshopPromptId" @change="saveSelectedWorkshopPrompt" class="workshop-select form-control">
                     <option value="">Default Workshop Prompt</option>
                     <template x-for="p in prompts.filter(p => p.category === 'workshop')" :key="p.id">
                         <option :value="p.id" x-text="p.title"></option>
                     </template>
                 </select>
-                <select x-model="workshopFidelityMode" class="workshop-select">
+                <select x-model="workshopFidelityMode" class="workshop-select form-control">
                     <option value="high">High Fidelity</option>
                     <option value="balanced">Balanced</option>
                     <option value="compressed">Compressed</option>
                 </select>
                 <button class="btn btn-secondary" @click="useWorkshopContextPanel = true; showContextPanel = true"
                     :style="useWorkshopContextPanel ? 'background: rgba(76,175,80,0.2); border-color: rgba(76,175,80,0.5);' : ''"
-                    title="Open Context Panel (used in this chat)">
-                    📚
+                    title="Open Context Panel (used in this chat)">Context
                 </button>
-                <button class="btn btn-secondary"
+                <button class="btn btn-secondary stop-context-button"
                     x-show="useWorkshopContextPanel"
                     @click="useWorkshopContextPanel = false"
-                    title="Stop using Context Panel for this chat"
-                    style="padding:4px 8px;">
-                    ✕
+                    title="Stop using Context Panel for this chat">Stop Using
                 </button>
             </div>
             <button class="btn btn-secondary" @click="showWorkshopChat = false"
@@ -142,9 +139,8 @@
         </div>
 
         <!-- Search Messages -->
-        <div style="padding:8px 12px;border-bottom:1px solid var(--border);">
-            <input type="text" x-model="workshopSearchQuery" placeholder="🔍 Search messages..."
-                style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);font-size:13px;"
+        <div class="border-bottom" style="padding:8px 12px;">
+            <input class="form-control w-100" type="text" x-model="workshopSearchQuery" placeholder="Search messages..."
                 @keydown.escape="workshopSearchQuery = ''">
         </div>
 
@@ -153,8 +149,8 @@
             <template
                 x-if="workshopSessions[currentWorkshopSessionIndex] && workshopSessions[currentWorkshopSessionIndex].messages.length === 0 && !workshopSearchQuery">
                 <div class="workshop-empty-state">
-                    <p style="color:var(--text-secondary);margin:0;">Start a conversation with the AI!</p>
-                    <p style="color:var(--text-secondary);font-size:13px;margin:8px 0 0 0;">
+                    <p class="text-muted" style="margin:0;">Start a conversation with the AI!</p>
+                    <p class="text-muted" style="font-size:13px;margin:8px 0 0 0;">
                         Use <code>@name</code> to reference compendium entries or <code>#scene</code>
                         to reference scenes.
                     </p>
@@ -163,7 +159,7 @@
             <template
                 x-if="workshopSearchQuery && workshopSessions[currentWorkshopSessionIndex] && workshopSessions[currentWorkshopSessionIndex].messages.filter(m => m.content && m.content.toLowerCase().includes(workshopSearchQuery.toLowerCase())).length === 0">
                 <div class="workshop-empty-state">
-                    <p style="color:var(--text-secondary);margin:0;">No messages match your search.</p>
+                    <p class="text-muted" style="margin:0;">No messages match your search.</p>
                 </div>
             </template>
             <template x-if="workshopSessions[currentWorkshopSessionIndex]">
@@ -171,11 +167,6 @@
                     <div class="workshop-message"
                         :class="`workshop-message-${msg.role}` + (msg.isError ? ' workshop-message-error' : '')">
                         <div class="workshop-message-header">
-                            <div class="workshop-message-icon">
-                                <span x-show="msg.role === 'user'">👤</span>
-                                <span x-show="msg.role === 'assistant' && !msg.isError">🤖</span>
-                                <span x-show="msg.isError">⚠️</span>
-                            </div>
                             <div class="workshop-message-role"
                                 x-text="msg.role === 'user' ? 'You' : (msg.isError ? 'Error' : 'Assistant')">
                             </div>
@@ -189,7 +180,7 @@
                                 <div x-html="markdownToHtml(msg.content)"></div>
                             </template>
                             <template x-if="!msg.content && msg.role === 'assistant' && workshopIsGenerating">
-                                <span class="typing-indicator">●●●</span>
+                                <span class="typing-indicator">Thinking…</span>
                             </template>
                         </div>
                     </div>
@@ -199,40 +190,40 @@
 
         <!-- Input Area -->
         <div class="workshop-input-area">
-            <div class="workshop-input-wrapper" style="position:relative;">
+            <div class="workshop-input-wrapper position-relative">
                 <textarea x-model="workshopInput" @input="window.workshopChat.onWorkshopInput($data, $event)"
                     @keydown="window.workshopChat.handleWorkshopKeydown($data, $event)" @keydown.enter.prevent="
                                         if (!$event.shiftKey && workshopInput.trim() && !showWorkshopQuickSearch && !showWorkshopSceneSearch) {
                                             window.workshopChat.sendMessage($data, workshopInput);
                                         }
                                     " placeholder="Type your message... (Use @name for compendium, #scene for scenes)"
-                    rows="3" class="workshop-textarea" :disabled="workshopIsGenerating"></textarea>
+                    rows="3" class="workshop-textarea form-control form-control-lg" :disabled="workshopIsGenerating"></textarea>
 
                 <!-- Compendium Quick Search Dropdown -->
-                <div x-show="showWorkshopQuickSearch" x-cloak class="quick-search-dropdown"
-                    style="position:absolute;bottom:100%;left:0;right:0;max-height:200px;overflow-y:auto;background:var(--bg-primary);border:1px solid var(--border-primary);border-radius:4px;margin-bottom:4px;z-index:9999;">
+                <div x-show="showWorkshopQuickSearch" x-cloak class="quick-search-dropdown position-absolute overflow-y-auto rounded-1 bg-body border"
+                    style="bottom:100%;left:0;right:0;max-height:200px;margin-bottom:4px;z-index:9999;">
                     <template x-for="(item, idx) in workshopQuickSearchMatches" :key="item.id">
-                        <div class="quick-search-item"
+                        <div class="quick-search-item cursor-pointer"
                             @click="window.workshopChat.selectWorkshopQuickMatch($data, item)"
                             :class="{ 'active': idx === workshopQuickSearchSelectedIndex }"
-                            style="padding:8px;cursor:pointer;font-size:13px;">
+                            style="padding:8px;font-size:13px;">
                             <div style="font-weight:600;" x-text="item.title"></div>
-                            <div style="font-size:11px;color:var(--text-secondary);" x-text="item.category">
+                            <div class="text-muted" style="font-size:11px;" x-text="item.category">
                             </div>
                         </div>
                     </template>
                 </div>
 
                 <!-- Scene Search Dropdown -->
-                <div x-show="showWorkshopSceneSearch" x-cloak class="scene-search-dropdown"
-                    style="position:absolute;bottom:100%;left:0;right:0;max-height:200px;overflow-y:auto;background:var(--bg-primary);border:1px solid var(--border-primary);border-radius:4px;margin-bottom:4px;z-index:9999;">
+                <div x-show="showWorkshopSceneSearch" x-cloak class="scene-search-dropdown position-absolute overflow-y-auto rounded-1 bg-body border"
+                    style="bottom:100%;left:0;right:0;max-height:200px;margin-bottom:4px;z-index:9999;">
                     <template x-for="(scene, idx) in workshopSceneSearchMatches" :key="scene.id">
-                        <div class="scene-search-item"
+                        <div class="scene-search-item cursor-pointer"
                             @click="window.workshopChat.selectWorkshopSceneMatch($data, scene)"
                             :class="{ 'active': idx === workshopSceneSearchSelectedIndex }"
-                            style="padding:8px;cursor:pointer;font-size:13px;">
+                            style="padding:8px;font-size:13px;">
                             <div style="font-weight:600;" x-text="scene.title"></div>
-                            <div style="font-size:11px;color:var(--text-secondary);">
+                            <div class="text-muted" style="font-size:11px;">
                                 <template x-if="scene.summary">
                                     <span x-text="scene.summary.substring(0, 60) + '...'"></span>
                                 </template>
@@ -243,12 +234,11 @@
 
                 <button class="btn btn-primary" @click="window.workshopChat.sendMessage($data, workshopInput)"
                     :disabled="!workshopInput.trim() || workshopIsGenerating"
-                    style="align-self:flex-end;margin-top:8px;">
-                    <span x-show="!workshopIsGenerating">Send</span>
+                    style="align-self:flex-end;margin-top:8px;"><span x-show="!workshopIsGenerating">Send</span>
                     <span x-show="workshopIsGenerating">Sending...</span>
                 </button>
             </div>
-            <div style="font-size:12px;color:var(--text-secondary);margin-top:6px;">
+            <div class="text-muted" style="font-size:12px;margin-top:6px;">
                 Press Enter to send, Shift+Enter for new line. Type @ for compendium, # for scenes.
             </div>
         </div>
@@ -258,10 +248,10 @@
     <div class="workshop-context" x-show="showWorkshopContext" x-cloak>
         <div class="workshop-context-header">
             <h4 style="margin:0;font-size:14px;">Quick Reference</h4>
-            <button class="btn-icon-sm" @click="showWorkshopContext = false">×</button>
+            <button class="btn-icon-sm" @click="showWorkshopContext = false" title="Close">Close</button>
         </div>
         <div class="workshop-context-content">
-            <p style="font-size:13px;color:var(--text-secondary);">
+            <p class="text-muted" style="font-size:13px;">
                 Mentioned items will appear here for quick reference.
             </p>
         </div>
