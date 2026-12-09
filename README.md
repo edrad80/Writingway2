@@ -283,8 +283,12 @@ word.
 
 The bridge is small and does four things. Bootstrap 5 draws its components from `--bs-*`
 custom properties, so the app's tokens are fed into them: a Bootstrap component arrives in
-the app's colours, in both themes, with no override rule per component. The reboot's type
-layer is rolled back, because it would land Bootstrap's paragraph and heading margins and
+the app's colours, in both themes, with no override rule per component. Four of those
+variables are an rgb triplet rather than a colour, because the utility classes paint
+through an opacity — `.bg-body` is `rgba(var(--bs-body-bg-rgb), 1)` — and a triplet cannot
+be a reference to a token, so each is written out for the dark theme and again for the
+light. The reboot's type layer is rolled back, because it would land Bootstrap's paragraph
+and heading margins and
 its viewport-scaled heading sizes on top of the app's own `* { margin: 0; padding: 0 }`
 reset, and a type selector outranks `*`. The two names the app already owned are kept:
 `.btn` and its variants keep the app's colours, fed through Bootstrap's own button
@@ -408,9 +412,8 @@ Two values that come close to a Bootstrap word are deliberately not moved, becau
 means the same thing. `align-items:start` is not `align-items-start`, which says
 flex-start. And `gap:8px` is not `gap-2`, because Bootstrap's spacing scale is in rem and
 the app's is in px: a reader whose default font size is not 16px would see every gap grow
-while the rest of the panel stayed put. The colour and the surface of these elements come
-next, and then the spacing and the type sizes, which both want a scale of the app's own
-rather than Bootstrap's steps.
+while the rest of the panel stayed put. The spacing and the type sizes are what is left,
+and both want a scale of the app's own rather than Bootstrap's steps.
 
 What a utility replaces is an attribute, and an attribute beats a rule: an arrangement in a
 `style` attribute can be neither found by searching the stylesheet nor answered by a panel's
@@ -429,6 +432,43 @@ its thirteen arrangement properties, through twelve screens at desk and again at
 width, in the app as it was committed and the app after the change. About 5,100 elements on
 each side at each width, and not one difference. The 24 screenshots taken for it, two themes
 at two widths, are identical pixel for pixel.
+
+The colours went the same way, and there is a trap in it. 212 declarations, across 196 of
+the attributes that were left, are ten classes: the app's four text tokens are `text-muted`,
+`text-body`, `text-body-tertiary` and `text-primary`, its three grounds `bg-body`,
+`bg-body-secondary` and `bg-body-tertiary`, and `border: 1px solid var(--border)` is
+`border`, with `border-top` and `border-bottom` for the two rules that draw a single edge.
+Each reads the variable the bridge already fed the app's token into, so each comes out in
+the app's colour in both themes.
+
+The trap is that four of them do not read a colour, they read an rgb triplet: `.bg-body` is
+`rgba(var(--bs-body-bg-rgb), 1)`, because it paints through an opacity. The bridge had never
+needed those triplets, since nothing used them, so the classes would have painted
+Bootstrap's own palette — a white panel on a white page, in both themes, saying nothing
+about it. The four are written out in the bridge for the dark theme and again for the light
+one, which is the shape the accent's triplet already had, and a guard now fails if one is
+set in a theme and not the other.
+
+One thing did move on screen, and it was broken already. Two search dropdowns in the
+workshop chat asked for `border: 1px solid var(--border-primary)`, and the app has no
+`--border-primary` — the token is `--border`. A `var()` of a name that is not there is not a
+colour: the declaration is dropped when the value is computed, and because the border was
+written as the shorthand, the whole thing went — those two boxes drew no border at all. They
+draw the app's 1px `--border` now, which is what the app's other popups draw. It is the same
+mistake as the two fields that once asked for `background: var(--input-bg)`, so a guard now
+reads every `var()` in the markup and fails if the stylesheets do not define the name.
+
+One element keeps its colour in its attribute: the Light Mode row in AI Settings turns its
+ground from `--bg-tertiary` to `--bg-primary` under the pointer by writing to its own style
+attribute, and a class's `!important` would beat that. It joins the thirteen elements whose
+style attribute Alpine binds, which keep everything for the same reason.
+
+Verified the same way and more strictly: every element in the document, the hidden ones
+included, since a computed colour resolves whether or not the element is painted. About
+13,500 elements across twelve screens at desk width and again at phone width, twenty-four
+computed properties each — the colour, the ground, the four borders, and the arrangement's
+own — and the only difference anywhere is those two borders, which is the fix. The 24
+screenshots are identical pixel for pixel, since neither dropdown was on them.
 
 ### Interface motion
 
@@ -1650,6 +1690,7 @@ What is working now:
 - The field as Bootstrap's own component too: every text field, select and textarea in the app is `.form-control`, the box the app has always drawn for one set as the component's variables (`--field-padding-y`, `--field-padding-x`, `--field-font-size`, `--field-line-height`, `--field-min-height`, `--field-bg`, `--field-color`, `--field-border-color`, `--field-radius`), `.form-control-sm` in the chapter strip and `.form-control-lg` for the boxes a paragraph is typed into, the editor's own textarea the one field kept for itself, the two fields that asked for a `var(--input-bg)` that never existed now filled by the app's ground, and rules in `tests/unit-bootstrap-bridge.js` that fail if a text field in the markup is not the component or if a rule outside the bridge boxes one as a property
 - The size of every button named by a class rather than the markup: the eighteen buttons that set their own padding and type size in a `style` attribute are in one block of `src/styles.css`, each carrying the number the attribute held, and a rule in `tests/unit-bootstrap-bridge.js` that fails if a button in `main.html` states its own padding or type size
 - The arrangement as Bootstrap's utility classes: 490 declarations that were the layout rather than the look, in 306 of the markup's style attributes, are `d-flex`, `align-items-center`, `justify-content-*`, `flex-column`/`flex-row`, `flex-wrap`, `position-relative`/`-absolute`/`-fixed`, `overflow-auto`/`-hidden`/`-y-auto`, `w-100`/`h-100`, `text-center`/`-start`/`-uppercase`/`-capitalize`/`-nowrap`, `rounded-1`/`-2`/`-3` and the bridge's own `cursor-pointer`, with the elements Alpine shows and hides, and the loading screen, keeping their `display` in the attribute where a utility's `!important` would beat the hide, and rules in `tests/unit-bootstrap-bridge.js` that fail if a declaration that moved is still in a style attribute, if a class that looks like a utility is not one, or if a `d-*` sits on an element that is shown and hidden
+- The app's colours as Bootstrap's classes too: the four text tokens are `text-muted`, `text-body`, `text-body-tertiary` and `text-primary`, the three grounds `bg-body`, `bg-body-secondary` and `bg-body-tertiary`, and `border`/`border-top`/`border-bottom`, with the rgb triplets those classes paint through written out in the bridge for both themes, the two search dropdowns that asked for a `--border-primary` existing nowhere now drawing the app's `--border`, and rules in `tests/unit-bootstrap-bridge.js` that fail if a declaration that moved is still in a style attribute, if a triplet is set in one theme and not the other, or if the markup asks for a token the stylesheets do not define
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

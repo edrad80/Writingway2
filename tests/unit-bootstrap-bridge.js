@@ -451,7 +451,7 @@ test('the arrangement is a utility class, and the utility is Bootstrap\'s', () =
     // Every class in the markup that is in one of these families is Bootstrap's:
     // the app has no utility namespace of its own except the cursor. A class that
     // looks like a utility and is not one is a class that does nothing.
-    const families = /^(d-|align-items-|justify-content-|flex-|text-|position-|overflow|w-|h-|mw-|mh-|rounded-|gap-|cursor-)/;
+    const families = /^(d-|align-items-|justify-content-|flex-|text-|position-|overflow|w-|h-|mw-|mh-|rounded-|gap-|cursor-|bg-|border)/;
     const unknown = [];
     for (const match of html.matchAll(/\sclass="([^"]*)"/g)) {
         for (const name of match[1].split(/\s+/)) {
@@ -461,4 +461,76 @@ test('the arrangement is a utility class, and the utility is Bootstrap\'s', () =
         }
     }
     assert.deepEqual(unknown, [], 'these classes look like a utility but are in neither stylesheet');
+});
+
+test('the app\'s colours are utility classes too, and they resolve in both themes', () => {
+    // The palette is in the bridge already, so a colour written as one of the
+    // app's tokens has a Bootstrap class that means the same thing in both
+    // themes — the class reads the variable the bridge fed the token into.
+    const moved = {
+        'color:var(--text-secondary)': 'text-muted',
+        'color:var(--text-primary)': 'text-body',
+        'color:var(--text-tertiary)': 'text-body-tertiary',
+        'color:var(--accent)': 'text-primary',
+        'background:var(--bg-secondary)': 'bg-body-secondary',
+        'background:var(--bg-tertiary)': 'bg-body-tertiary',
+        'background:var(--bg-primary)': 'bg-body',
+        'border:1px solid var(--border)': 'border',
+        'border-top:1px solid var(--border)': 'border-top',
+        'border-bottom:1px solid var(--border)': 'border-bottom'
+    };
+    const vendorText = vendor.toString('utf8');
+    const bridgeText = bridge.replace(/\/\*[\s\S]*?\*\//g, '');
+    const escaped = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const hasRule = (text, name) => new RegExp(`\\.${escaped(name)}(?![\\w-])`).test(text);
+    const missing = Object.entries(moved)
+        .filter(([, utility]) => !hasRule(vendorText, utility) && !hasRule(bridgeText, utility))
+        .map(([declaration, utility]) => `${declaration} -> .${utility}`);
+    assert.deepEqual(missing, [], 'these utilities are in neither the vendored build nor the bridge');
+
+    // Four of these classes paint a token through an opacity rather than as a
+    // colour — .bg-body is `rgba(var(--bs-body-bg-rgb), 1)` — and a triplet cannot
+    // be a reference to a token, so the bridge writes each one out. Without them
+    // the class paints Bootstrap's own palette: a white panel on a white page, in
+    // both themes, saying nothing about it.
+    const lightTheme = bridgeText.slice(bridgeText.indexOf('html.light-mode'));
+    const darkTheme = bridgeText.slice(0, bridgeText.indexOf('html.light-mode'));
+    for (const token of ['--bs-body-color-rgb', '--bs-body-bg-rgb', '--bs-secondary-bg-rgb', '--bs-tertiary-bg-rgb']) {
+        assert.ok(darkTheme.includes(`${token}:`), `${token} should be set in the bridge`);
+        assert.ok(lightTheme.includes(`${token}:`), `${token} should be set again for the light theme`);
+    }
+
+    // And the declaration is gone from the markup, except where something else
+    // writes that property to the element's own style attribute: an Alpine binding
+    // that sets `$el.style.background` is beaten by a class's !important, which is
+    // how a hover would stop working. An element whose style attribute Alpine binds
+    // is left alone for the same reason.
+    const writers = {
+        color: /style\.color/,
+        background: /style\.background/,
+        border: /style\.borderColor/,
+        'border-top': /style\.borderColor/,
+        'border-bottom': /style\.borderColor/
+    };
+    const left = [];
+    for (const match of html.matchAll(/\sstyle="([^"]*)"/g)) {
+        const tag = enclosingTag(match.index);
+        if (/\s:style=/.test(tag)) continue;
+        for (const declaration of match[1].split(';').map(d => d.trim().replace(/\s+/g, ' ').toLowerCase())) {
+            if (!moved[declaration]) continue;
+            const property = declaration.split(':')[0];
+            if (writers[property] && writers[property].test(tag)) continue;
+            left.push(`${declaration} at line ${html.slice(0, match.index).split('\n').length}`);
+        }
+    }
+    assert.deepEqual(left, [], 'these colours are still written in a style attribute');
+
+    // And the markup does not ask for a token that nothing defines. A `var()` of a
+    // name that is not there is not a colour: the declaration is dropped when the
+    // value is computed, so an element that meant to be bordered draws no border at
+    // all. Two search dropdowns asked for `--border-primary` for a long time.
+    const defined = new Set([...`${styles}${vendorText}`.matchAll(/(--[a-z0-9-]+)\s*:/g)].map(m => m[1]));
+    const undefinedTokens = [...new Set([...html.matchAll(/var\((--[a-z0-9-]+)/g)].map(m => m[1]))]
+        .filter(name => !defined.has(name));
+    assert.deepEqual(undefinedTokens, [], 'the markup asks for tokens the stylesheets do not define');
 });

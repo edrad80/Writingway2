@@ -96,6 +96,15 @@ html.light-mode,
     --bs-border-radius-sm: 4px;
     --bs-border-radius-lg: 8px;
     --bs-border-radius-xl: 12px;
+    /* The utility classes read some of these tokens as an rgb triplet rather
+       than as a colour, because they paint through an opacity — .bg-body is
+       `rgba(var(--bs-body-bg-rgb), 1)`, and .text-body the same. A triplet
+       cannot be a reference to a token, so each is written out for the dark
+       theme here and again for the light theme below. */
+    --bs-body-color-rgb: 232, 232, 232;
+    --bs-body-bg-rgb: 26, 26, 26;
+    --bs-secondary-bg-rgb: 42, 42, 42;
+    --bs-tertiary-bg-rgb: 58, 58, 58;
 }
 
 html.light-mode,
@@ -104,6 +113,10 @@ html.light-mode,
     --bs-link-color-rgb: 37, 99, 235;
     --bs-link-hover-color-rgb: 29, 78, 216;
     --bs-focus-ring-color: rgba(37, 99, 235, 0.5);
+    --bs-body-color-rgb: 33, 37, 41;
+    --bs-body-bg-rgb: 248, 249, 250;
+    --bs-secondary-bg-rgb: 255, 255, 255;
+    --bs-tertiary-bg-rgb: 233, 236, 239;
 }
 
 /* 2. The type scale the app was laid out against. */
