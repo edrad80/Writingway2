@@ -1341,7 +1341,8 @@ document.addEventListener('alpine:init', () => {
                     : `${scale}× the share the chapter's length reminder gives it`;
                 return 'How much room each scene of the next draft is given' +
                     (words ? `: about ${words} words, ${share}` : '') +
-                    '. Raise it when a scene stopped short because it ran out of room. ' +
+                    '. A scene that runs out of its room is written again with twice as much, ' +
+                    'at most twice. Raise it when scenes keep running out of room. ' +
                     'It does not change the chapter\'s target.';
             },
 

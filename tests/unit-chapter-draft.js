@@ -118,3 +118,38 @@ test('a scene\'s room is the outline\'s share of the chapter, or more at the dia
         [1, 1.5, 2, 3].map(scale => draft.tokenBudget(draft.sceneRoom(583, scale))),
         [1166, 1750, 2332, 3498], 'and the room follows the dial');
 });
+
+// A scene that runs out of the room it was given is written again with twice as
+// much rather than left half written, so the rooms it is written in are the dial's
+// room and the doublings of it, in the order they are tried. The ladder stops where
+// the app has nothing more to give, which is where the app's ceiling on a single
+// answer is what binds, and the writer is told when a scene has had all of it.
+test('a scene that runs out of room is written again with twice as much', () => {
+    assert.deepEqual(draft.roomRounds(583, 1), [
+        { words: 583, tokens: 1166 },
+        { words: 1166, tokens: 2332 },
+        { words: 2332, tokens: 4664 }
+    ], 'the share the outline asks for, then twice the room, then twice that again');
+
+    // Three tries is where the app stops spending the writer's tokens on one beat,
+    // so a room that could still be doubled ends there rather than being written
+    // all night.
+    assert.deepEqual(draft.roomRounds(583, 3).map(room => room.tokens), [3498, 6996, 8000],
+        'a room at the dial\'s largest share is doubled twice, and the last try is the ceiling');
+
+    // A room already at the ceiling has nothing more to be given, so there is no
+    // second try to make.
+    assert.deepEqual(draft.roomRounds(3000, 1), [
+        { words: 3000, tokens: 6000 },
+        { words: 4000, tokens: 8000 }
+    ], 'a room too big to double ends at the ceiling on a single answer');
+    assert.deepEqual(draft.roomRounds(5000, 1), [{ words: 5000, tokens: 8000 }],
+        'and a room already at the ceiling is written in as it stands');
+
+    // The room is said in the words its tokens hold, as tokenBudget says them.
+    for (const room of [...draft.roomRounds(583, 1), ...draft.roomRounds(3000, 1), ...draft.roomRounds(100, 1)]) {
+        assert.equal(draft.tokenBudget(room.words), room.tokens, `${room.words} words is the room it says`);
+    }
+    assert.deepEqual(draft.roomRounds(100, 1).map(room => room.words), [100, 600, 1200],
+        'a scene whose share is tiny grows by the room the app hands a scene at the least');
+});

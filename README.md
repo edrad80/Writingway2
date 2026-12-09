@@ -813,10 +813,14 @@ counting them as written — so a scene that breaks off mid-word is the writer's
 finished scene they have to find. Writing in a marked scene yourself takes the mark off it. Why a scene
 stopped is kept with the mark, because only one of the two reasons is the writer's to fix: the strip
 reads *stopped short: out of room* when the answer ran into the room the scene was given, and plain
-*stopped short* when the answer was cut off from outside instead. The line under the button says which
-of the scenes stopped for room, and when any did it says what to do about it: give each scene more room
-under the Draft button, then Generate Chapter again. See [A scene that stopped short of its
-end](#a-scene-that-stopped-short-of-its-end).
+*stopped short* when the answer was cut off from outside instead. A scene that runs out of its room is
+written again right there with twice the room, because the room is the app's to give: the ladder is the
+dial's room, then twice it, then twice that again, and it stops at the app's own ceiling on a single
+answer. The line under the button says when a scene was written again that way, since that draft took
+longer and cost more than a scene's worth of the writer's tokens. A scene that runs out of the largest
+room the app can ask for in one answer is the writer's, and the line says what is left to do — give the
+chapter a longer length, or finish the scene by hand — rather than sending them to a dial with nothing
+left to give. See [A scene that stopped short of its end](#a-scene-that-stopped-short-of-its-end).
 
 Each scene is asked for the share of the chapter's own length reminder that belongs to it — a `Length
 and POV` reminder of "~3,500 words" over seven scenes is 500 words each — and **Room per scene** under
@@ -824,8 +828,9 @@ the Draft button (and in the panel's third step) gives the whole draft more room
 3× the share, with the words each scene will be asked for written beside each choice, *1,000 words (2×
 the outline's share)*. It changes how long each scene runs, not what the chapter comes to: the reminder
 still says what the chapter is meant to be, and the prompt's own budget follows from the room the dial
-gives. The dial is kept in the browser rather than with the project, so it is there for the next draft
-and is never part of a backup.
+gives. Since a scene that runs out of room is written again with twice as much, raising the dial raises
+that whole ladder: it is worth raising when scenes keep running out. The dial is kept in the browser
+rather than with the project, so it is there for the next draft and is never part of a backup.
 
 `tests/unit-outline-csv.js` covers the block in both directions, the plan as the writer wrote it, the
 scene titles and the POV reading,
@@ -838,8 +843,9 @@ import that finds a chapter by its link after it is renamed.
 own text that takes the page while no scene is open, a row that drops its scene, and a chapter of six
 scenes the strip shows whole, and `tests/unit-chapter-draft.js` and `tests/ui-chapter-draft.js` cover the
 plan of a chapter draft, the prompts it sends, the scene-by-scene write, the chapter's own text
-filling as each scene lands, the room each scene is given at each setting of the dial, the scene a
-stopped-short answer is kept in and written again from, and why the strip says a scene stopped short.
+filling as each scene lands, the room each scene is given at each setting of the dial and the rooms a
+scene that runs out of it is written in again, the scene a stopped-short answer is kept in, the mark
+that goes with it and the way it is written again from, and why the strip says a scene stopped short.
 
 ## Rewriting a selection
 
@@ -1343,7 +1349,7 @@ What is working now:
 - A chapter's own outline: its beats and scene titles, **Generate scenes** planning the chapter's scenes from the story bible, the scenes listed in the panel with an editable title and beat, and the editable scene rows above the editor
 - A chapter linked to a row of the project's kept outline: **Link to this chapter's outline** and **Link to the preceding chapter's outline** beside the full list of rows in the chapter's Options dialog, where the list is the rows the project really holds and never a row read off a chapter, the row's fields and beats giving the chapter its plan, a chapter with no scenes taking the row's beats as its scenes, **Load an outline sheet** keeping a sheet's rows alone for that linking, and an outline import that finds the chapter by its link after it has been renamed
 - Opening a chapter from its name in the sidebar: the chapter's scenes and its own text with no scene open, the open scene's editor in place of the chapter's text, so the same prose is never in two boxes at once, and the same name clicked again folding the strip of scenes away and leaving the chapter's text at full height
-- A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text as each scene lands, with **Room per scene** raising what each scene of the next draft is asked for without changing what the chapter's reminder says the chapter comes to, and a scene marked with why it stopped short (*out of room* or plain *stopped short*)
+- A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text as each scene lands, with **Room per scene** raising what each scene of the next draft is asked for without changing what the chapter's reminder says the chapter comes to, a scene that runs out of its room written again with twice as much before the draft moves on, and a scene the app has nothing more to give marked with why it stopped short (*out of room* or plain *stopped short*)
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing
 - The scene generator is a prompt of the writer's own: it goes out word for word, with the beat, the scene so far, the synopsis, the cast, the world, the plan of the chapter it belongs to and how the story should read dropped into its `{{ }}` names, and the point of view written out as its rule above it
 - The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the scene plan, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
@@ -1424,9 +1430,15 @@ stops is not one. An answer that ran into the room it was given, stopped with `m
 is reported the same way, because raising the room for that step is the writer's to do: **Max Length**
 in the step's own settings, or, for a chapter draft, **Room per scene** beside the Draft button, which
 raises what each scene of the chapter is asked for without changing what the chapter's length reminder
-says the chapter comes to. Which of the two stopped a scene is kept with the scene rather than only said
-at the time: *stopped short: out of room* is a scene the dial can help, and plain *stopped short* is one
-that was cut off and wants Generate Chapter again.
+says the chapter comes to. A chapter draft does not wait for the writer on the first of those: a scene
+that runs out of the room the dial gives it is written again right there with twice as much, twice over
+at most, since the room is the app's to give and the writer asked for the chapter rather than for one
+scene of it. The ladder is the dial's room, then twice it, then twice that again, and a room already at
+the app's ceiling on a single answer — `MAX_TOKENS`, eight thousand tokens — is written in as it stands
+rather than written again for nothing. Only the room is written again for: an answer cut off from
+outside would only be cut off again, so it is kept and marked. Which of the two stopped a scene is kept
+with the scene rather than only said at the time: *stopped short: out of room* is a scene the app has
+given every room it has for it, and plain *stopped short* is one that wants Generate Chapter again.
 
 A scene written from an answer that stopped short is kept rather than thrown away, and marked: the strip
 above the editor shows *stopped short* beside that scene's length, the line under **Generate Chapter**

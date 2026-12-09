@@ -9,7 +9,11 @@
 //
 // The chapter's outline sizes the work: a "Length and POV reminder" of "~3,500
 // words" is shared out between the scenes, so the button can say up front how
-// many scenes it will write and roughly how many words that is.
+// many scenes it will write and roughly how many words that is. A scene that
+// runs out of the room that share gives it is written again at once with twice
+// as much, since the room is the app's to give and the writer asked for the
+// chapter rather than for one scene of it. A scene that runs out of every room
+// the app gives it is left for the writer, with the reason kept on the scene.
 (function () {
     // The outline sheet owns the length reminder the draft sizes its scenes by.
     // Taken at load: it never changes once the page has loaded, and this module
@@ -31,6 +35,17 @@
     // end can be given more without the chapter's own target moving. See the
     // draft-room control beside the Draft button (main.html).
     const ROOM_SCALES = [1, 1.5, 2, 3];
+
+    // A scene that runs out of the room it was given is written again at once
+    // with twice as much, rather than being left half written for the writer to
+    // notice and set going again: the room is the app's to give, and the writer
+    // asked for the chapter rather than for one scene of it. Three tries is the
+    // dial's room and two doublings of it, which is as far as it is worth
+    // spending a scene's worth of the writer's tokens on the same beat: a scene
+    // that runs out of room that size is one the chapter's own length has no
+    // room for, and that is the writer's to decide about.
+    const ROOM_ATTEMPTS = 3;
+    const ROOM_GROWTH = 2;
 
     // A dial that says nothing, or says something else, is the share the outline
     // asks for: the room is never left to whatever the browser had stored.
@@ -148,6 +163,37 @@
     // the chapter's own reminder divides between its scenes, at the writer's dial.
     function sceneRoom(perSceneWords, scale) {
         return Math.max(1, Math.round(perSceneWords * roomScale(scale)));
+    }
+
+    // The next room a scene is given when it runs out of the one it had: twice
+    // the tokens, since the tokens are what the model actually runs out of, told
+    // in words again the way tokenBudget tells them. Null when the app has
+    // nothing more to give — a room already at the ceiling is not one there is
+    // any point trying a scene again on.
+    function nextRoom(room) {
+        const tokens = Math.min(MAX_TOKENS, Math.round(room.tokens * ROOM_GROWTH));
+        if (tokens <= room.tokens) return null;
+        return { words: Math.round(tokens / 2), tokens };
+    }
+
+    /**
+     * The rooms one scene is written in, in the order they are tried: the room the
+     * writer's dial gives it, then twice that, and so on while the app has more to
+     * give and tries left to spend. A scene that ends in the last of them ends in
+     * every room the app has for it.
+     * @param {number} perSceneWords - The share of the chapter the outline divides out
+     * @param {number} scale - The dial beside the Draft button
+     * @returns {{words: number, tokens: number}[]} - The rooms, the dial's first
+     */
+    function roomRounds(perSceneWords, scale) {
+        const rounds = [];
+        const first = sceneRoom(perSceneWords, scale);
+        let room = { words: first, tokens: tokenBudget(first) };
+        while (room && rounds.length < ROOM_ATTEMPTS) {
+            rounds.push(room);
+            room = nextRoom(room);
+        }
+        return rounds;
     }
 
     // The prompt history keeps what the model was asked, as a single beat does.
@@ -271,12 +317,12 @@
             const perScene = before.targetWords > 0
                 ? Math.max(1, Math.round(before.targetWords / entries.length))
                 : SCENE_WORDS;
-            // The room each scene is given: the share the chapter's own reminder
-            // divides between its scenes, at the dial beside the Draft button. A
-            // scene that runs out of its room is the writer's to give more to, and
-            // that dial is where they give it.
+            // The rooms a scene is written in, in the order they are tried: the
+            // share the chapter's own reminder divides between its scenes, at the
+            // dial beside the Draft button, and twice as much again for a scene
+            // that runs out of it. See roomRounds.
             const scale = roomScale(options.roomScale === undefined ? app.chapterSceneRoom : options.roomScale);
-            const roomWords = sceneRoom(perScene, scale);
+            const rounds = roomRounds(perScene, scale);
             // The chapter's plan, from the outline: what the panel is showing, else
             // what the chapter itself holds. Every scene is written to it.
             const chapterFields = options.fields && Object.keys(options.fields).length
@@ -288,6 +334,10 @@
             // The scenes the model stopped short of the end of, by title, so the
             // writer is told which ones are not finished rather than finding them.
             const stopped = [];
+            // The scenes that ran out of their room and were written again for it,
+            // so the room the app gave them is said rather than being something the
+            // writer works out from what the draft cost.
+            const roomy = [];
             // The chapter's own text is the page a chapter draft writes to, so the
             // pane holds the chapter rather than following one scene at a time: the
             // chapter comes together in one window, and no scene's editor replaces
@@ -305,49 +355,77 @@
                     continue;
                 }
                 const beat = beatOf(entry.scene);
+                const sceneTitle = text(entry.scene.title) || 'an untitled scene';
                 app.chapterDraftSceneId = entry.scene.id;
-                setStatus(app, `Writing "${title}"… scene ${done + 1} of ${write.length} ` +
-                    `(${wordCount(roomWords)} words each)`);
-                const prompt = await window.Generation.buildBeatPrompt(app, beat, '', false, {
-                    chapterSoFar: soFar(written),
-                    // The chapter draft is its own feature, with its own provider and
-                    // model, so its prompts follow that model's window.
-                    task: 'drafting',
-                    // The chapter's plan from the bible, so every scene it writes
-                    // serves what the outline gave this chapter.
-                    chapter,
-                    chapterFields
-                });
-                signal.throwIfAborted();
-
-                let prose = '';
-                const answer = await window.Generation.streamGeneration(prompt, token => {
+                // The scene is written in the room the dial gives it. One that runs
+                // out of that room is written again right here with twice as much,
+                // rather than being left half written for the writer to notice and
+                // set going again: the room is the app's to give, and the writer
+                // asked for the chapter rather than for one scene of it. Only the
+                // room is written again for — an answer cut off from outside would
+                // only be cut off again — and a room that could not be raised is not
+                // tried at all (see roomRounds).
+                let kept = null;
+                let prompt = null;
+                let tries = 0;
+                let lastRoom = rounds[0];
+                for (const room of rounds) {
+                    tries++;
+                    lastRoom = room;
+                    setStatus(app, tries === 1
+                        ? `Writing "${title}"… scene ${done + 1} of ${write.length} ` +
+                            `(${wordCount(room.words)} words each)`
+                        : `"${sceneTitle}" ran out of its room: writing it again with ` +
+                            `${wordCount(room.words)} words…`);
+                    prompt = await window.Generation.buildBeatPrompt(app, beat, '', false, {
+                        chapterSoFar: soFar(written),
+                        // The chapter draft is its own feature, with its own provider and
+                        // model, so its prompts follow that model's window.
+                        task: 'drafting',
+                        // The chapter's plan from the bible, so every scene it writes
+                        // serves what the outline gave this chapter.
+                        chapter,
+                        chapterFields
+                    });
                     signal.throwIfAborted();
-                    prose += token;
-                }, app, { signal, task: 'drafting', maxTokens: tokenBudget(roomWords) });
-                signal.throwIfAborted();
-                if (!prose.trim()) throw new Error(`The model returned no prose for "${entry.scene.title}".`);
+
+                    let got = '';
+                    const answer = await window.Generation.streamGeneration(prompt, token => {
+                        signal.throwIfAborted();
+                        got += token;
+                    }, app, { signal, task: 'drafting', maxTokens: room.tokens });
+                    signal.throwIfAborted();
+                    // An answer that says nothing is not worth the room the one
+                    // before it was given, so the scene keeps that one instead.
+                    if (!got.trim()) break;
+                    const short = !!(answer && answer.truncated);
+                    kept = { text: got, short, because: short ? text(answer.stoppedBecause) : '' };
+                    if (!short || kept.because !== 'room') break;
+                }
+                if (!kept) throw new Error(`The model returned no prose for "${entry.scene.title}".`);
                 // An answer that stopped before its own end is kept rather than
                 // thrown away, and the scene is marked: what it holds is not a
                 // finished scene, so the writer is told, and the next draft writes
                 // it again instead of counting it as done. Why it stopped is kept
                 // with the mark, since the two are the writer's to tell apart: a
-                // scene that ran out of its room wants more room, which is theirs
-                // to give, and one whose stream was cut off wants the draft run
-                // again (see readResponse in src/generation.js).
-                const stoppedShort = !!(answer && answer.truncated);
-                const because = stoppedShort ? text(answer.stoppedBecause) : '';
-
+                // scene that ran out of its room wants more room, and one whose
+                // stream was cut off wants the draft run again (see readResponse in
+                // src/generation.js). Whether the app had more room to give it is
+                // kept too, since that is what says whether the advice is to raise
+                // the dial or to give the chapter more length.
+                const prose = kept.text;
+                const stoppedShort = kept.short;
+                const because = kept.because;
+                const atTop = !nextRoom(lastRoom);
                 await window.Save.writeSceneText(app, entry.scene, prose.trim(), { stoppedShort, because });
                 flashWritten(app);
                 await remember(app, entry.scene, beat, prompt);
                 entry.text = prose.trim();
                 written += (written ? '\n\n' : '') + entry.text;
                 done++;
+                if (tries > 1) roomy.push(sceneTitle);
                 if (stoppedShort) {
-                    stopped.push({
-                        title: text(entry.scene.title) || 'an untitled scene', because
-                    });
+                    stopped.push({ title: sceneTitle, because, atTop });
                 }
                 // The chapter box takes what the chapter is now, scene by scene, so
                 // the chapter comes together in one place as it is written rather
@@ -369,20 +447,34 @@
 
             // Which scenes stopped short, and why each one did: the writer is told
             // the difference, because the two reasons take different things from
-            // them. A scene that ran out of its room wants more room, which the
-            // dial beside the Draft button gives it; one whose answer was cut off
-            // wants no more than the draft run again.
+            // them. A scene that ran out of its room wants more room; one whose
+            // answer was cut off wants no more than the draft run again.
             const named = stopped.map(item => {
                 const phrase = shortPhrase(item.because);
                 return phrase ? `${item.title}, ${phrase}` : item.title;
             }).join('; ');
-            const advice = stopped.some(item => item.because === 'room')
-                ? 'Give each scene more room under the Draft button, then Generate Chapter again to write them.'
-                : 'Generate Chapter again to write them.';
-            const message = stopped.length
-                ? `Wrote ${count(done, 'scene', 'scenes')} in "${title}": ` +
-                    `${stopped.length} stopped short of the end (${named}). ${advice}`
-                : `Wrote ${count(done, 'scene', 'scenes')} in "${title}"`;
+            // A scene the app wrote again for its room is said, since that draft
+            // took longer and cost more than one scene's worth of tokens for it, and
+            // it is the app's doing rather than the writer's.
+            const again = roomy.length
+                ? `${count(roomy.length, 'scene', 'scenes')} written again with more room`
+                : '';
+            const detail = [again, stopped.length
+                ? `${stopped.length} stopped short of the end (${named})` : ''].filter(Boolean).join(', and ');
+            // What the writer can do about a scene that stopped for room, which
+            // depends on what the app had left to give it: a scene whose last room
+            // was still short of the ceiling is one a higher dial helps, and one
+            // already given everything the app hands out for a single answer is not.
+            const roomed = stopped.filter(item => item.because === 'room');
+            const top = ROOM_SCALES[ROOM_SCALES.length - 1];
+            const advice = roomed.length
+                ? (roomed.some(item => !item.atTop) && scale < top
+                    ? 'Give each scene more room under the Draft button, then Generate Chapter again to write them.'
+                    : 'A scene cannot be given more room than that: give the chapter a longer length, or finish the scene by hand.')
+                : stopped.length ? 'Generate Chapter again to write them.' : '';
+            const message = `Wrote ${count(done, 'scene', 'scenes')} in "${title}"`
+                + (detail ? `: ${detail}.` : '')
+                + (advice ? ` ${advice}` : '');
             const tone = stopped.length ? 'warning' : 'success';
             const hold = stopped.length ? 14000 : 8000;
             setStatus(app, message, tone, hold);
@@ -412,8 +504,9 @@
     const ChapterDraft = {
         plan, beatOf, run, cancel, promptForScene, SCENE_WORDS,
         // The dial beside the Draft button: the shares it offers, the share a
-        // value means, and the room a scene comes to at one of them.
-        ROOM_SCALES, roomScale, sceneRoom, tokenBudget
+        // value means, the room a scene comes to at one of them, and the rooms a
+        // scene that runs out of its own is written in again.
+        ROOM_SCALES, roomScale, sceneRoom, tokenBudget, roomRounds
     };
 
     window.ChapterDraft = ChapterDraft;
