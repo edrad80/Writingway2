@@ -52,6 +52,16 @@
                 'your writing.',
             '- In either case, ensure that the characters, setting, tone, and plot progress logically.',
             '- Use creativity to produce the next segment of the narrative in a coherent and engaging way.',
+            // The numbers are where a draft contradicts itself most easily, because
+            // the model has to invent them and then do arithmetic with its own
+            // invention. The rule is what the passage above asks for, said as the
+            // thing to check rather than as a prohibition: see the settled facts in
+            // src/modules/settled-facts.js, which is where a chapter's own times,
+            // days and counts are kept for the scenes after them.
+            '- Any clock time, day, date, count or measurement it writes agrees with the material above: ' +
+                'where the story has already given one, that one is used rather than a second one ' +
+                'invented beside it, and any interval it states adds up against the times already on ' +
+                'the page.',
             '',
             '{{ plan }}',
             '',

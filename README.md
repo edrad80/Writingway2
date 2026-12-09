@@ -927,6 +927,14 @@ point of view, which is the part that changes with the scene:
   again inside the story details block — and a name the app does not know is left in the text as the
   writer wrote it.
 
+**The app's own prompt asks for prose that keeps its numbers straight**: a clock time, day, date, count
+or measurement agrees with the plan, the story notes and the prose above it; a time the story has
+already given is used rather than a second one invented beside it; and any interval it states adds up
+against the times already on the page. Numbers are where a draft contradicts itself most easily, since
+the model invents the number and then does arithmetic on its own invention — `23:44` beside *fourteen
+minutes* — and nothing else in the app can put that right. A writer who saves a prompt of their own
+takes their own wording instead.
+
 The app writes no line of its own under the prompt: no restated rules, no word count, and nothing
 saying where the scene sits in its chapter. What it adds is reference material, which is the writer's
 to choose: the scenes the beat mentions with `#`, the compendium entries it names with `@`, and, for a

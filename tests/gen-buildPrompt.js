@@ -46,6 +46,13 @@ async function run() {
     assert.ok(baseline.messages[0].content.includes('tells it in their own voice'),
         'a point of view is written as the rule it means, not only as its label');
     assert.ok(baseline.messages[1].content.includes('Alice sat by the window.'));
+    // The app's own prompt is where the prose is asked for. A time, a day or a
+    // count the model invents and then contradicts itself about is the one thing
+    // the chapter's prose above it cannot quietly put right, so the rule against
+    // a second one is the app's own wording rather than the writer's to add.
+    assert.ok(baseline.messages[1].content
+        .includes('count or measurement it writes agrees with the material above'),
+    'the app asks for times, days and counts that agree with what is above them');
     for (const [input, expected] of [
         ['Let @[Foo] attack @[Bar]', 'Let Foo attack Bar'],
         ['Recall #[The First Battle].', 'Recall The First Battle.'],
