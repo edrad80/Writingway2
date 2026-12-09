@@ -20,7 +20,7 @@ function checkBeat(input, expected, options = {}) {
         // 'Scene Instructions: {{ highlighted_text }}'.
         const block = '\nScene Instructions: ' + expected + '\n';
         assert.ok(user.includes(block), 'Incorrect beat: ' + input);
-        assert.ok(user.trim().endsWith('narration and dialogue as contextually'),
+        assert.equal(prompt.blocks[prompt.blocks.length - 1].label, 'Scene prompt',
             'and the scene generator prompt is the last thing sent');
         assert.ok(prompt.asString().includes(block));
         for (const entry of options.compendiumEntries || []) {
@@ -83,7 +83,7 @@ async function run() {
     const sizedUser = sized.messages[1].content;
     assert.ok(sizedUser.includes('\nScene Instructions: She counts the accounts twice.\n'),
         'the beat goes where the scene generator prompt asks for it');
-    assert.ok(sizedUser.trim().endsWith('narration and dialogue as contextually'),
+    assert.equal(sized.blocks[sized.blocks.length - 1].label, 'Scene prompt',
         'and the prompt is the last thing sent, with nothing of the app\'s under it');
     assert.ok(!sizedUser.includes('HOW TO WRITE THIS PASSAGE'),
         'so nothing restates the rules, and nothing says where the scene sits');
@@ -271,7 +271,7 @@ async function run() {
         ['System prompt', 'The chapter so far', 'Settled facts', 'Scene prompt'],
         'the facts go above the request to write, under the name of their own');
     assert.ok(settled.messages[1].content.includes('- 23:44 the bell rang'));
-    assert.ok(settled.messages[1].content.trim().endsWith('narration and dialogue as contextually'),
+    assert.equal(settled.blocks[settled.blocks.length - 1].label, 'Scene prompt',
         'and nothing of the app\'s goes under the prompt itself');
     assert.equal(settled.budget.blocks.find(block => block.label === 'Settled facts').trimmable, false,
         'what the story has settled is not given up to fit a budget');
@@ -313,7 +313,7 @@ async function run() {
     assert.ok(sent.includes('STORY DETAILS:\nGenre: crime'), 'the story details stay');
     assert.ok(sent.includes('\nScene Instructions: She grabs her coat.\n'),
         'the beat rides in the scene generator prompt');
-    assert.ok(sent.trim().endsWith('narration and dialogue as contextually'),
+    assert.equal(trimmed.blocks[trimmed.blocks.length - 1].label, 'Scene prompt',
         'and the scene generator prompt is still the last thing sent');
     assert.ok(trimmed.messages[0].content.includes('1st person'), 'the system prompt is never touched');
     assert.equal(trimmed.blocks.filter(block => block.included === false).length, 3,

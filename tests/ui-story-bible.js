@@ -386,6 +386,29 @@ run(async page => {
         'and the one line the app does write under it is the length the chapter draft asks a scene ' +
         'for, which is a share of the chapter\'s own length rather than anything about the story');
 
+    // An entry the Compendium editor wrote has no summary and no body: its text is in
+    // its sheet fields, which is the only place the character is described. A prompt
+    // sent the bare name describes nobody, so the sheet is what has to go with it.
+    const entriesBefore = (await entriesOf(page, project.id)).length;
+    const withSheet = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const id = 'entry-written-in-the-editor';
+        await db.compendium.add({
+            id, projectId: app.currentProject.id, category: 'characters', title: 'Sable Marr',
+            summary: '', body: '', tags: [],
+            fields: { Role: 'protagonist', 'Dialogue Style': 'Clipped, exact.' }
+        });
+        const chapter = (app.chapters || []).find(row => row.title === '1 - Twelve Accounts');
+        const prompt = await window.ChapterDraft.promptForScene(
+            app, chapter, app.currentScene.id, chapter.fields || {});
+        await db.compendium.delete(id);
+        return prompt.messages.find(message => message.role === 'user').content;
+    });
+    assert.ok(withSheet.includes('- Sable Marr\n  Role: protagonist\n  Dialogue Style: Clipped, exact.'),
+        'an entry whose text is in its sheet fields carries the sheet, not its name alone');
+    assert.equal((await entriesOf(page, project.id)).length, entriesBefore,
+        'and the entry the check added is gone again');
+
     // The rest of the story bible steps are driven from their pages again.
     await openCompendium(page, 'story');
     await page.waitForFunction(() => window.__test.getApp().showCodexPanel);

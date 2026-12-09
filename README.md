@@ -897,7 +897,10 @@ writing rather than waiting to be mentioned:
 - **Every scene the app writes from a beat** carries it: `THE STORY BIBLE (what this story has already
   settled: keep these names and facts, and do not contradict them)`, then `CAST:` with one line per
   character, then `WORLD:` with one line per place, item or piece of lore, each naming the half it
-  belongs to. A project with no cast, no world and no outline adds nothing, and a scene generator
+  belongs to. The line is the entry's own words rather than only its name: an entry that keeps its text
+  in its sheet fields, which is how the Compendium editor writes one, carries the whole sheet under its
+  name, so a model is given the character rather than the character's name. A project with no cast, no
+  world and no outline adds nothing, and a scene generator
   prompt that asks for the cast and the world by `{{ }}` name carries them itself, so what is left in
   the block is the parts that prompt did not name (see [How the prose steps are
   asked](#how-the-prose-steps-are-asked)).
@@ -926,14 +929,19 @@ writing rather than waiting to be mentioned:
   chapter's own prose as it is written. See [The facts a chapter has already
   settled](#the-facts-a-chapter-has-already-settled).
 
-The lines are the entries' own summaries rather than their whole sheets: the detail stays behind the
-mentions and the Context Panel, which put a full entry in a prompt on demand. One line is cut at 240
-characters, so a long summary cannot swallow the block. The block itself is not reference material the
+The lines are the entries' own words rather than only their names. An entry with a summary or a body is
+carried by that description, cut at 240 characters so one long summary cannot swallow the block. An
+entry whose text lives in its sheet fields instead — which is what the Compendium editor writes, and
+what a generated or imported character leaves behind once it is edited — has no summary to read, so the
+whole sheet goes in under the entry's name, one field per line and not cut at all: a character's voice,
+its arc and what it must never do are the reason the entry is in the block, and half a rule is worse
+than none. The block itself is not reference material the
 app gives up to fit a budget — previous scenes, compendium references and the chapter so far are
 dropped first.
 
 `tests/unit-story-bible.js` covers the block: the cast, the world, a chapter's plan, a caller that
-wants the settled facts without a plan, an entry with nothing but a name, and a project with no bible
+wants the settled facts without a plan, an entry with nothing but a name, an entry the editor wrote and
+whose whole sheet goes with the passage, and a project with no bible
 at all. `tests/gen-buildPrompt.js` covers where it sits in a prompt and that a prompt over its budget
 gives up everything else first, `tests/ui-story-bible.js` covers the steps on the pages that hold
 them, the outline page's rows and their saving, the cast and the world a scene prompt carries by name,

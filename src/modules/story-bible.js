@@ -363,19 +363,44 @@
 
     // ------------------------------------------- the bible in the prose prompts
 
-    // One line of the standing block: enough to know who or what an entry is, with
-    // the detail left to the mentions and the Context Panel, where the writer put
-    // it. The value is cut to the same limit a step's own list of what is on file
-    // uses, so one long summary cannot swallow the block. A world element says which
-    // half it belongs to, since the model cannot see the panel it came from.
+    // One line of the standing block: enough to know who or what an entry is, so a
+    // passage keeps to the story's people and places rather than only to their names.
+    // An entry that described itself — a summary or a body, which is what an
+    // imported sheet and a generated bible both write -- is carried as it described
+    // itself, cut to the same limit a step's own list of what is on file uses, so one
+    // long summary cannot swallow the block. An entry written in the Compendium
+    // editor keeps its text in its sheet fields instead and has no summary to read,
+    // so its fields go in whole, one per line under the entry's name: the sheet is
+    // the only place its character or its place is described. A world element says
+    // which half it belongs to, since the model cannot see the panel it came from.
     function bibleLine(entry) {
         const fields = (entry && entry.fields) || {};
         const said = text(entry && entry.summary) || text(fields.Summary) || text(entry && entry.body);
-        const line = text(said.split(/\r?\n/)[0]);
-        const value = line.length > VALUE_LIMIT ? `${line.slice(0, VALUE_LIMIT)}…` : line;
         const category = text(entry && entry.category);
         const half = category && category !== 'characters' ? ` (${category})` : '';
-        return `- ${text(entry && entry.title)}${half}${value ? ` — ${value}` : ''}`;
+        const head = `- ${text(entry && entry.title)}${half}`;
+        if (said) {
+            const line = text(said.split(/\r?\n/)[0]);
+            const value = line.length > VALUE_LIMIT ? `${line.slice(0, VALUE_LIMIT)}…` : line;
+            return `${head}${value ? ` — ${value}` : ''}`;
+        }
+        const sheet = sheetLines(fields);
+        return sheet ? `${head}\n${sheet}` : head;
+    }
+
+    // The sheet fields of an entry as the lines the standing block carries under its
+    // name, in the order the sheet keeps them and as the writer wrote them. They are
+    // not cut: a character's voice, its arc and what it must never do are the reason
+    // the entry is in the block at all, and half a rule is worse than none. `Summary`
+    // is left out, since bibleLine above has already carried it wherever it holds
+    // anything.
+    function sheetLines(fields) {
+        return Object.entries(fields || {}).map(([name, value]) => {
+            if (name === 'Summary') return '';
+            const said = text(value);
+            if (!said) return '';
+            return `${name}: ${said}`.split('\n').map(line => `  ${line}`).join('\n');
+        }).filter(Boolean).join('\n');
     }
 
     /**

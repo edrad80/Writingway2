@@ -32,22 +32,17 @@
         SCENE_SYSTEM: 'You are a helpful writing assistant that will follow the directions of the user.',
 
         SCENE_PROMPT: [
-            'As a creative writing expert, Generate a scene which will generate novelistic prose ' +
-                'based on the provided instructions.. determine whether the beat explicitly ' +
-                'references dialogue. If so, explicitly references dialogue, then expand it by ' +
-                'developing a long, natural, and dynamic verbal exchange that reflects the ' +
-                'characters’ personalities through informal, colloquial language—including natural ' +
-                'interruptions, overlapping remarks, and reactive banter that mimics real ' +
-                'conversation. If instructions does not explicitly mention dialogue, feel free to ' +
-                'use a balanced approach that may include dialogue along with brief narration or ' +
-                'internal context as needed. Provide succinct anatomical descriptions centered on ' +
-                'size, shape, and motion. Use concise similes and metaphors that tie anatomical ' +
-                'details directly to character movement. Integrate these details directly and ' +
-                'naturally into actions and gestures without resorting to overly ornate language. ' +
-                'Ensure each description is brief, striking, and enhances the narrative’s dynamic ' +
-                'flow. include alluring descriptions of aging and of the plus-sized attributes when ' +
-                'mentioned.',
-            'a mix of narration and dialogue as contextually',
+            'As a creative writing expert, write the scene the Scene Instructions describe, as ' +
+                'novelistic prose.',
+            'Dialogue: when the Scene Instructions explicitly reference dialogue, write it out as a ' +
+                'real exchange, with the characters interrupting, overlapping and answering each other ' +
+                'the way people do, and each one speaking in their own voice. When they do not ' +
+                'reference it, use a balance of narration, dialogue and interior context as the scene ' +
+                'needs it.',
+            'Action and the body: show what the characters do and what it costs them, through gesture, ' +
+                'breath, posture and movement, briefly and concretely, and let it carry the scene ' +
+                'forward.',
+            '',
             'Scene Instructions: {{ highlighted_text }}',
             '',
             '- If Preceding Text is provided, integrate its details to ensure the new content ' +
@@ -56,8 +51,8 @@
                 'your writing.',
             '- In either case, ensure that the characters, setting, tone, and plot progress logically.',
             '- Use creativity to produce the next segment of the narrative in a coherent and engaging way.',
-            // The numbers are where a draft contradicts itself most easily, because
-            // the model has to invent them and then do arithmetic with its own
+            // The numbers are where a draft contradicts itself most easily, because the
+            // model has to invent them and then do arithmetic with its own
             // invention. The rule is what the passage above asks for, said as the
             // thing to check rather than as a prohibition: see the settled facts in
             // src/modules/settled-facts.js, which is where a chapter's own times,
@@ -82,20 +77,7 @@
             '{{ worldbuilding }}',
             '',
             'Writing style:',
-            '{{ style }}',
-            '',
-            'Ensure that:',
-            '• When dialogue is explicitly referenced, the response includes abundant, extended dialogue.',
-            "• The dialogue consistently reflects each character's personality, motivations, and " +
-                'established voice.',
-            '• Informal expressions, idiomatic language, and conversational nuances are used to create ' +
-                'a realistic and engaging dialogue.',
-            '• Minimal narration is used primarily to support and contextualize the dialogue, keeping ' +
-                'the focus on extended exchanges when required by the beat.',
-            '',
-            'Follow these guidelines so that any instruction explicitly referencing dialogue triggers ' +
-                'a full-fledged expansion of conversation, while other instructions allow for a mix of ' +
-                'narration and dialogue as contextually'
+            '{{ style }}'
         ].join('\n'),
 
         // How a point of view narrows what the model may show, written as the rule

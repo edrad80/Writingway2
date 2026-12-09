@@ -367,3 +367,58 @@ test('a long entry is one line, cut to what the block can carry', () => {
     assert.equal(bible.bibleLine({ category: 'characters', title: 'Thorne' }), '- Thorne',
         'an entry with nothing said is still named');
 });
+
+test('an entry the editor wrote carries its whole sheet, not its name alone', () => {
+    // A character the Compendium editor wrote keeps its text in its sheet fields:
+    // it has no summary and no body, so the sheet is the only place it is described.
+    // A model sent the bare name cannot keep to the character it never read.
+    const clara = {
+        category: 'characters', title: 'Clara Vance', summary: '', body: '',
+        fields: {
+            Role: 'protagonist',
+            Personality: 'Precise, dry and watchful.',
+            'Dialogue Style': 'Clipped, exact and time-stamped.'
+        }
+    };
+    assert.equal(bible.bibleLine(clara),
+        '- Clara Vance\n  Role: protagonist\n  Personality: Precise, dry and watchful.\n' +
+        '  Dialogue Style: Clipped, exact and time-stamped.',
+        'every field goes under the entry\'s name, one per line, in the sheet\'s own order');
+
+    // Nothing of the sheet is cut: half a rule is worse than none.
+    const long = 'x'.repeat(400);
+    assert.equal(bible.bibleLine({ category: 'lore', title: 'Aegis', fields: { History: long } }),
+        `- Aegis (lore)\n  History: ${long}`,
+        'and a field the writer made long is carried as the writer wrote it');
+
+    // A field written over several lines keeps its shape, under the entry it belongs to.
+    assert.equal(bible.bibleLine({
+        category: 'lore', title: 'The Syndicate', fields: { Goals: 'Rule the market.\nOwn the board.' }
+    }), '- The Syndicate (lore)\n  Goals: Rule the market.\n  Own the board.');
+
+    // An entry that described itself is carried by that description, and its sheet is
+    // not copied in beside it: the summary is what the writer wrote it for.
+    assert.equal(bible.bibleLine({
+        category: 'characters', title: 'Mira', summary: 'A harbour pilot who cannot swim.',
+        fields: { Role: 'protagonist' }
+    }), '- Mira — A harbour pilot who cannot swim.');
+
+    // An entry with an empty sheet is still named.
+    assert.equal(bible.bibleLine({ category: 'items', title: 'The Key', fields: { Role: '' } }),
+        '- The Key (items)');
+});
+
+test('the block a passage is sent carries the cast\'s sheets, not a list of names', async () => {
+    withCompendium([{
+        id: 'c9', projectId: 'p1', category: 'characters', title: 'Clara Vance',
+        summary: '', body: '', fields: { Role: 'protagonist', Personality: 'Precise and dry.' }
+    }, {
+        id: 'c10', projectId: 'p1', category: 'places', title: 'The Drowned Bell',
+        summary: '', body: '', fields: { 'Sensory Description': 'Rings under the water.' }
+    }]);
+    const block = await bible.promptText(appOf());
+    assert.ok(block.includes('CAST:\n- Clara Vance\n  Role: protagonist\n  Personality: Precise and dry.'),
+        'a character rides with the passage as its sheet');
+    assert.ok(block.includes('- The Drowned Bell (places)\n  Sensory Description: Rings under the water.'),
+        'and a place keeps the half it belongs to, above its sheet');
+});

@@ -231,7 +231,7 @@ run(async page => {
         assert.ok(user.includes('CAST:\n- Mira Vance — A harbour pilot who cannot swim.'),
             'and the cast on file, under the name the prompt asks for it by');
         assert.ok(user.includes('\nScene Instructions: '), 'and its own beat');
-        assert.ok(user.trim().endsWith('narration and dialogue as contextually\n\n' + appSize),
+        assert.ok(user.trim().endsWith('Writing style:\n\n\n' + appSize),
             'with the length the scene is asked for under it, and nothing else of the app\'s');
     }
     assert.ok(asked[0].includes('\nScene Instructions: Second scene\n'),
