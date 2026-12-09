@@ -351,6 +351,19 @@ too: every text field in the markup must carry `.form-control`, and no rule outs
 bridge may set a padding, a border, a ground, a text colour, a type size or a height on a
 field class.
 
+A smaller thing came with the buttons. The app's pop-up menus — the project card's
+Options, the Main Menu, and the menus on a prompt, a compendium entry and a workshop
+session — styled their items as `.action-menu button`, so every button inside a menu was a
+menu item whether it was one or not, and the two destructive items carried their red in
+their own markup: `color:#ff6b6b` on one and `var(--danger, #ef4444)` on the other, each
+with a light-theme rule that had to find it again by its inline text. Every item names
+`menu-item` now, the two destructive ones `menu-item-danger`, and the red is a variable
+the item reads, so the theme sets it by name as it does for every other component. The 34
+buttons that had no class at all are the ones that changed, and the only difference on
+screen is the project menu's **Delete**, which was the app's softer `#ff6b6b` and is now
+the `#ef4444` the rest of the app uses for a deletion. The guard fails if a rule outside
+the bridge styles the button element, or if a button in the markup has no class.
+
 ### Interface motion
 
 Side panels slide, modals fade in, list rows arrive in a short stagger, a step's status line
@@ -1567,6 +1580,7 @@ What is working now:
 - The names a scene generator prompt can ask for: `{{ plan }}` for the plan the outline gave the chapter, and `{{ style }}` for how the story should read, sent where the prompt asks and not again inside the block the app would send
 - A vendored Bootstrap 5.3.3 stylesheet loaded under the app's own, with a bridge that feeds the app's tokens into Bootstrap's variables and keeps the app's own meaning for `.btn` and `.modal`, so its components and utilities can be adopted one part of the interface at a time
 - The button as Bootstrap's own component, with the app's padding, type and corner set as Bootstrap's variables and `.btn-sm`/`.btn-lg` for its sizes, and a rule in `tests/unit-bootstrap-bridge.js` that fails if a `.btn` is sized as a property outside the bridge instead of through its variables
+- A class on every button in `main.html`, including the 34 menu items that had none: the app's menus are styled by `.menu-item` rather than by the button element, a destructive item takes its red from a variable (`menu-item-danger`), and no rule outside the bridge styles the button element or leaves a button unclassed
 - The field as Bootstrap's own component too: every text field, select and textarea in the app is `.form-control`, the box the app has always drawn for one set as the component's variables (`--field-padding-y`, `--field-padding-x`, `--field-font-size`, `--field-line-height`, `--field-min-height`, `--field-bg`, `--field-color`, `--field-border-color`, `--field-radius`), `.form-control-sm` in the chapter strip and `.form-control-lg` for the boxes a paragraph is typed into, the editor's own textarea the one field kept for itself, the two fields that asked for a `var(--input-bg)` that never existed now filled by the app's ground, and rules in `tests/unit-bootstrap-bridge.js` that fail if a text field in the markup is not the component or if a rule outside the bridge boxes one as a property
 - AI provider configuration
 - LM Studio integration

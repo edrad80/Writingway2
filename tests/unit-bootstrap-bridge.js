@@ -34,6 +34,24 @@ function rule(selector) {
     return bridge.slice(open, close);
 }
 
+// Every rule of the stylesheet that comes after the bridge, as a selector and the
+// declarations it holds. The stylesheet nests only media queries, so each `}` closes
+// a rule and what follows its last `{` is that rule's own declarations.
+function rulesAfterBridge() {
+    const rules = [];
+    for (const segment of styles.slice(bridgeEnd).split('}')) {
+        const clean = segment.replace(/\/\*[\s\S]*?\*\//g, '');
+        const open = clean.lastIndexOf('{');
+        if (open < 0) continue;
+        const head = clean.slice(0, open);
+        const first = head.indexOf('{');
+        const selector = (first < 0 ? head : head.slice(first + 1)).trim().replace(/\s+/g, ' ');
+        if (selector.startsWith('@')) continue;
+        rules.push({ selector, body: clean.slice(open + 1) });
+    }
+    return rules;
+}
+
 test('Bootstrap is loaded before the app stylesheet, since the bridge must win', () => {
     const bootstrap = html.indexOf('href="src/vendor/bootstrap.min.css"');
     const app = html.indexOf('href="src/styles.css"');
@@ -278,21 +296,15 @@ test('no rule outside the bridge boxes a field a second time', () => {
     // comes after its last `{` is that rule's declarations.
     const box = /(^|\s)(padding[a-z-]*|border[a-z-]*|background[a-z-]*|color|font-size|min-height|height):\s*([^;]+)/;
     const offenders = [];
-    for (const segment of styles.slice(bridgeEnd).split('}')) {
-        const clean = segment.replace(/\/\*[\s\S]*?\*\//g, '');
-        const open = clean.lastIndexOf('{');
-        if (open < 0) continue;
-        const head = clean.slice(0, open);
-        const first = head.indexOf('{');
-        const selector = (first < 0 ? head : head.slice(first + 1)).trim().replace(/\s+/g, ' ');
-        if (selector.startsWith('@')) continue;
+    for (const ruleText of rulesAfterBridge()) {
+        const { selector } = ruleText;
 
         // Two rules are deliberately outside: a dialog's tick-box, slider and file
         // picker are not the text field and keep the raised box the dialog draws for
         // them, and the phone stylesheet raises every control to 16px so that iOS
         // Safari does not zoom the page when one takes focus. Both say so in place.
         if (selector.includes(':not(')) continue;
-        const declared = clean.slice(open + 1).split(';').map(text => text.trim())
+        const declared = ruleText.body.split(';').map(text => text.trim())
             .filter(text => text && !text.includes('!important')).join('; ');
 
         const names = [...fieldClasses].some(name => new RegExp(`\\.${name}(?![\\w-])`).test(selector));
@@ -302,4 +314,23 @@ test('no rule outside the bridge boxes a field a second time', () => {
     }
     assert.deepEqual(offenders, [],
         'these rules box a field as a property instead of through the component\'s variables');
+});
+
+test('a button carries a class, so no rule has to name the button element', () => {
+    // The app's menus used to be styled as `.action-menu button`, which made every
+    // button inside a menu a menu item whether it was one or not, and the phone
+    // stylesheet keeps reaching for `input, select, textarea` for a reason of its
+    // own. A rule that names the button element is invisible work: it answers for
+    // every button in the app, and it cannot be found by looking at a button.
+    const bare = rulesAfterBridge()
+        .filter(ruleText => /(^|[ ,>])button(?![-\w])/.test(ruleText.selector.replace(/:[a-z-]+\([^)]*\)/g, '')))
+        .map(ruleText => ruleText.selector);
+    assert.deepEqual(bare, [], 'these rules style the button element rather than a class');
+
+    // And the markup holds up its end: every button in main.html names a class.
+    const classless = [];
+    for (const match of html.matchAll(/<button\b[^>]*>/g)) {
+        if (!/\sclass="/.test(match[0])) classless.push(html.slice(0, match.index).split('\n').length);
+    }
+    assert.deepEqual(classless, [], 'these buttons carry no class, so only the element can style them');
 });

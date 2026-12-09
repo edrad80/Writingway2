@@ -222,15 +222,15 @@
                                             title="Project options">Options</button>
                                         <div x-show="menuOpen" x-cloak @click.away="menuOpen = false" x-transition
                                             class="action-menu" style="right:8px;left:auto;min-width:180px;">
-                                            <button @click.stop="openProject(project.id); menuOpen=false">Open</button>
-                                            <button @click.stop="renameProject(project); menuOpen=false">Rename</button>
-                                            <button
+                                            <button class="menu-item" @click.stop="openProject(project.id); menuOpen=false">Open</button>
+                                            <button class="menu-item" @click.stop="renameProject(project); menuOpen=false">Rename</button>
+                                            <button class="menu-item"
                                                 @click.stop="document.getElementById('coverInput-' + project.id).click(); menuOpen=false">Change Cover</button>
-                                            <button x-show="project.coverImage"
+                                            <button class="menu-item" x-show="project.coverImage"
                                                 @click.stop="removeProjectCover(project.id); menuOpen=false">Remove Cover</button>
                                             <div style="border-top:1px solid var(--border);margin:6px 0"></div>
-                                            <button @click.stop="deleteProject(project.id); menuOpen=false"
-                                                style="color:#ff6b6b;">Delete</button>
+                                            <button class="menu-item menu-item-danger"
+                                                @click.stop="deleteProject(project.id); menuOpen=false">Delete</button>
                                         </div>
                                     </div>
 
@@ -329,30 +329,30 @@
                                     style="padding:6px 12px;font-size:14px;" title="Main Menu">Main Menu</button>
                                 <div x-show="mainMenuOpen" x-cloak @click.away="mainMenuOpen = false" x-transition
                                     class="action-menu" style="right:0;left:auto;min-width:200px;">
-                                    <button @click.stop="backToProjects(); mainMenuOpen=false">Back to Projects</button>
+                                    <button class="menu-item" @click.stop="backToProjects(); mainMenuOpen=false">Back to Projects</button>
                                     <div style="border-top:1px solid var(--border);margin:6px 0"></div>
-                                    <button @click.stop="showNewProjectModal = true; mainMenuOpen=false">New
+                                    <button class="menu-item" @click.stop="showNewProjectModal = true; mainMenuOpen=false">New
                                         Project</button>
-                                    <button
+                                    <button class="menu-item"
                                         @click.stop="document.getElementById('importProjectInput').click(); mainMenuOpen=false">Import Project</button>
                                     <div style="border-top:1px solid var(--border);margin:6px 0"></div>
-                                    <button @click.stop="exportProject(); mainMenuOpen=false" :disabled="!currentProject">Export Current Project</button>
-                                    <button @click.stop="saveProjectToDisk(); mainMenuOpen=false"
+                                    <button class="menu-item" @click.stop="exportProject(); mainMenuOpen=false" :disabled="!currentProject">Export Current Project</button>
+                                    <button class="menu-item" @click.stop="saveProjectToDisk(); mainMenuOpen=false"
                                         :disabled="!currentProject || filesystemSaving">Download Backup
                                         (.json)</button>
                                     <div style="border-top:1px solid var(--border);margin:6px 0"></div>
-                                    <button @click.stop="openCompendium('story'); mainMenuOpen=false">Story Bible</button>
-                                    <button @click.stop="openCompendium('cast'); mainMenuOpen=false">Characters</button>
-                                    <button @click.stop="openCompendium('worldbuilding'); mainMenuOpen=false">Worldbuilding</button>
-                                    <button @click.stop="openCompendium('outline'); mainMenuOpen=false">Outline</button>
-                                    <button @click.stop="showWorkshopChat = true; mainMenuOpen=false">Workshop
+                                    <button class="menu-item" @click.stop="openCompendium('story'); mainMenuOpen=false">Story Bible</button>
+                                    <button class="menu-item" @click.stop="openCompendium('cast'); mainMenuOpen=false">Characters</button>
+                                    <button class="menu-item" @click.stop="openCompendium('worldbuilding'); mainMenuOpen=false">Worldbuilding</button>
+                                    <button class="menu-item" @click.stop="openCompendium('outline'); mainMenuOpen=false">Outline</button>
+                                    <button class="menu-item" @click.stop="showWorkshopChat = true; mainMenuOpen=false">Workshop
                                         Chat</button>
-                                    <button @click.stop="showAISettings = true; mainMenuOpen=false">AI Settings</button>
-                                    <button @click.stop="showPromptsPanel = true; mainMenuOpen=false">Manage
+                                    <button class="menu-item" @click.stop="showAISettings = true; mainMenuOpen=false">AI Settings</button>
+                                    <button class="menu-item" @click.stop="showPromptsPanel = true; mainMenuOpen=false">Manage
                                         Prompts</button>
-                                    <button @click.stop="openBackupSettings(); mainMenuOpen=false">Cloud Backup</button>
+                                    <button class="menu-item" @click.stop="openBackupSettings(); mainMenuOpen=false">Cloud Backup</button>
                                     <div style="border-top:1px solid var(--border);margin:6px 0"></div>
-                                    <button @click.stop="checkForUpdates(); mainMenuOpen=false"
+                                    <button class="menu-item" @click.stop="checkForUpdates(); mainMenuOpen=false"
                                         :disabled="checkingForUpdates"><span x-show="!checkingForUpdates">Check for Updates</span>
                                         <span x-show="checkingForUpdates">Checking...</span>
                                     </button>
@@ -407,7 +407,7 @@
                                     title="Project menu">Options</button>
                                 <div x-show="openMenu" x-cloak @click.away="openMenu = false" x-transition
                                     class="action-menu">
-                                    <button
+                                    <button class="menu-item"
                                         @click.stop="showRenameProjectModal = true; renameProjectName = currentProject.name; openMenu=false">Rename</button>
                                     <div style="border-top:1px solid var(--border);margin:6px 0"></div>
                                     <div style="max-height:200px;overflow:auto;margin-bottom:6px;">
@@ -415,15 +415,14 @@
                                             style="display:block;padding:6px 10px;color:var(--text-secondary);font-size:12px;">Switch
                                             project</strong>
                                         <template x-for="p in projects" :key="p.id">
-                                            <button @click.stop="selectProject(p.id); openMenu=false"
-                                                style="padding-left:10px;"><span x-text="p.name"></span>
+                                            <button class="menu-item" @click.stop="selectProject(p.id); openMenu=false"><span x-text="p.name"></span>
                                             </button>
                                         </template>
                                     </div>
                                     <div style="border-top:1px solid var(--border);margin:6px 0"></div>
-                                    <button @click.stop="exportProject(); openMenu=false">Export Project</button>
+                                    <button class="menu-item" @click.stop="exportProject(); openMenu=false">Export Project</button>
                                     <div style="margin-top:6px"></div>
-                                    <button @click.stop="showNewProjectModal = true; openMenu=false">New
+                                    <button class="menu-item" @click.stop="showNewProjectModal = true; openMenu=false">New
                                         Project</button>
                                 </div>
                             </div>
@@ -2152,13 +2151,13 @@
                                                         title="More options">Options</button>
                                                     <div x-show="openMenu" x-cloak @click.away="openMenu = false"
                                                         x-transition class="action-menu">
-                                                        <button @click.stop="movePromptUp(pr.id); openMenu=false">Move
+                                                        <button class="menu-item" @click.stop="movePromptUp(pr.id); openMenu=false">Move
                                                             up</button>
-                                                        <button @click.stop="movePromptDown(pr.id); openMenu=false">Move
+                                                        <button class="menu-item" @click.stop="movePromptDown(pr.id); openMenu=false">Move
                                                             down</button>
-                                                        <button
+                                                        <button class="menu-item"
                                                             @click.stop="renamePrompt(pr.id); openMenu=false">Rename</button>
-                                                        <button
+                                                        <button class="menu-item"
                                                             @click.stop="deletePrompt(pr.id); openMenu=false">Delete</button>
                                                     </div>
                                                 </div>
@@ -2569,13 +2568,13 @@
                                                                 </select>
                                                             </label>
                                                         </div>
-                                                        <button
+                                                        <button class="menu-item"
                                                             @click.stop="moveCompendiumEntryUp(e.id); openMenu=false">Move
                                                             up</button>
-                                                        <button
+                                                        <button class="menu-item"
                                                             @click.stop="moveCompendiumEntryDown(e.id); openMenu=false">Move
                                                             down</button>
-                                                        <button
+                                                        <button class="menu-item"
                                                             @click.stop="deleteCompendiumEntry(e.id); openMenu=false">Delete
                                                             entry</button>
                                                     </div>
@@ -3765,11 +3764,11 @@
                         <button class="btn-icon-sm" @click.stop="menuOpen = !menuOpen" title="Options" style="font-size:12px;">Options</button>
                         <div x-show="menuOpen" @click.away="menuOpen = false" x-cloak class="action-menu"
                             style="right:0;top:100%;margin-top:4px;">
-                            <button @click.stop="renameWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Rename</button>
-                            <button @click.stop="clearWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Clear Messages</button>
-                            <button @click.stop="exportWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Export as Markdown</button>
-                            <button @click.stop="deleteWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false"
-                                style="color:var(--danger,#ef4444);">Delete</button>
+                            <button class="menu-item" @click.stop="renameWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Rename</button>
+                            <button class="menu-item" @click.stop="clearWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Clear Messages</button>
+                            <button class="menu-item" @click.stop="exportWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Export as Markdown</button>
+                            <button class="menu-item menu-item-danger"
+                                @click.stop="deleteWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Delete</button>
                         </div>
                     </div>
                 </div>

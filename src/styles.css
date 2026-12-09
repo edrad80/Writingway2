@@ -477,6 +477,13 @@ html.light-mode [style*="color: #ff6b6b"] {
     color: #dc2626 !important;
 }
 
+/* The same red for the one menu item that destroys something, which carries the
+   colour as a class now rather than in its own markup. */
+html.light-mode .menu-item-danger,
+.light-mode .menu-item-danger {
+    --menu-item-color: #dc2626;
+}
+
 /* Light mode - ensure headings are visible */
 html.light-mode h1[style*="color:#fff"],
 html.light-mode h2[style*="color:#fff"],
@@ -2346,21 +2353,33 @@ body {
     pointer-events: auto;
 }
 
-.action-menu button {
+/* A menu item is the app's own button rather than Bootstrap's: full width, left
+   aligned, and quiet until the pointer is on it. The rule names the class now —
+   it used to name the button element, so every button inside a menu was a menu
+   item whether it was one or not. */
+.action-menu .menu-item {
     display: block;
     width: 100%;
     text-align: left;
     padding: 10px 12px;
     background: transparent;
     border: none;
-    color: var(--text-primary);
+    color: var(--menu-item-color, var(--text-primary));
     cursor: pointer;
     border-radius: 4px;
     font-size: 14px;
 }
 
-.action-menu button:hover {
+.action-menu .menu-item:hover {
     background: var(--bg-tertiary);
+}
+
+/* The item that destroys something, in the red the rest of the app uses for a
+   deletion. It names the colour and the item above reads it, which is the same
+   shape as every field and button variable here: no specificity fight, and the
+   theme sets it again by name. */
+.menu-item-danger {
+    --menu-item-color: var(--danger, #ef4444);
 }
 
 .action-menu .menu-row {
