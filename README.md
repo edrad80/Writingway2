@@ -296,11 +296,31 @@ every dialog, which an `x-show` binding cannot undo.
 Loading the stylesheet on its own therefore changes nothing on screen. The build was
 compared against the app without it, screen by screen at desk and phone width in both
 themes, and everything came out identical apart from a button's label now being set in the
-app's own font rather than the browser's control font. Nothing in the app uses a Bootstrap
-class yet: the stylesheet is in place so that the components and utilities can be taken one
-part of the interface at a time, deliberately, instead of as a re-skin.
-`tests/unit-bootstrap-bridge.js` guards the bridge — the order of the two stylesheets, the
-vendored build's hash against its licence file, and each of the load-bearing lines above.
+app's own font rather than the browser's control font.
+
+The buttons came next, as the first part of the interface taken over rather than re-skinned.
+The app's `.btn` is Bootstrap's button, with the app's own values — 10px by 20px, 14px at
+weight 600, no border, and the 6px corner the rest of the app uses — set as Bootstrap's
+variables in the bridge, and each variant (primary, secondary, danger) is a set of colour
+variables rather than a second copy of the same declarations, so the pressed, focused,
+active and disabled states are drawn from the app's palette instead of Bootstrap's blue.
+Sizes are Bootstrap's size classes: `.btn-sm` for a small button, `.btn-lg` for the three
+entry buttons of the project library, which no longer carry a size in their own markup, and
+a button that is smaller in one panel takes its values from that panel's rule instead of an
+`!important` fighting an inline style. A disabled button behaves exactly as it did: dimmed
+to half, still hoverable, with the not-allowed cursor and the tooltip that says why it is
+out.
+
+Taking the button over turned up something the file had been hiding. Six rules that set a
+button's padding and text size sat **above** the base `.btn` rule, so the base rule always
+won and all six were dead: the size each of them asked for never reached its button. Once
+the base rule stopped setting padding as a property, they came alive. That is why the
+buttons in the chapter strip (**Generate scenes again**, **Generate Chapter**), the story
+bible's generate button and the feedback panel's small buttons are now the size their own
+rules had always asked for — 11px or 12px text sitting in a row of 11px text, instead of a
+36px button that made the strip's head 48px tall. `tests/unit-bootstrap-bridge.js` holds
+the line: no rule outside the bridge may size a `.btn`, by class or by `.btn`, as a
+property rather than through the variables.
 
 ### Interface motion
 
@@ -1516,7 +1536,8 @@ What is working now:
 - Find and replace in the open scene: match case, whole word, Prev and Next, Replace and Replace all, each one saved
 - Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them, and the bible riding with the writing afterwards: the cast, the world and the chapter's own plan in every passage, in the block the app sends or through the prompt's own `{{ }}` names, every set of scenes a chapter is planned into, every rewrite and every read of a draft, and the cast and the world in every workshop chat message
 - The names a scene generator prompt can ask for: `{{ plan }}` for the plan the outline gave the chapter, and `{{ style }}` for how the story should read, sent where the prompt asks and not again inside the block the app would send
-- A vendored Bootstrap 5.3.3 stylesheet loaded under the app's own, with a bridge that feeds the app's tokens into Bootstrap's variables and keeps the app's own meaning for `.btn` and `.modal`, so its components and utilities can be adopted one part of the interface at a time (`tests/unit-bootstrap-bridge.js`)
+- A vendored Bootstrap 5.3.3 stylesheet loaded under the app's own, with a bridge that feeds the app's tokens into Bootstrap's variables and keeps the app's own meaning for `.btn` and `.modal`, so its components and utilities can be adopted one part of the interface at a time
+- The button as Bootstrap's own component, with the app's padding, type and corner set as Bootstrap's variables and `.btn-sm`/`.btn-lg` for its sizes, and a rule in `tests/unit-bootstrap-bridge.js` that fails if a `.btn` is sized as a property outside the bridge instead of through its variables
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

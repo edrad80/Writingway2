@@ -171,12 +171,45 @@ label {
 /* 3. The names the app already owns. ------------------------------------ */
 
 /* Bootstrap's .btn is a full component driven by --bs-btn-* variables, so the
-   app's own variants are expressed as those variables rather than as second
-   copies of the same colours. The app's own rules above still paint the button,
-   and now its pressed, focused and disabled states come out in the same accent
-   instead of Bootstrap's blue. */
+   app's button is expressed through those variables rather than as its own set of
+   declarations: padding, type and weight are the app's, the states are Bootstrap's,
+   and a variant only has to name its colours. */
 .btn {
+    --bs-btn-padding-y: 10px;
+    --bs-btn-padding-x: 20px;
+    --bs-btn-font-size: 14px;
+    --bs-btn-font-weight: 600;
     --bs-btn-line-height: normal;
+    --bs-btn-border-width: 0;
+    --bs-btn-disabled-opacity: 0.5;
+}
+
+/* Bootstrap switches a disabled control off for pointer events, which takes with
+   it the app's not-allowed cursor and the tooltip that says why the button is
+   out. The app's disabled buttons stay hoverable and explain themselves. */
+.btn:disabled {
+    pointer-events: auto;
+    cursor: not-allowed;
+}
+
+/* The app's small button as Bootstrap's small button: the same component with
+   smaller values, rather than a second set of declarations that has to win with
+   !important. The corner stays the app's 6px, since Bootstrap's size classes step
+   the radius with the size and this stage is not meant to move the look. */
+.btn-sm {
+    --bs-btn-padding-y: 4px;
+    --bs-btn-padding-x: 12px;
+    --bs-btn-font-size: 14px;
+    --bs-btn-border-radius: var(--bs-border-radius);
+}
+
+/* The three entry buttons of the project library — create a project, import one,
+   or create the first one — were each given this size in an inline style. */
+.btn-lg {
+    --bs-btn-padding-y: 12px;
+    --bs-btn-padding-x: 24px;
+    --bs-btn-font-size: 16px;
+    --bs-btn-border-radius: var(--bs-border-radius);
 }
 
 .btn-primary {
@@ -1002,8 +1035,9 @@ body {
 }
 
 .story-generate-button {
-    padding: 2px 8px;
-    font-size: 11px;
+    --bs-btn-padding-y: 2px;
+    --bs-btn-padding-x: 8px;
+    --bs-btn-font-size: 11px;
 }
 
 .story-generate {
@@ -1064,8 +1098,9 @@ body {
 }
 
 .story-step-actions .btn {
-    padding: 4px 10px;
-    font-size: 12px;
+    --bs-btn-padding-y: 4px;
+    --bs-btn-padding-x: 10px;
+    --bs-btn-font-size: 12px;
 }
 
 .story-generate-hint {
@@ -1085,8 +1120,9 @@ body {
 }
 
 .story-status-row .btn {
-    padding: 2px 8px;
-    font-size: 11px;
+    --bs-btn-padding-y: 2px;
+    --bs-btn-padding-x: 8px;
+    --bs-btn-font-size: 11px;
 }
 
 .story-bible-status {
@@ -1175,8 +1211,9 @@ body {
 }
 
 .outline-page-row-head .btn {
-    padding: 3px 12px;
-    font-size: 12px;
+    --bs-btn-padding-y: 3px;
+    --bs-btn-padding-x: 12px;
+    --bs-btn-font-size: 12px;
 }
 
 .outline-page-row-text {
@@ -1674,8 +1711,9 @@ body {
 }
 
 .feedback-scope-btn {
-    padding: 4px 10px;
-    font-size: 12px;
+    --bs-btn-padding-y: 4px;
+    --bs-btn-padding-x: 10px;
+    --bs-btn-font-size: 12px;
 }
 
 .feedback-scope-on {
@@ -1705,8 +1743,9 @@ body {
 }
 
 .feedback-pass-btn {
-    padding: 4px 10px;
-    font-size: 12px;
+    --bs-btn-padding-y: 4px;
+    --bs-btn-padding-x: 10px;
+    --bs-btn-font-size: 12px;
 }
 
 .feedback-pass-on {
@@ -1835,9 +1874,10 @@ body {
 /* Answering a note: the button sits at the foot of the note it belongs to, small
    enough that the note stays the thing being read. */
 .feedback-note-fix {
+    --bs-btn-padding-y: 4px;
+    --bs-btn-padding-x: 10px;
+    --bs-btn-font-size: 12px;
     margin-top: 8px;
-    padding: 4px 10px;
-    font-size: 12px;
 }
 
 .feedback-empty {
@@ -2014,8 +2054,9 @@ body {
 /* Generate scenes, said where the scenes it plans are listed */
 .chapter-scenes-make,
 .chapter-scenes-stop {
-    padding: 3px 10px;
-    font-size: 11px;
+    --bs-btn-padding-y: 3px;
+    --bs-btn-padding-x: 10px;
+    --bs-btn-font-size: 11px;
 }
 
 /* How that plan went: under the rows it replaces */
@@ -2210,8 +2251,9 @@ body {
 }
 
 .chapter-draft-make {
-    padding: 6px 14px;
-    font-size: 12px;
+    --bs-btn-padding-y: 6px;
+    --bs-btn-padding-x: 14px;
+    --bs-btn-font-size: 12px;
 }
 
 .chapter-draft-hint {
@@ -3028,50 +3070,10 @@ html.light-mode .backup-warning-banner,
     justify-content: flex-end;
 }
 
-.btn {
-    padding: 10px 20px;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: 600;
-    transition: all 0.2s;
-}
-
-.btn-primary {
-    background: var(--accent);
-    color: white;
-}
-
-.btn-primary:hover:not(:disabled) {
-    background: var(--accent-hover);
-}
-
-.btn-secondary {
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-}
-
-.btn-secondary:hover:not(:disabled) {
-    background: var(--bg-primary);
-}
-
-.btn-danger {
-    background: #dc3545;
-    color: white;
-}
-
-.btn-danger:hover:not(:disabled) {
-    background: #c82333;
-}
-
-/* A button that cannot run says so, rather than looking pressable and doing
-   nothing: dimmed here, and its own tooltip says why it is out (a disabled
-   button still shows the title of the title attribute). */
-.btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
+/* The button is Bootstrap's .btn with the app's values, and the variants are
+   colour variables — see the bridge at the top of this file. A button that cannot
+   run still says so: the bridge keeps the disabled button hoverable, dimmed and
+   with the not-allowed cursor, so its own tooltip can say why it is out. */
 
 .loading-bar {
     width: 100%;
@@ -3286,8 +3288,9 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
 }
 
 .find-replace-bar .btn {
-    padding: 6px 10px;
-    font-size: 12px;
+    --bs-btn-padding-y: 6px;
+    --bs-btn-padding-x: 10px;
+    --bs-btn-font-size: 12px;
 }
 
 /* Summary status dot shown next to scene titles */
@@ -3402,9 +3405,10 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
 }
 
 .app-prompt-copy {
+    --bs-btn-padding-y: 4px;
+    --bs-btn-padding-x: 10px;
+    --bs-btn-font-size: 12px;
     flex: 0 0 auto;
-    padding: 4px 10px;
-    font-size: 12px;
 }
 
 .app-prompt-use {
@@ -3938,10 +3942,7 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
     color: var(--text-primary);
 }
 
-.btn-sm {
-    padding: 4px 12px !important;
-    font-size: 14px !important;
-}
+/* .btn-sm lives in the bridge with the rest of the button. */
 
 /* Embedded Workshop Panel */
 .editor-workshop-split {
@@ -4096,11 +4097,12 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
 
 /* Project carousel arrows: outside the card on desktop, a row under it on phones */
 .project-carousel-btn {
+    --bs-btn-padding-y: 10px;
+    --bs-btn-padding-x: 12px;
+    --bs-btn-font-size: 13px;
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    padding: 10px 12px;
-    font-size: 13px;
     white-space: nowrap;
     z-index: 10;
 }
@@ -4347,9 +4349,13 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
         gap: 12px !important;
     }
 
+    /* The row's two .btn-lg buttons, sized to fit a phone. The context rule
+       outranks the size class, so the same button is one size class with a
+       phone value rather than an !important fighting an inline style. */
     .projects-actions .btn {
-        padding: 10px 16px !important;
-        font-size: 15px !important;
+        --bs-btn-padding-y: 10px;
+        --bs-btn-padding-x: 16px;
+        --bs-btn-font-size: 15px;
     }
 
     /* ---- Compendium ----

@@ -104,13 +104,80 @@ test('the app keeps its own meaning for the names Bootstrap uses too', () => {
     assert.ok(modal.includes('position: static'), 'the shell\'s fixed positioning has to go');
     assert.ok(rule('.modal-backdrop').includes('position: static'),
         'the backdrop should not paint over the page');
+});
 
-    // The app's button variants keep their look through Bootstrap's own variables,
-    // so its active, focus and disabled states are the app's colours, not blue.
+test('the button is one component whose sizes are variables', () => {
+    // The app's own .btn declarations are gone: the button's padding, type and
+    // weight are Bootstrap's variables, and a variant only names its colours.
+    const btn = rule('.btn');
+    assert.ok(btn.includes('--bs-btn-padding-y: 10px') && btn.includes('--bs-btn-padding-x: 20px'),
+        'the app\'s button padding should be Bootstrap\'s padding variables');
+    assert.ok(btn.includes('--bs-btn-font-size: 14px'));
+    assert.ok(btn.includes('--bs-btn-font-weight: 600'));
+    assert.ok(btn.includes('--bs-btn-border-width: 0'), 'the app\'s buttons have no border');
+    assert.ok(btn.includes('--bs-btn-disabled-opacity: 0.5'),
+        'a disabled button is dimmed by half, as tests/ui-draft-feedback.js asserts');
+    assert.ok(btn.includes('--bs-btn-line-height: normal'), 'buttons keep the height they had');
+
+    // A variant only names its colours, so its pressed, focused and disabled states
+    // come from the app's palette instead of Bootstrap's blue.
     const primary = rule('.btn-primary');
     assert.ok(primary.includes('--bs-btn-bg: var(--accent)'));
     assert.ok(primary.includes('--bs-btn-disabled-bg: var(--accent)'),
         'a disabled primary button used to fall back to Bootstrap blue');
-    assert.ok(rule('.btn').includes('--bs-btn-line-height: normal'),
-        'buttons should keep the height they had');
+
+    // The sizes are Bootstrap's own size classes, so no button carries its size in
+    // its own markup and no rule has to outrank another with !important.
+    for (const size of ['.btn-sm', '.btn-lg']) {
+        assert.ok(rule(size).includes('--bs-btn-padding-y'), `${size} should set the size variables`);
+        assert.ok(!rule(size).includes('!important'), `${size} should not need !important`);
+    }
+
+    // Bootstrap switches a disabled control off for pointer events, which would take
+    // the not-allowed cursor and the explaining tooltip with it.
+    const disabled = rule('.btn:disabled');
+    assert.ok(disabled.includes('pointer-events: auto'), 'a disabled button stays hoverable');
+    assert.ok(disabled.includes('cursor: not-allowed'), 'so its cursor still says why');
+
+    // A .btn's size comes from the variables and nowhere else: a rule that sets
+    // padding or font-size on one is a second answer to the same question, and it is
+    // invisible until someone edits the bridge and wonders why nothing moved.
+    const offenders = [];
+    const lines = styles.slice(bridgeEnd).split('\n');
+    lines.forEach((line, index) => {
+        if (!/\.btn(?=[\s,{:.])/.test(line)) return;
+        const body = [];
+        for (let i = index + 1; i < lines.length && !/^\s*\}/.test(lines[i]); i++) body.push(lines[i]);
+        const text = body.join('\n');
+        if (/(^|\s)(padding|font-size):/.test(text)) offenders.push(line.trim());
+    });
+    assert.deepEqual(offenders, [],
+        'these rules set a .btn\'s size as a property instead of through its variables');
+
+    // The same goes for a rule that names one of the app's button classes rather
+    // than .btn. Six of these used to sit above .btn in this file, which meant every
+    // one of them was dead: the button rendered at the base size and the size its own
+    // rule asked for never reached it. Nothing noticed until the base rule stopped
+    // setting padding as a property.
+    const buttonClasses = new Set();
+    for (const match of html.matchAll(/class="([^"]*)"/g)) {
+        const names = match[1].split(/\s+/);
+        if (!names.includes('btn')) continue;
+        for (const name of names) {
+            if (/^[a-z][a-z0-9-]*$/.test(name) && name !== 'btn') buttonClasses.add(name);
+        }
+    }
+    assert.ok(buttonClasses.size > 10, 'the markup should still name the app\'s own button classes');
+
+    const sizedByClass = [];
+    lines.forEach((line, index) => {
+        const selector = line.trim();
+        if (!selector.endsWith('{')) return;
+        if (![...buttonClasses].some(name => new RegExp(`\\.${name}(?![\\w-])`).test(selector))) return;
+        const body = [];
+        for (let i = index + 1; i < lines.length && !/^\s*\}/.test(lines[i]); i++) body.push(lines[i]);
+        if (/(^|\s)(padding|font-size):/.test(body.join('\n'))) sizedByClass.push(selector);
+    });
+    assert.deepEqual(sizedByClass, [],
+        'these rules size one of the app\'s buttons as a property instead of through its variables');
 });
