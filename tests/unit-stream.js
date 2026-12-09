@@ -205,22 +205,35 @@ test('empty streams and server errors fail even when a stream sends a terminal m
 });
 
 // Why an answer held no prose is what the writer has to act on: a model that was
-// still thinking when it stopped, one that ran into the length it was given, and
-// one that said nothing at all are three different problems.
+// still thinking when it stopped, one that ran into the length it was given before
+// any prose came out, one that said nothing at all, and one that refused the request
+// are four different problems. Which of them it was travels with the failure as well
+// as in its sentence, since two of the reasons are the room the answer was given, and
+// the app is the one that decides how much room that is: a caller with more to hand
+// the step asks again rather than failing on the writer (see the room ladder in
+// src/modules/chapter-draft.js).
 test('an answer with no prose says which way it went wrong', async () => {
     const stillThinking = load(async () => stream([
         'data: ' + JSON.stringify({ content: '<think>reasoning that never ends' }) + '\n'
     ]));
-    await assert.rejects(stillThinking('beat', () => {}, { aiMode: 'local' }),
-        /thinking alone/);
+    await assert.rejects(stillThinking('beat', () => {}, { aiMode: 'local' }), error => {
+        assert.equal(error.reason, 'thinking', 'a model still thinking when it stopped');
+        return /thinking alone/.test(error.message);
+    });
 
     const ranOut = load(async () => stream([
         'data:{"choices":[{"delta":{"reasoning_content":"hm"},"finish_reason":"length"}]}\n\ndata:[DONE]\n\n'
     ]));
-    await assert.rejects(ranOut('beat', () => {}, api), /ran into the length it was given/);
+    await assert.rejects(ranOut('beat', () => {}, api), error => {
+        assert.equal(error.reason, 'room', 'an answer that ran into the length it was given');
+        return /ran into the length it was given/.test(error.message);
+    });
 
     const nothing = load(async () => stream(['data:[DONE]\n\n']));
-    await assert.rejects(nothing('beat', () => {}, api), /model sent nothing back/);
+    await assert.rejects(nothing('beat', () => {}, api), error => {
+        assert.equal(error.reason, 'silent', 'a model that sent nothing back');
+        return /model sent nothing back/.test(error.message);
+    });
 
     // A refusal is the model answering the request, and the app says so rather
     // than blaming the length: Anthropic reports it as stop_reason "refusal" with
@@ -230,8 +243,26 @@ test('an answer with no prose says which way it went wrong', async () => {
         'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"refusal"}}\n\n' +
         'event: message_stop\ndata: {"type":"message_stop"}\n\n'
     ]));
-    await assert.rejects(refused('beat', () => {}, { ...api, aiProvider: 'anthropic', aiApiKey: 'k' }),
-        /refused this request/);
+    await assert.rejects(refused('beat', () => {}, { ...api, aiProvider: 'anthropic', aiApiKey: 'k' }), error => {
+        assert.equal(error.reason, 'refusal', 'a model that refused the request outright');
+        return /refused this request/.test(error.message);
+    });
+
+    // The shape a writer hit: Anthropic streams the thinking in blocks of its own and
+    // stops at the length it was given before any text block arrives. Nothing was
+    // written at all, and what ran out is the room — which the app decides and can
+    // give more of, so a caller with more to hand asks again rather than the writer
+    // being left with a chapter that failed.
+    const spentThinking = load(async () => stream([
+        'event: message_start\ndata: {"type":"message_start","message":{"content":[]}}\n\n' +
+        'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"a long think"}}\n\n' +
+        'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"max_tokens"}}\n\n' +
+        'event: message_stop\ndata: {"type":"message_stop"}\n\n'
+    ]));
+    await assert.rejects(spentThinking('beat', () => {}, { ...api, aiProvider: 'anthropic', aiApiKey: 'k' }), error => {
+        assert.equal(error.reason, 'room', 'a model that thought the whole answer away');
+        return /ran into the length it was given/.test(error.message);
+    });
 });
 
 // A provider that refuses a request writes why in a shape of its own, and the

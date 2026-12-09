@@ -14,6 +14,10 @@
 // as much, since the room is the app's to give and the writer asked for the
 // chapter rather than for one scene of it. A scene that runs out of every room
 // the app gives it is left for the writer, with the reason kept on the scene.
+// A scene the model spends the whole of a room thinking in, and so never starts
+// writing, is written again the same way, since how long a model thinks for is
+// not something the app can know and the room above the answer is the app's own
+// guess at it (see THINKING_ROOM in src/generation.js).
 //
 // Every scene also carries the facts the chapter has already settled — its
 // times, days, counts and distances — and what the scene it writes goes on to
@@ -228,6 +232,19 @@
         return rounds;
     }
 
+    // Whether an answer went wrong in the one way more room answers: the model spent
+    // the whole of the room it was given before it wrote a word, either because its
+    // own clock ran out on the thinking (the provider said max_tokens) or because it
+    // reasons in its own text and was still at it when it stopped. See noProseReason
+    // in src/generation.js — a step that thinks shares one budget with its answer, so
+    // a scene given a scene's worth of room for the answer has the thinking room on
+    // top of it (THINKING_ROOM there) and can still out-think both. A model that
+    // refused the request, or sent nothing back at all, is not a room to raise: it is
+    // asked once and the writer is told.
+    function ranOutOfRoom(error) {
+        return !!error && (error.reason === 'room' || error.reason === 'thinking');
+    }
+
     // The prompt history keeps what the model was asked, as a single beat does.
     async function remember(app, scene, beat, prompt) {
         try {
@@ -419,6 +436,10 @@
                 let prompt = null;
                 let tries = 0;
                 let lastRoom = rounds[0];
+                // The answer that came back with nothing at all in it, if one did: by
+                // the end of the ladder it is what says whether the app had room left
+                // to give the scene or gave it everything it has.
+                let nothing = null;
                 for (const room of rounds) {
                     tries++;
                     lastRoom = room;
@@ -444,10 +465,26 @@
                     signal.throwIfAborted();
 
                     let got = '';
-                    const answer = await window.Generation.streamGeneration(prompt, token => {
-                        signal.throwIfAborted();
-                        got += token;
-                    }, app, { signal, task: 'drafting', maxTokens: room.tokens });
+                    let answer = null;
+                    try {
+                        answer = await window.Generation.streamGeneration(prompt, token => {
+                            signal.throwIfAborted();
+                            got += token;
+                        }, app, { signal, task: 'drafting', maxTokens: room.tokens });
+                    } catch (error) {
+                        // A scene the model thought the whole of away wrote nothing at
+                        // all: it ran out of the room before it reached the prose, which
+                        // is the room the app gave it rather than the writer's doing
+                        // (see ranOutOfRoom). The room is the app's to give, so the scene
+                        // is written again in the next of them, the way one that stopped
+                        // short of its end is, and the writer is told the app gave it more
+                        // rather than losing the chapter to it. Anything else — a model
+                        // that refused the request, or one that sent nothing back — is
+                        // not a room to raise: it goes out of run() with its own words.
+                        if (!ranOutOfRoom(error)) throw error;
+                        nothing = error;
+                        continue;
+                    }
                     signal.throwIfAborted();
                     // An answer that says nothing is not worth the room the one
                     // before it was given, so the scene keeps that one instead.
@@ -456,7 +493,22 @@
                     kept = { text: got, short, because: short ? text(answer.stoppedBecause) : '' };
                     if (!short || kept.because !== 'room') break;
                 }
-                if (!kept) throw new Error(`The model returned no prose for "${entry.scene.title}".`);
+                if (!kept) {
+                    // Nothing was written for this scene in any of the rooms the app
+                    // has. A model that spent them all thinking is the writer's to know
+                    // about, so the scene is named with the two things that would give
+                    // it more room rather than with the provider's own sentence about a
+                    // Max Length this draft never asked with: what a draft's scenes are
+                    // given is the dial beside the Draft button and the length the
+                    // chapter's own reminder asks for.
+                    if (nothing) {
+                        throw new Error(`The model ran out of the room it was given before it wrote ` +
+                            `anything for "${sceneTitle}": the app gave it every room it has for a scene, ` +
+                            `the last of them ${wordCount(lastRoom.words)} words' worth. Give each scene more ` +
+                            `room under the Draft button, or give the chapter a longer length.`);
+                    }
+                    throw new Error(`The model returned no prose for "${entry.scene.title}".`);
+                }
                 // An answer that stopped before its own end is kept rather than
                 // thrown away, and the scene is marked: what it holds is not a
                 // finished scene, so the writer is told, and the next draft writes
@@ -566,9 +618,10 @@
     const ChapterDraft = {
         plan, beatOf, run, cancel, promptForScene, SCENE_WORDS,
         // The dial beside the Draft button: the shares it offers, the share a
-        // value means, the room a scene comes to at one of them, and the rooms a
-        // scene that runs out of its own is written in again.
-        ROOM_SCALES, roomScale, sceneRoom, tokenBudget, roomRounds
+        // value means, the room a scene comes to at one of them, the rooms a
+        // scene that runs out of its own is written in again, and whether a
+        // failure is one more room would answer.
+        ROOM_SCALES, roomScale, sceneRoom, tokenBudget, roomRounds, ranOutOfRoom
     };
 
     window.ChapterDraft = ChapterDraft;

@@ -25,6 +25,13 @@ const statusText = async page => (await page.locator(STATUS).textContent()).trim
 // (an answer cut off by the clock of whatever was carrying it). Every such answer
 // is cut while window.__cutOnce is false, and only the first one for a beat while
 // it is true, so a scene the app writes again can be made to finish.
+// A call whose beat names the text in window.__nothing comes back with nothing in
+// it at all, the way generation.js fails one when the model spends the whole room it
+// was given thinking and never writes a word: the same reason rides on the failure
+// ("room"), so the app can tell it from a refusal or from a model that sends nothing
+// back. Every such call fails while window.__nothingOnce is false, and only the first
+// one for a beat while it is true, so a scene the app writes again in a bigger room
+// can be made to answer.
 // A reading of what a scene settled is asked for through the Summaries feature as
 // the draft runs; those calls are kept in their own lists, so every prompt and
 // call below is the scene generator's own.
@@ -43,6 +50,9 @@ const stubDraft = page => page.evaluate(() => {
     window.__cutWhy = 'room';
     window.__cutOnce = false;
     window.__cutCount = 0;
+    window.__nothing = null;
+    window.__nothingOnce = false;
+    window.__nothingCount = 0;
     window.Generation.streamGeneration = async (prompt, emit, app, options = {}) => {
         // A draft's prompt is the object buildBeatPrompt returns; a reading of
         // what a scene settled is asked for as messages, in the shape a summary
@@ -73,6 +83,16 @@ const stubDraft = page => page.evaluate(() => {
             options.signal.throwIfAborted();
         }
         const beat = (user.match(/Scene Instructions: ([^\n]+)/) || [])[1] || 'the beat';
+        if (window.__nothing && beat.includes(window.__nothing)) {
+            window.__nothingCount++;
+            if (!window.__nothingOnce || window.__nothingCount === 1) {
+                const error = new Error('The model returned no prose. Check the model or increase Max ' +
+                    'Length. (anthropic: the answer ran into the length it was given before any prose ' +
+                    'came out, and stopped with "max_tokens".)');
+                error.reason = 'room';
+                throw error;
+            }
+        }
         const answer = `Prose for ${beat}.`;
         for (const piece of answer.match(/[\s\S]{1,16}/g) || []) {
             options.signal?.throwIfAborted();
@@ -612,7 +632,75 @@ run(async page => {
         [[true, 'room'], [false, '']]);
     await page.evaluate(() => { window.__cut = null; });
 
+    // A step that thinks shares one budget between its thinking and its answer, so a
+    // model can spend the whole room it was given reasoning and come back with
+    // nothing written at all. That is the room the app gave the scene rather than
+    // anything the writer did, and the room is the app's to give, so the scene is
+    // written again in the next of them — the same ladder a scene that stopped short
+    // of its end walks — rather than the chapter being lost to it. The writer is told
+    // the app gave it more, and hears nothing about the provider's Max Length, which
+    // is a dial this draft never asked with.
+    const thought = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const made = await window.__test.seedChapter(app.currentProject.id, 'Thought chapter');
+        await window.__test.seedScene(app.currentProject.id, made.id, 'Thought one');
+        await window.__test.seedScene(app.currentProject.id, made.id, 'Thought two');
+        await app.loadChapters();
+        await app.openChapterSummary(made.id);
+        window.__nothing = 'Thought one';
+        window.__nothingOnce = true;
+        return made.id;
+    });
+    await page.waitForSelector('.summary-panel.open .sheet-fields');
+    const thoughtBefore = (await calls(page)).length;
+    await page.locator(DRAFT).click();
+    await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === false &&
+        /^Wrote \d+ scenes? in /.test(window.__test.getApp().chapterDraftStatus));
+    assert.deepEqual((await calls(page)).slice(thoughtBefore).map(call => call.maxTokens), [1000, 2000, 1000],
+        'the scene the model thought the room away on is written again with twice the room, and only it');
+    assert.equal(await statusText(page), 'Wrote 2 scenes in "Thought chapter": 1 scene written again ' +
+        'with more room.', 'and the writer is told the app gave it more rather than that the draft failed');
+    assert.deepEqual((await scenesOf(page, project.id, thought)).map(scene => [scene.text, scene.stoppedShort]),
+        [['Prose for Thought one.', false], ['Prose for Thought two.', false]],
+        'the scene written again holds the answer that came, and carries no mark');
+
+    // A model that spends every room the app has for a scene thinking in it writes
+    // nothing for that scene at all. There is nothing left to hand it, so the draft
+    // stops there rather than spending the rest of the chapter on the same answer, and
+    // the writer is told which scene it is and the two things that would give it more
+    // room: the dial beside the Draft button, and the length the chapter's own reminder
+    // asks for. What the draft wrote before it is kept.
+    const spent = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const made = await window.__test.seedChapter(app.currentProject.id, 'Spent chapter');
+        await window.__test.seedScene(app.currentProject.id, made.id, 'Spent one');
+        await window.__test.seedScene(app.currentProject.id, made.id, 'Spent two');
+        await app.loadChapters();
+        await app.openChapterSummary(made.id);
+        window.__nothing = 'Spent one';
+        window.__nothingOnce = false;
+        return made.id;
+    });
+    await page.waitForSelector('.summary-panel.open .sheet-fields');
+    const spentBefore = (await calls(page)).length;
+    await page.locator(DRAFT).click();
+    await page.waitForFunction(() => window.__test.getApp().chapterDraftBusy === false &&
+        /^The model ran out of the room/.test(window.__test.getApp().chapterDraftStatus));
+    assert.deepEqual((await calls(page)).slice(spentBefore).map(call => call.maxTokens), [1000, 2000, 4000],
+        'every room the app has for a scene is tried, and no more');
+    assert.equal(await statusText(page),
+        'The model ran out of the room it was given before it wrote anything for "Spent one": the app ' +
+        'gave it every room it has for a scene, the last of them 2,000 words\' worth. Give each scene ' +
+        'more room under the Draft button, or give the chapter a longer length.',
+        'and the writer is told which scene it could not write, and what would give it more room');
+    assert.deepEqual((await scenesOf(page, project.id, spent)).map(scene => [scene.title, scene.text]),
+        [['Spent one', ''], ['Spent two', '']],
+        'the scene the model could not write is left empty, and the one after it was never asked for');
+    assert.equal(await page.locator(DRAFT).isDisabled(), false, 'and the button can run again');
+    await page.evaluate(() => { window.__nothing = null; });
+
     console.log('Chapter draft: the plan, the prompts, the scene-by-scene write, the facts each ' +
         'scene settles and the writer corrects, the chapter filling as it goes, the room a scene ' +
-        'that runs out of its own is written again in, and the scene a stream cut short passed.');
+        'that runs out of its own is written again in, the scene a stream cut short, and the scene ' +
+        'a model thought the whole room away passed.');
 });

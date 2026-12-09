@@ -153,3 +153,22 @@ test('a scene that runs out of room is written again with twice as much', () => 
     assert.deepEqual(draft.roomRounds(100, 1).map(room => room.words), [100, 600, 1200],
         'a scene whose share is tiny grows by the room the app hands a scene at the least');
 });
+
+// A scene the model spent the whole of its room thinking in wrote nothing at all, and
+// that is the room the app gave it rather than anything the writer did: the scene is
+// written again in the next of them. Every other way an answer comes back empty — a
+// model that refused the request, one that sent nothing back, and any failure with no
+// reason on it at all, such as the provider being unreachable — is not a room to
+// raise, and is asked once rather than three times. See noProseReason in
+// src/generation.js.
+test('only an answer that ran out of the room it was given is written again in a bigger one', () => {
+    for (const reason of ['room', 'thinking']) {
+        assert.equal(draft.ranOutOfRoom({ reason }), true, `"${reason}" is the room the answer was given`);
+    }
+    for (const reason of ['refusal', 'silent']) {
+        assert.equal(draft.ranOutOfRoom({ reason }), false, `"${reason}" is not a room to raise`);
+    }
+    assert.equal(draft.ranOutOfRoom(new Error('Failed to fetch')), false,
+        'and a failure that names no reason names no room the app can give');
+    assert.equal(draft.ranOutOfRoom(null), false, 'nor does there being no failure at all');
+});

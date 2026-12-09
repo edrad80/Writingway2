@@ -1267,7 +1267,11 @@ reads *stopped short: out of room* when the answer ran into the room the scene w
 written again right there with twice the room, because the room is the app's to give: the ladder is the
 dial's room, then twice it, then twice that again, and it stops at the app's own ceiling on a single
 answer. The line under the button says when a scene was written again that way, since that draft took
-longer and cost more than a scene's worth of the writer's tokens. A scene that runs out of the largest
+longer and cost more than a scene's worth of the writer's tokens. A scene the model spends the whole of
+its room thinking in, and so never starts writing at all, is written again the same way: how long a model
+thinks for is not something the app can know, so the room above the answer is the app's own guess at it
+(see **Room for the model's thinking**), and the reason the answer held no prose says whether that was
+what happened. A scene that runs out of the largest
 room the app can ask for in one answer is the writer's, and the line says what is left to do — give the
 chapter a longer length, or finish the scene by hand — rather than sending them to a dial with nothing
 left to give. See [A scene that stopped short of its end](#a-scene-that-stopped-short-of-its-end).
@@ -1619,9 +1623,12 @@ or a rewrite is worth — and the steps that think are given 6,000 tokens above 
 `src/generation.js`. Whether a step thinks is what its provider's profile says for that shape of answer,
 so a step asked for its answer without the thinking — the scene plan, see above — and one whose provider
 writes prose with the thinking off are sent the answer's room alone. An answer with no prose at all says
-which way it went wrong: the thinking
-was all that came back, the answer ran into the room it was given, the model sent nothing, or the model
-refused the request rather than writing it.
+which way it went wrong: the thinking was all that came back, the answer ran into the room it was given,
+the model sent nothing, or the model refused the request rather than writing it. Which of the four it was
+rides on the failure as its `reason`, so a caller can tell the two a bigger room would have answered — an
+answer that ran into its room, and one spent on thinking — from the two it would not, a silent answer and a
+refusal. The chapter draft reads that word, and writes a scene again in the next room only for the first
+two, since the room it gave the scene was the app's own guess rather than anything the story said.
 
 `tests/unit-workshop.js` covers the chat prompt, the labelled context block and session naming; the other
 unit suites cover their own step's wording, `tests/unit-stream.js` covers what each provider's profile
@@ -1996,4 +2003,5 @@ plan; a 60-second setting there is what used to cut a long scene mid-word.
 
 A step whose answer holds no prose at all says which way it failed instead: the model was still thinking
 when it stopped, the answer ran into the room it was given, the model sent nothing back, or it refused
-the request rather than writing it.
+the request rather than writing it. The first two are the app's room to answer for, so the chapter draft
+gives the scene a bigger one of them; the last two would only happen again, so it stops and says so.

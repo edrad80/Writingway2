@@ -67,7 +67,10 @@
     // and the answer share one request's output budget — the Anthropic API counts
     // the thinking inside max_tokens — so a step given only the answer's worth can
     // spend the whole of it reasoning and come back with a stop_reason of
-    // max_tokens and nothing written at all.
+    // max_tokens and nothing written at all. How long a model will think is not
+    // something the app can know, so this is a room rather than a promise: one that
+    // runs out comes back with the reason on the failure (see noProseReason), and a
+    // caller with more room to give the step asks again with it.
     const THINKING_ROOM = 6000;
 
     // Which models refuse a temperature, learned from the refusal itself. Asking a
@@ -864,23 +867,38 @@
         return `${said}The generation request was refused (HTTP ${response.status}).`;
     }
 
-    // Why an answer held no prose. A model that reasoned and was still reasoning
-    // when it stopped, one that ran into the length it was given before any prose
-    // came out, and one that said nothing at all are three different problems, and
-    // the writer can act on the difference: the first two want more Max Length, or
-    // a model that answers rather than reasons.
-    function noProseMessage(provider, thinking, finishReason) {
+    // Why an answer held no prose, in one word, for a caller that can act on some of
+    // the reasons and not others: 'refusal' (the model answered the request by
+    // refusing it), 'thinking' (a model that reasons in its own text was still
+    // reasoning when it stopped), 'room' (it ran into the length it was given before
+    // any prose came out) and 'silent' (nothing came back at all). The two that ran
+    // out of room are the app's own to answer for, since it is the app that decides
+    // how much room an answer is given (see THINKING_ROOM), so it can say yes to a
+    // step that asks again with a bigger one.
+    function noProseReason(thinking, finishReason) {
         // A refusal is the model's own answer to the request rather than a length it
         // ran into: Anthropic reports stop_reason "refusal" with no content at all,
         // and then it is the request, or the model, that has to change.
-        if (finishReason === 'refusal') {
+        if (finishReason === 'refusal') return 'refusal';
+        if (thinking) return 'thinking';
+        if (finishReason === 'max_tokens' || finishReason === 'length') return 'room';
+        return 'silent';
+    }
+
+    // The same reason in words the writer can act on: a model that reasoned and was
+    // still reasoning when it stopped, one that ran into the length it was given
+    // before any prose came out, and one that said nothing at all are three different
+    // problems, and the first two want more Max Length, or a model that answers
+    // rather than reasons.
+    function noProseMessage(provider, reason, finishReason) {
+        if (reason === 'refusal') {
             return 'The model returned no prose: it refused this request rather than writing it. ' +
                 `(${provider} stopped with "refusal" and sent no text, so it is the prompt or the model ` +
                 'that has to change.)';
         }
-        const why = thinking
+        const why = reason === 'thinking'
             ? 'the answer was thinking alone, and it was still thinking when it stopped'
-            : (finishReason === 'max_tokens' || finishReason === 'length')
+            : reason === 'room'
                 ? 'the answer ran into the length it was given before any prose came out'
                 : 'the model sent nothing back';
         return 'The model returned no prose. Check the model or increase Max Length. ' +
@@ -955,7 +973,17 @@
 
         if (!thought) emit(remainder);
         signal?.throwIfAborted();
-        if (!hasProse) throw new Error(noProseMessage(provider, thought, finishReason));
+        if (!hasProse) {
+            const reason = noProseReason(thought, finishReason);
+            const failure = new Error(noProseMessage(provider, reason, finishReason));
+            // Why it went wrong rides with the failure as well as in its sentence,
+            // since two of the reasons are the room the answer was given, which is the
+            // app's to give more of: a caller with more room to hand the step asks
+            // again rather than failing on the writer (see the room ladder in
+            // src/modules/chapter-draft.js).
+            failure.reason = reason;
+            throw failure;
+        }
         // An answer that arrived and then stopped without the provider saying why
         // stopped before it was finished: the stream was cut (a hosted proxy on its
         // own clock, a dropped connection) rather than the model ending its turn. A
