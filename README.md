@@ -281,17 +281,20 @@ theme setting the same names again. Bootstrap 5.3.3 sits beside the other vendor
 order the two have to be in for the bridge at the top of `src/styles.css` to have the last
 word.
 
-The bridge is small and does three things. Bootstrap 5 draws its components from `--bs-*`
+The bridge is small and does four things. Bootstrap 5 draws its components from `--bs-*`
 custom properties, so the app's tokens are fed into them: a Bootstrap component arrives in
 the app's colours, in both themes, with no override rule per component. The reboot's type
 layer is rolled back, because it would land Bootstrap's paragraph and heading margins and
 its viewport-scaled heading sizes on top of the app's own `* { margin: 0; padding: 0 }`
-reset, and a type selector outranks `*`. And the two names the app already owned are kept:
+reset, and a type selector outranks `*`. The two names the app already owned are kept:
 `.btn` and its variants keep the app's colours, fed through Bootstrap's own button
 variables so the pressed, focused and disabled states come out in the accent rather than
 Bootstrap's blue, while `.modal` stays the app's dialog box inside `.modal-overlay` rather
 than Bootstrap's fixed full-screen shell — adopting that shell would set `display: none` on
-every dialog, which an `x-show` binding cannot undo.
+every dialog, which an `x-show` binding cannot undo. And the one utility Bootstrap has no
+word for is the bridge's own: Bootstrap 5.3.3 has no cursor utilities, and this app makes a
+div, a span and a label clickable, so it says so with a `.cursor-pointer` beside Bootstrap's
+own classes.
 
 Loading the stylesheet on its own therefore changes nothing on screen. The build was
 compared against the app without it, screen by screen at desk and phone width in both
@@ -388,6 +391,44 @@ state its own padding or type size, and every class in the named-sizes block mus
 to a button in the markup. Reading those rules properly also closed a hole in the older
 two, which walked the stylesheet line by line: a rule written on one line that set a
 `.btn`'s padding was never seen by them.
+
+The arrangement came next, and it is the largest part of this: 490 declarations, across 306
+of the markup's style attributes, were the layout rather than the look, and each is one of
+Bootstrap's utility classes now. `display:flex` is `d-flex`, `align-items:center` is
+`align-items-center`, `justify-content:space-between` is `justify-content-between`,
+`flex-direction:column` is `flex-column`, `position:relative` is `position-relative`,
+`overflow-y:auto` is `overflow-y-auto`, `width:100%` is `w-100`, `height:100%` is `h-100`,
+`text-align:center` is `text-center`, `text-transform:uppercase` is `text-uppercase`,
+`white-space:nowrap` is `text-nowrap`, `border-radius:8px` is `rounded-3` — the bridge
+points Bootstrap's three radii at the app's 4px, 6px and 8px — and `cursor:pointer` is the
+bridge's own `.cursor-pointer`. Thirty classes in all, and forty-one of those style
+attributes held nothing else, so they are gone from the markup entirely.
+
+Two values that come close to a Bootstrap word are deliberately not moved, because neither
+means the same thing. `align-items:start` is not `align-items-start`, which says
+flex-start. And `gap:8px` is not `gap-2`, because Bootstrap's spacing scale is in rem and
+the app's is in px: a reader whose default font size is not 16px would see every gap grow
+while the rest of the panel stayed put. The colour and the surface of these elements come
+next, and then the spacing and the type sizes, which both want a scale of the app's own
+rather than Bootstrap's steps.
+
+What a utility replaces is an attribute, and an attribute beats a rule: an arrangement in a
+`style` attribute can be neither found by searching the stylesheet nor answered by a panel's
+rule. The exception is an element Alpine shows and hides, which hides it by writing
+`display: none` to that same attribute — a Bootstrap display utility carries `!important`
+and would beat it, leaving the element on screen for good. Eleven elements are shown and
+hidden that way and keep their `display` in the attribute, as does the loading screen, which
+JavaScript hides the same way. The same reasoning applies to the thirteen elements whose
+style attribute Alpine binds outright: those are left alone, since the binding writes the
+whole attribute at run time. `tests/unit-bootstrap-bridge.js` holds all of it: a declaration
+that moved may not still be in a style attribute, a class that looks like one of Bootstrap's
+utilities has to be one, and no `d-*` may sit on an element that is shown and hidden.
+
+Verified element by element rather than screen by screen: every visible element's box and
+its thirteen arrangement properties, through twelve screens at desk and again at phone
+width, in the app as it was committed and the app after the change. About 5,100 elements on
+each side at each width, and not one difference. The 24 screenshots taken for it, two themes
+at two widths, are identical pixel for pixel.
 
 ### Interface motion
 
@@ -1607,6 +1648,8 @@ What is working now:
 - The button as Bootstrap's own component, with the app's padding, type and corner set as Bootstrap's variables and `.btn-sm`/`.btn-lg` for its sizes, and a rule in `tests/unit-bootstrap-bridge.js` that fails if a `.btn` is sized as a property outside the bridge instead of through its variables
 - A class on every button in `main.html`, including the 34 menu items that had none: the app's menus are styled by `.menu-item` rather than by the button element, a destructive item takes its red from a variable (`menu-item-danger`), and no rule outside the bridge styles the button element or leaves a button unclassed
 - The field as Bootstrap's own component too: every text field, select and textarea in the app is `.form-control`, the box the app has always drawn for one set as the component's variables (`--field-padding-y`, `--field-padding-x`, `--field-font-size`, `--field-line-height`, `--field-min-height`, `--field-bg`, `--field-color`, `--field-border-color`, `--field-radius`), `.form-control-sm` in the chapter strip and `.form-control-lg` for the boxes a paragraph is typed into, the editor's own textarea the one field kept for itself, the two fields that asked for a `var(--input-bg)` that never existed now filled by the app's ground, and rules in `tests/unit-bootstrap-bridge.js` that fail if a text field in the markup is not the component or if a rule outside the bridge boxes one as a property
+- The size of every button named by a class rather than the markup: the eighteen buttons that set their own padding and type size in a `style` attribute are in one block of `src/styles.css`, each carrying the number the attribute held, and a rule in `tests/unit-bootstrap-bridge.js` that fails if a button in `main.html` states its own padding or type size
+- The arrangement as Bootstrap's utility classes: 490 declarations that were the layout rather than the look, in 306 of the markup's style attributes, are `d-flex`, `align-items-center`, `justify-content-*`, `flex-column`/`flex-row`, `flex-wrap`, `position-relative`/`-absolute`/`-fixed`, `overflow-auto`/`-hidden`/`-y-auto`, `w-100`/`h-100`, `text-center`/`-start`/`-uppercase`/`-capitalize`/`-nowrap`, `rounded-1`/`-2`/`-3` and the bridge's own `cursor-pointer`, with the elements Alpine shows and hides, and the loading screen, keeping their `display` in the attribute where a utility's `!important` would beat the hide, and rules in `tests/unit-bootstrap-bridge.js` that fail if a declaration that moved is still in a style attribute, if a class that looks like a utility is not one, or if a `d-*` sits on an element that is shown and hidden
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

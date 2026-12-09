@@ -39,7 +39,7 @@ html.light-mode,
    Bootstrap bridge
 
    src/vendor/bootstrap.min.css is loaded before this file, so everything below
-   wins by order. The bridge has three jobs, and the rest of this file does not
+   wins by order. The bridge has four jobs, and the rest of this file does not
    have to know Bootstrap is there:
 
    1. The palette. Bootstrap 5 draws its components from --bs-* custom
@@ -356,6 +356,17 @@ textarea.form-control-lg {
     border-radius: 0;
     background-color: transparent;
     color: inherit;
+}
+
+/* 4. The one utility Bootstrap has no word for.
+
+   Bootstrap gives a pointer to the things it can tell are clickable — a button,
+   a link, a summary — and this app also makes a div, a span and a label
+   clickable, which it says with a cursor. Bootstrap 5.3.3 has no cursor
+   utilities at all, so the app's own is here, named the way Bootstrap would
+   have named it. */
+.cursor-pointer {
+    cursor: pointer;
 }
 
 /* Light mode specific overrides */

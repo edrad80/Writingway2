@@ -349,3 +349,116 @@ test('a button is named by a class, and its size is not in its markup', () => {
     const unused = named.filter(name => !new RegExp(`class="[^"]*\\b${name}\\b`).test(html));
     assert.deepEqual(unused, [], 'these named sizes belong to no button in the markup');
 });
+
+// The start tag a position sits in, read by hand because an attribute value can
+// hold a `>` (`x-if="projects.length > 0"`), which a tag regex would end the tag on.
+function enclosingTag(index) {
+    const start = html.lastIndexOf('<', index);
+    let end = start + 1, quote = null;
+    for (; end < html.length; end++) {
+        const c = html[end];
+        if (quote) { if (c === quote) quote = null; }
+        else if (c === '"' || c === "'") quote = c;
+        else if (c === '>') break;
+    }
+    return html.slice(start, end + 1);
+}
+
+test('the arrangement is a utility class, and the utility is Bootstrap\'s', () => {
+    // What the app used to say in its own markup, and the class that says it now.
+    // A utility is only worth moving to if it means exactly what it replaced, so
+    // nothing here changes a value: `align-items:start` is not here, because
+    // Bootstrap's nearest word is flex-start, and neither is `gap:8px`, because
+    // Bootstrap's scale is in rem and the app's is in px.
+    const moved = {
+        'display:flex': 'd-flex',
+        'display:block': 'd-block',
+        'display:inline-block': 'd-inline-block',
+        'display:grid': 'd-grid',
+        'align-items:center': 'align-items-center',
+        'align-items:flex-start': 'align-items-start',
+        'justify-content:space-between': 'justify-content-between',
+        'justify-content:center': 'justify-content-center',
+        'justify-content:flex-end': 'justify-content-end',
+        'justify-content:flex-start': 'justify-content-start',
+        'flex-direction:column': 'flex-column',
+        'flex-direction:row': 'flex-row',
+        'flex-wrap:wrap': 'flex-wrap',
+        'text-align:center': 'text-center',
+        'text-align:left': 'text-start',
+        'text-transform:uppercase': 'text-uppercase',
+        'text-transform:capitalize': 'text-capitalize',
+        'position:relative': 'position-relative',
+        'position:absolute': 'position-absolute',
+        'position:fixed': 'position-fixed',
+        'overflow:auto': 'overflow-auto',
+        'overflow:hidden': 'overflow-hidden',
+        'overflow-y:auto': 'overflow-y-auto',
+        'width:100%': 'w-100',
+        'height:100%': 'h-100',
+        'white-space:nowrap': 'text-nowrap',
+        'border-radius:4px': 'rounded-1',
+        'border-radius:6px': 'rounded-2',
+        'border-radius:8px': 'rounded-3',
+        'cursor:pointer': 'cursor-pointer'
+    };
+
+    // A utility spelled wrong does nothing at all, and says nothing: the element
+    // quietly loses the layout it had. Each one has to be in the vendored build,
+    // or in the bridge for the one Bootstrap has no word for. Comments are removed
+    // first, so a rule that has been commented out reads as gone.
+    const vendorText = vendor.toString('utf8');
+    const bridgeText = bridge.replace(/\/\*[\s\S]*?\*\//g, '');
+    const escaped = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const hasRule = (text, name) => new RegExp(`\\.${escaped(name)}(?![\\w-])`).test(text);
+    const missing = Object.entries(moved)
+        .filter(([, utility]) => !hasRule(vendorText, utility) && !hasRule(bridgeText, utility))
+        .map(([declaration, utility]) => `${declaration} -> .${utility}`);
+    assert.deepEqual(missing, [], 'these utilities are in neither the vendored build nor the bridge');
+
+    // And the declaration is gone from the markup that carried it. Two elements
+    // keep theirs: an element Alpine shows and hides, whose hiddenness is written
+    // to `display` and would be beaten by a utility's !important, and the loading
+    // screen, which JavaScript hides the same way. An element whose style attribute
+    // Alpine binds is left alone entirely, since the binding writes the whole
+    // attribute at run time.
+    const left = [];
+    for (const match of html.matchAll(/\sstyle="([^"]*)"/g)) {
+        const tag = enclosingTag(match.index);
+        if (/\s:style=/.test(tag)) continue;
+        const shownOrHidden = /\sx-(show|cloak|transition)/.test(tag) || /\sid="loadingScreen"/.test(tag);
+        for (const declaration of match[1].split(';').map(d => d.trim().replace(/\s+/g, ' ').toLowerCase())) {
+            if (!moved[declaration]) continue;
+            if (shownOrHidden && declaration.startsWith('display')) continue;
+            left.push(`${declaration} at line ${html.slice(0, match.index).split('\n').length}`);
+        }
+    }
+    assert.deepEqual(left, [], 'these declarations are still written in a style attribute');
+
+    // The display utilities carry !important, and Alpine hides by writing
+    // `display: none` to the style attribute, which !important beats — so a `d-*`
+    // on an element Alpine shows and hides would leave it on screen for good. This
+    // is the same trap the app's own .modal fell into.
+    const trapped = [];
+    for (const match of html.matchAll(/\sd-(?:flex|block|inline-block|grid|none)(?![-\w])/g)) {
+        const tag = enclosingTag(match.index);
+        if (/\sx-(show|cloak|transition)/.test(tag) || /\sid="loadingScreen"/.test(tag)) {
+            trapped.push(`${match[0].trim()} at line ${html.slice(0, match.index).split('\n').length}`);
+        }
+    }
+    assert.deepEqual(trapped, [], 'these display utilities sit on an element that is shown and hidden');
+
+    // Every class in the markup that is in one of these families is Bootstrap's:
+    // the app has no utility namespace of its own except the cursor. A class that
+    // looks like a utility and is not one is a class that does nothing.
+    const families = /^(d-|align-items-|justify-content-|flex-|text-|position-|overflow|w-|h-|mw-|mh-|rounded-|gap-|cursor-)/;
+    const unknown = [];
+    for (const match of html.matchAll(/\sclass="([^"]*)"/g)) {
+        for (const name of match[1].split(/\s+/)) {
+            if (!name || !families.test(name)) continue;
+            if (hasRule(vendorText, name) || hasRule(bridgeText, name)) continue;
+            unknown.push(`${name} at line ${html.slice(0, match.index).split('\n').length}`);
+        }
+    }
+    assert.deepEqual(unknown, [], 'these classes look like a utility but are in neither stylesheet');
+});
