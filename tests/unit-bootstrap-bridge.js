@@ -160,15 +160,10 @@ test('the button is one component whose sizes are variables', () => {
     // A .btn's size comes from the variables and nowhere else: a rule that sets
     // padding or font-size on one is a second answer to the same question, and it is
     // invisible until someone edits the bridge and wonders why nothing moved.
-    const offenders = [];
-    const lines = styles.slice(bridgeEnd).split('\n');
-    lines.forEach((line, index) => {
-        if (!/\.btn(?=[\s,{:.])/.test(line)) return;
-        const body = [];
-        for (let i = index + 1; i < lines.length && !/^\s*\}/.test(lines[i]); i++) body.push(lines[i]);
-        const text = body.join('\n');
-        if (/(^|\s)(padding|font-size):/.test(text)) offenders.push(line.trim());
-    });
+    const sizeAsProperty = ruleText => /(^|\s)(padding|font-size):/.test(ruleText.body);
+    const offenders = rulesAfterBridge()
+        .filter(ruleText => /\.btn(?![-\w])/.test(ruleText.selector) && sizeAsProperty(ruleText))
+        .map(ruleText => ruleText.selector);
     assert.deepEqual(offenders, [],
         'these rules set a .btn\'s size as a property instead of through its variables');
 
@@ -187,15 +182,10 @@ test('the button is one component whose sizes are variables', () => {
     }
     assert.ok(buttonClasses.size > 10, 'the markup should still name the app\'s own button classes');
 
-    const sizedByClass = [];
-    lines.forEach((line, index) => {
-        const selector = line.trim();
-        if (!selector.endsWith('{')) return;
-        if (![...buttonClasses].some(name => new RegExp(`\\.${name}(?![\\w-])`).test(selector))) return;
-        const body = [];
-        for (let i = index + 1; i < lines.length && !/^\s*\}/.test(lines[i]); i++) body.push(lines[i]);
-        if (/(^|\s)(padding|font-size):/.test(body.join('\n'))) sizedByClass.push(selector);
-    });
+    const sizedByClass = rulesAfterBridge()
+        .filter(ruleText => sizeAsProperty(ruleText)
+            && [...buttonClasses].some(name => new RegExp(`\\.${name}(?![\\w-])`).test(ruleText.selector)))
+        .map(ruleText => ruleText.selector);
     assert.deepEqual(sizedByClass, [],
         'these rules size one of the app\'s buttons as a property instead of through its variables');
 });
@@ -292,8 +282,6 @@ test('no rule outside the bridge boxes a field a second time', () => {
     const ownBox = [...fieldClasses].filter(name => name === 'editor-textarea');
     assert.deepEqual(ownBox, ['editor-textarea'], 'the editor\'s box is the one field kept');
 
-    // The stylesheet nests only media queries, so each `}` closes a rule and what
-    // comes after its last `{` is that rule's declarations.
     const box = /(^|\s)(padding[a-z-]*|border[a-z-]*|background[a-z-]*|color|font-size|min-height|height):\s*([^;]+)/;
     const offenders = [];
     for (const ruleText of rulesAfterBridge()) {
@@ -316,7 +304,7 @@ test('no rule outside the bridge boxes a field a second time', () => {
         'these rules box a field as a property instead of through the component\'s variables');
 });
 
-test('a button carries a class, so no rule has to name the button element', () => {
+test('a button is named by a class, and its size is not in its markup', () => {
     // The app's menus used to be styled as `.action-menu button`, which made every
     // button inside a menu a menu item whether it was one or not, and the phone
     // stylesheet keeps reaching for `input, select, textarea` for a reason of its
@@ -333,4 +321,31 @@ test('a button carries a class, so no rule has to name the button element', () =
         if (!/\sclass="/.test(match[0])) classless.push(html.slice(0, match.index).split('\n').length);
     }
     assert.deepEqual(classless, [], 'these buttons carry no class, so only the element can style them');
+
+    // Nor does a button decide its own size. A size in an attribute cannot be found
+    // by reading the stylesheet, cannot be answered by a panel's rule without
+    // fighting the attribute, and leaves the button it belongs to looking like the
+    // one button in the app that did not follow when the button changed. Eighteen of
+    // them were set this way; each is named by a class now, in the block above the
+    // slide-in panels in src/styles.css, and each keeps the size it had.
+    const sizing = [];
+    for (const match of html.matchAll(/<button\b[^>]*>/g)) {
+        const style = (match[0].match(/\sstyle="([^"]*)"/) || [])[1] || '';
+        if (/(^|[\s;])(padding|font-size|min-width|min-height|white-space):/.test(style)) {
+            sizing.push(html.slice(0, match.index).split('\n').length);
+        }
+    }
+    assert.deepEqual(sizing, [], 'these buttons state their own size in the markup');
+
+    // Those buttons' sizes live in one block of the stylesheet, each named for the
+    // button it holds. A class in that block that no button carries means a button
+    // lost the size it was given, or the rule is dead.
+    const blockStart = styles.indexOf('The buttons that named their own size');
+    const blockEnd = styles.indexOf('/* Slide-in right panels for Prompts and Codex */');
+    assert.ok(blockStart > -1 && blockEnd > blockStart, 'the named sizes should be one block of the stylesheet');
+    const named = [...new Set([...styles.slice(blockStart, blockEnd).matchAll(/^\.([a-z][a-z0-9-]*)/gm)]
+        .map(match => match[1]))];
+    assert.ok(named.length > 10, 'the block should name the app\'s own button classes');
+    const unused = named.filter(name => !new RegExp(`class="[^"]*\\b${name}\\b`).test(html));
+    assert.deepEqual(unused, [], 'these named sizes belong to no button in the markup');
 });

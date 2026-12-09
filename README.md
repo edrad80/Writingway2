@@ -364,6 +364,31 @@ screen is the project menu's **Delete**, which was the app's softer `#ff6b6b` an
 the `#ef4444` the rest of the app uses for a deletion. The guard fails if a rule outside
 the bridge styles the button element, or if a button in the markup has no class.
 
+The last of it was the eighteen buttons that decided their own size in their markup: the
+project library's **Settings**, the card's **Options**, **Save** and **Main Menu**, the
+backup reminder's **Export Now** and **Dismiss**, **Restore**, the two **Refresh** buttons
+in AI Settings, **New Prompt**, **New Entry**, **Reuse Beat**, **Advanced AI Settings**,
+the workshop's **Stop Using** in both its views, the two icon buttons, and the project's
+name in the sidebar. A size in a `style` attribute is invisible: the stylesheet cannot be
+searched for it, no rule can answer for it without fighting the attribute, and the button
+it belongs to cannot be found by reading the rules. Each is named by a class now, in one
+block of `src/styles.css` that says what each button is, and every number is the number
+the attribute held — checked button by button against the markup in the commit before the
+change, so the sizes are provably unmoved. Two of the declarations that moved were dead
+and stayed dead: the project's name asked for `font-size: 18px` under a rule that said
+`1rem !important`, and both icon buttons asked for 12px under a rule that said 18px. The
+rules won, and now they say what the app has always drawn.
+
+Measuring the app afterwards, button by button through nine states at desk width, is how
+the sizes are known to be unmoved: 1,215 buttons compared with the app as it was pushed,
+and the only difference in the whole app is that **Main Menu** now shares **Save**'s
+`min-width: 44px`. Its label is wider than that, so its box is the same and nothing on
+screen moved. The guard grew the two rules that hold this: no button in `main.html` may
+state its own padding or type size, and every class in the named-sizes block must belong
+to a button in the markup. Reading those rules properly also closed a hole in the older
+two, which walked the stylesheet line by line: a rule written on one line that set a
+`.btn`'s padding was never seen by them.
+
 ### Interface motion
 
 Side panels slide, modals fade in, list rows arrive in a short stagger, a step's status line

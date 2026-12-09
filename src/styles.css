@@ -582,19 +582,23 @@ body {
     color: var(--text-secondary);
 }
 
-/* Keep project name sizing reasonable */
-.project-name-button {
-    font-size: 1rem !important;
-    font-weight: 700;
-}
-
-/* Make project name visually respond on hover (like scene items) to indicate it's clickable */
+/* The project's name, at the head of the sidebar under the Writingway title. It
+   is a button that reads as a heading, so it has no ground or border of its own,
+   and its type and colour come from here rather than from its markup. One of the
+   declarations that markup held, `font-size: 18px`, never reached it — the
+   `!important` that was on this rule beat the attribute — so it is the 1rem it
+   has always been drawn at. */
 .project-name-button {
     display: inline-block;
-    padding: 6px 8px;
+    background: none;
+    border: none;
+    padding: 8px 12px 8px 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #4a9eff;
     border-radius: 6px;
-    transition: background 0.12s ease, color 0.12s ease, transform 0.12s ease;
     cursor: pointer;
+    transition: all 0.2s;
 }
 
 .project-name-button:hover {
@@ -2395,6 +2399,111 @@ body {
     flex: 1;
 }
 
+/* ---------------------------------------------------------------------------
+   The buttons that named their own size.
+
+   Each of these carried its padding and text size in its own markup, which is
+   where a size goes to be invisible: the button is set in the middle of the page
+   it belongs to, and no rule can answer for it without fighting the attribute.
+   They are named here instead, and every number is the number the markup held —
+   this moves the values, it does not change them. There are more sizes in this
+   list than the three the app's button comes in (the bridge's .btn, .btn-sm and
+   .btn-lg), which is what a later pass can collapse.
+--------------------------------------------------------------------------- */
+
+/* The project library's header, beside the title. */
+.projects-settings-button {
+    --bs-btn-padding-y: 8px;
+    --bs-btn-padding-x: 16px;
+}
+
+/* Options, on the corner of a project's card: a square target rather than a
+   label, so the minimums are the point of it. */
+.project-card-options-button {
+    --bs-btn-padding-y: 10px;
+    --bs-btn-padding-x: 16px;
+    --bs-btn-font-size: 14px;
+    min-width: 48px;
+    min-height: 48px;
+}
+
+/* Save and Main Menu, at the head of the sidebar. The minimum keeps the Save
+   button from changing width as its label goes from Save to Saving... to Saved. */
+.sidebar-header-button {
+    --bs-btn-padding-y: 6px;
+    --bs-btn-padding-x: 12px;
+    min-width: 44px;
+}
+
+/* Export Now, in the reminder that sits above the editor. */
+.export-reminder-button {
+    --bs-btn-padding-y: 8px;
+    --bs-btn-padding-x: 16px;
+    --bs-btn-font-size: 13px;
+    white-space: nowrap;
+}
+
+/* Dismiss, beside it in the same reminder. */
+.dismiss-reminder-button {
+    --bs-btn-padding-y: 8px;
+    --bs-btn-padding-x: 12px;
+    --bs-btn-font-size: 13px;
+}
+
+/* Restore, on a backup in the list. */
+.backup-restore-button {
+    --bs-btn-padding-y: 8px;
+    --bs-btn-padding-x: 16px;
+    --bs-btn-font-size: 13px;
+}
+
+/* Stop Using, the other half of the workshop's Context toggle: the small one of
+   the pair, in the workshop panel and in the side-by-side view, which are the
+   same button in the same band. */
+.stop-context-button {
+    --bs-btn-padding-y: 4px;
+    --bs-btn-padding-x: 8px;
+}
+
+/* Refresh, beside the model list in AI Settings. */
+.model-refresh-button {
+    --bs-btn-padding-y: 4px;
+    --bs-btn-padding-x: 8px;
+    --bs-btn-font-size: 11px;
+}
+
+/* Refresh, on one feature's own model list, a step below it in the same panel. */
+.task-refresh-button {
+    --bs-btn-padding-y: 3px;
+    --bs-btn-padding-x: 8px;
+    --bs-btn-font-size: 11px;
+}
+
+/* New Prompt, on a category of the prompts panel. */
+.prompt-add-button {
+    --bs-btn-padding-y: 2px;
+    --bs-btn-padding-x: 8px;
+}
+
+/* New Entry, on a category of the compendium panel. */
+.compendium-add-button {
+    --bs-btn-padding-y: 2px;
+    --bs-btn-padding-x: 8px;
+}
+
+/* Reuse Beat, on a beat in the history the scene planner kept. */
+.beat-reuse-button {
+    --bs-btn-padding-y: 4px;
+    --bs-btn-padding-x: 8px;
+    --bs-btn-font-size: 11px;
+}
+
+/* Advanced AI Settings, at the foot of the scene options. */
+.advanced-settings-button {
+    --bs-btn-font-size: 11px;
+    width: 100%;
+}
+
 /* Slide-in right panels for Prompts and Codex */
 .slide-panel-right {
     position: fixed;
@@ -3865,13 +3974,17 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
     padding: 16px;
 }
 
+/* The small icon button: the Options and Close toggles of the workshop panels.
+   Its 18px was dead — both of these buttons set 12px in their own markup, which
+   won over the rule — so the rule carries the 12px they have always been drawn
+   at. */
 .btn-icon-sm {
     background: none;
     border: none;
     color: var(--text-secondary);
     cursor: pointer;
     padding: 4px 8px;
-    font-size: 18px;
+    font-size: 12px;
     line-height: 1;
     border-radius: 4px;
     transition: all 0.2s;
