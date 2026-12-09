@@ -434,8 +434,8 @@
 
                     <!-- Scene Search -->
                     <div style="padding:8px 12px;border-bottom:1px solid var(--border);">
-                        <input type="text" x-model="sceneSearchQuery" placeholder="Search scenes..."
-                            style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);font-size:13px;"
+                        <input class="form-control" type="text" x-model="sceneSearchQuery" placeholder="Search scenes..."
+                            style="width:100%;"
                             @keydown.escape="sceneSearchQuery = ''">
                     </div>
 
@@ -611,7 +611,7 @@
                                 x-cloak>
                                 <label class="beat-more-prompt">
                                     <span>Prose prompt</span>
-                                    <select x-model="selectedProsePromptId"
+                                    <select class="form-control" x-model="selectedProsePromptId"
                                         @change="saveSelectedProsePrompt(selectedProsePromptId)"
                                         title="The prose prompt the passage is written with">
                                         <option value="">Default (fallback)</option>
@@ -784,11 +784,11 @@
                                                     <template x-for="scene in openChapterScenes()" :key="scene.id">
                                                         <div class="chapter-scene-strip-row"
                                                             :class="{ 'active': currentScene && currentScene.id === scene.id, 'writing': chapterDraftSceneId === scene.id }">
-                                                            <input type="text" class="chapter-scene-strip-name"
+                                                            <input type="text" class="chapter-scene-strip-name form-control form-control-sm"
                                                                 x-model="scene.title" @change="saveSceneRow(scene)"
                                                                 @keydown.enter.prevent="$event.target.blur()"
                                                                 aria-label="Scene title" title="The scene's title">
-                                                            <textarea rows="1" class="chapter-scene-strip-beat"
+                                                            <textarea rows="1" class="chapter-scene-strip-beat form-control form-control-sm"
                                                                 x-model="scene.summary" @change="saveSceneRow(scene)"
                                                                 placeholder="The beat this scene plays"
                                                                 aria-label="The beat this scene plays"
@@ -830,7 +830,7 @@
                                                     x-show="chapterRoomChoices('editor').length" x-cloak
                                                     :title="chapterRoomHint('editor')">
                                                     <span>Room per scene</span>
-                                                    <select class="chapter-room-select" x-model="chapterSceneRoom"
+                                                    <select class="chapter-room-select form-control form-control-sm" x-model="chapterSceneRoom"
                                                         @change="setChapterSceneRoom($event.target.value)"
                                                         aria-label="How much room each scene of this draft is given">
                                                         <template x-for="choice in chapterRoomChoices('editor')" :key="choice.scale">
@@ -856,7 +856,7 @@
                                                 </p>
                                                 <label class="chapter-text-label"
                                                     for="chapterText">The chapter&#39;s text</label>
-                                                <textarea id="chapterText" class="chapter-text" rows="6"
+                                                <textarea id="chapterText" class="chapter-text form-control" rows="6"
                                                     :class="{ 'has-generated-text': showGeneratedHighlight }"
                                                     x-model="chapterText" @input="onChapterTextInput()"
                                                     @change="saveChapterText()"
@@ -869,7 +869,7 @@
                                         <!-- Find and replace over this scene's text, and only this scene -->
                                         <div x-show="showFindReplace" x-cloak class="find-replace-bar"
                                             @keydown.escape="closeFindReplace()">
-                                            <input id="findQueryInput" type="text" class="find-input"
+                                            <input id="findQueryInput" type="text" class="find-input form-control"
                                                 placeholder="Find in this scene" x-model="findQuery"
                                                 @input="countFindMatches()"
                                                 @keydown.enter.prevent="findStepFromKey($event)"
@@ -879,7 +879,7 @@
                                                 title="Previous match">Prev</button>
                                             <button class="btn btn-secondary" @click="findNext()"
                                                 title="Next match">Next</button>
-                                            <input type="text" class="find-input" placeholder="Replace with"
+                                            <input type="text" class="find-input form-control" placeholder="Replace with"
                                                 x-model="findReplaceText" aria-label="Replace with">
                                             <button class="btn btn-secondary" @click="replaceCurrentMatch()"
                                                 title="Replace the match the editor is on">Replace</button>
@@ -900,7 +900,7 @@
                                             @keydown.ctrl.f.prevent="toggleFindReplace()"
                                             @keydown.escape="closeFindReplace()" @paste="handlePaste"
                                             x-model="currentScene.content"
-                                            style="outline:none;direction:ltr;resize:none;" dir="ltr"></textarea>
+                                            dir="ltr"></textarea>
 
                                         <!-- Preview Mode: Rendered HTML -->
                                         <div x-show="showMarkdownPreview" class="editor-preview"
@@ -935,8 +935,8 @@
                             <div class="embedded-workshop-header">
                                 <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
                                     <span style="font-size:14px;font-weight:600;white-space:nowrap;">Workshop</span>
-                                    <select x-model="currentWorkshopSessionIndex" class="workshop-select"
-                                        style="flex:1;min-width:0;font-size:12px;">
+                                    <select x-model="currentWorkshopSessionIndex" class="workshop-select form-control"
+                                        style="flex:1;min-width:0;">
                                         <template x-for="(session, idx) in workshopSessions" :key="session.id">
                                             <option :value="idx" x-text="session.name"></option>
                                         </template>
@@ -969,7 +969,7 @@
 
                             <!-- Workshop Input -->
                             <div class="embedded-workshop-input-area">
-                                <textarea class="embedded-workshop-textarea workshop-textarea" x-model="workshopInput"
+                                <textarea class="embedded-workshop-textarea workshop-textarea form-control form-control-lg" x-model="workshopInput"
                                     @input="window.workshopChat.onWorkshopInput($data, $event)"
                                     @keydown="window.workshopChat.handleWorkshopKeydown($data, $event); if ($event.key === 'Enter' && !$event.shiftKey) { $event.preventDefault(); window.workshopChat.sendMessage($data, workshopInput); }"
                                     placeholder="Type your message... Use @name for compendium entries, #scene for scenes."
@@ -1013,21 +1013,21 @@
                     <div style="margin-bottom:16px;">
                         <label class="rewrite-label">Original text <span class="rewrite-count"
                                 x-text="countWords(rewriteOriginalText) + ' words'"></span></label>
-                        <textarea readonly :value="rewriteOriginalText" class="rewrite-input"
+                        <textarea readonly :value="rewriteOriginalText" class="rewrite-input form-control"
                             style="height:120px;"></textarea>
                     </div>
 
                     <div style="margin-bottom:16px;">
                         <label class="rewrite-label" for="rewritePresetSelect">Rewrite style</label>
                         <select id="rewritePresetSelect" x-model="rewritePresetId" @change="buildRewritePrompt()"
-                            class="rewrite-input">
+                            class="rewrite-input form-control">
                             <template x-for="preset in rewritePresets" :key="preset.id">
                                 <option :value="preset.id" x-text="preset.label"></option>
                             </template>
                             <option value="custom">Custom instruction</option>
                         </select>
                         <textarea x-show="rewritePresetId === 'custom'" x-model="rewriteCustomInstruction"
-                            @change="buildRewritePrompt()" class="rewrite-input" style="height:70px;margin-top:8px;"
+                            @change="buildRewritePrompt()" class="rewrite-input form-control" style="height:70px;margin-top:8px;"
                             placeholder="Say how the passage should change..."></textarea>
                     </div>
 
@@ -1035,7 +1035,7 @@
                         <label class="rewrite-label" for="rewriteSavedPromptSelect">Saved prompt <span
                                 class="rewrite-count">(optional, used instead of the style)</span></label>
                         <select id="rewriteSavedPromptSelect" x-model="selectedRewritePromptId"
-                            @change="buildRewritePrompt()" class="rewrite-input">
+                            @change="buildRewritePrompt()" class="rewrite-input form-control">
                             <option value="">None</option>
                             <template x-for="pr in rewriteSavedPrompts" :key="pr.id">
                                 <option :value="pr.id" x-text="pr.title"></option>
@@ -1059,7 +1059,7 @@
                     <div style="margin-bottom:16px;">
                         <label class="rewrite-label">Rewritten text <span class="rewrite-count"
                                 x-text="rewriteChangeSummary()"></span></label>
-                        <textarea x-show="!showRewriteDiff" readonly :value="rewriteOutput" class="rewrite-input"
+                        <textarea x-show="!showRewriteDiff" readonly :value="rewriteOutput" class="rewrite-input form-control"
                             style="height:200px;" placeholder="Rewritten text will appear here..."></textarea>
                         <div x-show="showRewriteDiff" class="rewrite-diff"><template
                                 x-for="(run, index) in (rewriteDiff || [])" :key="index"><span
@@ -1123,7 +1123,7 @@
             <div class="modal-overlay" @click.self="showNewProjectModal = false">
                 <div class="modal">
                     <h3>New Project</h3>
-                    <input type="text" x-model="newProjectName" placeholder="Project name (e.g., 'My Novel')"
+                    <input class="form-control form-control-lg" type="text" x-model="newProjectName" placeholder="Project name (e.g., 'My Novel')"
                         @keydown.enter="createProject">
                     <div class="modal-buttons">
                         <button class="btn btn-secondary" @click="showNewProjectModal = false">Cancel</button>
@@ -1138,7 +1138,7 @@
             <div class="modal-overlay" @click.self="showRenameProjectModal = false">
                 <div class="modal">
                     <h3>Rename Project</h3>
-                    <input type="text" x-model="renameProjectName" placeholder="Project name"
+                    <input class="form-control form-control-lg" type="text" x-model="renameProjectName" placeholder="Project name"
                         @keydown.enter="renameCurrentProject">
                     <div class="modal-buttons">
                         <button class="btn btn-secondary" @click="showRenameProjectModal = false">Cancel</button>
@@ -1286,8 +1286,8 @@
                             <label
                                 style="display:block;margin-bottom:6px;font-size:13px;color:var(--text-secondary);font-weight:600;">Tags
                                 (comma-separated)</label>
-                            <input type="text" x-model="sceneTags" placeholder="e.g., chase, action, romance"
-                                style="width:100%;padding:10px 12px;background:var(--bg-primary);border:1px solid var(--border);color:var(--text-primary);border-radius:6px;font-size:14px;" />
+                            <input class="form-control form-control-lg" type="text" x-model="sceneTags" placeholder="e.g., chase, action, romance"
+                                style="width:100%;" />
                             <div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">Tags help organize
                                 and reference scenes in your context panel</div>
                         </div>
@@ -1306,7 +1306,7 @@
                             <template x-for="name in (chapterOutlineFieldNames || [])" :key="name">
                                 <div class="sheet-field-row">
                                     <label class="sheet-field-name" x-text="name"></label>
-                                    <textarea class="sheet-field-input"
+                                    <textarea class="sheet-field-input form-control"
                                         :class="{ 'sheet-field-input-tall': name === 'Beats' }"
                                         x-model="chapterOutlineFields[name]"
                                         :placeholder="`Add ${name.toLowerCase()}`"></textarea>
@@ -1338,10 +1338,10 @@
                                 <template x-for="(scene, index) in chapterSceneRows()" :key="scene.id">
                                     <div class="chapter-scene-row">
                                         <span class="chapter-scene-index" x-text="index + 1"></span>
-                                        <input class="chapter-scene-title" type="text" x-model="scene.title"
+                                        <input class="chapter-scene-title form-control" type="text" x-model="scene.title"
                                             @change="saveSceneRow(scene)" title="Scene title"
                                             aria-label="Scene title">
-                                        <textarea class="chapter-scene-beat" rows="2" x-model="scene.summary"
+                                        <textarea class="chapter-scene-beat form-control" rows="2" x-model="scene.summary"
                                             @change="saveSceneRow(scene)" aria-label="What happens in this scene"
                                             placeholder="What happens in this scene"></textarea>
                                         <button type="button" class="chapter-scene-remove"
@@ -1364,7 +1364,7 @@
                                 <label class="chapter-draft-room" x-show="chapterRoomChoices().length" x-cloak
                                     :title="chapterRoomHint()">
                                     <span>Room per scene</span>
-                                    <select class="chapter-room-select" x-model="chapterSceneRoom"
+                                    <select class="chapter-room-select form-control form-control-sm" x-model="chapterSceneRoom"
                                         @change="setChapterSceneRoom($event.target.value)"
                                         aria-label="How much room each scene of this draft is given">
                                         <template x-for="choice in chapterRoomChoices()" :key="choice.scale">
@@ -1391,7 +1391,7 @@
                             <details class="sheet-fields chapter-summary-details"
                                 x-effect="$el.open = !!summaryText">
                                 <summary>Chapter summary (optional)</summary>
-                                <textarea class="sheet-field-input" rows="6" x-model="summaryText"
+                                <textarea class="sheet-field-input form-control" rows="6" x-model="summaryText"
                                     placeholder="What this chapter is about, in your own words"></textarea>
                             </details>
                         </div>
@@ -1401,8 +1401,8 @@
                         <template x-if="summaryTargetSceneId">
                         <div x-cloak>
                             <label class="panel-section-title">Scene Summary</label>
-                            <textarea x-model="summaryText" rows="12"
-                                style="width:100%;padding:12px;background:var(--bg-primary);border:1px solid var(--border);color:var(--text-primary);border-radius:6px;resize:vertical;"></textarea>
+                            <textarea class="form-control form-control-lg" x-model="summaryText" rows="12"
+                                style="width:100%;resize:vertical;"></textarea>
                         </div>
                         </template>
                     </div>
@@ -1530,9 +1530,9 @@
                     <div style="margin-bottom:16px;">
                         <label
                             style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text-primary);">Provider</label>
-                        <select x-model="aiProvider"
+                        <select class="form-control" x-model="aiProvider"
                             @change="switchAIProvider(aiProvider)"
-                            style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                            style="width:100%;">
                             <option value="openrouter">OpenRouter (Multi-model, has free options)</option>
                             <option value="anthropic">Anthropic (Claude)</option>
                             <option value="deepseek">DeepSeek</option>
@@ -1555,8 +1555,8 @@
                         <label
                             style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text-primary);">API
                             Key</label>
-                        <input type="password" x-model="aiApiKey" placeholder="Enter your API key"
-                            style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                        <input class="form-control" type="password" x-model="aiApiKey" placeholder="Enter your API key"
+                            style="width:100%;">
                         <label><input type="checkbox" x-model="rememberAIKey" @change="saveGenerationParams()"> Remember this API key on this browser</label>
                         <p style="font-size:11px;color:var(--text-secondary);margin:4px 0 0 0;">
                             <template x-if="aiProvider === 'openrouter'">Get a free key at <a
@@ -1602,9 +1602,9 @@
                             </button>
                         </div>
                         <!-- Model dropdown for providers with auto-discovery -->
-                        <select x-model="aiModel"
+                        <select class="form-control" x-model="aiModel"
                             x-show="aiProvider !== 'nanogpt' && aiProvider !== 'custom'"
-                            style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                            style="width:100%;">
                             <option value="" disabled>Select a model...</option>
                             <template x-for="model in aiProviderModelChoices(aiProvider, aiModel)" :key="model.id">
                                 <option :value="model.id" x-text="model.name + (model.recommended ? ' — recommended' : '')">
@@ -1612,10 +1612,10 @@
                             </template>
                         </select>
                         <!-- Text input for NanoGPT and custom providers -->
-                        <input type="text" x-model="aiModel"
+                        <input class="form-control" type="text" x-model="aiModel"
                             x-show="aiProvider === 'nanogpt' || aiProvider === 'custom'"
                             placeholder="Enter model name (e.g., gpt-6.2-sol, claude-sonnet-5-5)"
-                            style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                            style="width:100%;">
                         <p style="font-size:11px;color:var(--text-secondary);margin:4px 0 0 0;"
                             x-show="modelsFetched && aiMode === 'api' && aiProvider !== 'nanogpt' && aiProvider !== 'custom'">
                             Model list updated from provider
@@ -1653,10 +1653,10 @@
                     <div x-show="aiProvider === 'lmstudio'" style="margin-bottom:16px;">
                         <label
                             style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text-primary);">LM Studio Server URL</label>
-                        <input type="text" x-model="aiEndpoint"
+                        <input class="form-control" type="text" x-model="aiEndpoint"
                             placeholder="http://localhost:1234"
                             @change="fetchProviderModels()"
-                            style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                            style="width:100%;">
                         <p style="font-size:11px;color:var(--text-secondary);margin:4px 0 0 0;">
                             Just the base URL (e.g., http://localhost:1234 or http://192.168.1.164:1234). Don't include /v1/models.
                         </p>
@@ -1666,9 +1666,9 @@
                         <label
                             style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text-primary);">Custom
                             Endpoint URL</label>
-                        <input type="text" x-model="aiEndpoint"
+                        <input class="form-control" type="text" x-model="aiEndpoint"
                             placeholder="https://api.example.com/v1/chat/completions"
-                            style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                            style="width:100%;">
                     </div>
 
                     <!-- NanoGPT info box and endpoint -->
@@ -1686,10 +1686,10 @@
                         <label
                             style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text-primary);">NanoGPT
                             Base URL</label>
-                        <input type="text" x-model="aiEndpoint"
+                        <input class="form-control" type="text" x-model="aiEndpoint"
                             placeholder="https://nano-gpt.com/api"
                             x-init="if (aiProvider === 'nanogpt' && !aiEndpoint) aiEndpoint = 'https://nano-gpt.com/api'"
-                            style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                            style="width:100%;">
                         <p style="font-size:11px;color:var(--text-secondary);margin:4px 0 0 0;">
                             Default: https://nano-gpt.com/api (change only if using a different endpoint)
                         </p>
@@ -1724,9 +1724,9 @@
 
                                 <label
                                     style="display:block;font-size:11px;color:var(--text-secondary);margin-bottom:8px;">PROVIDER
-                                    <select x-model="aiTaskSettings[task.id].provider"
+                                    <select class="form-control" x-model="aiTaskSettings[task.id].provider"
                                         @change="setAITaskProvider(task.id, $event.target.value)"
-                                        style="width:100%;margin-top:4px;padding:6px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                                        style="width:100%;margin-top:4px;">
                                         <option value="">Default provider</option>
                                         <template x-for="option in aiProviderList()" :key="option.id">
                                             <option :value="option.id" x-text="option.name"></option>
@@ -1735,19 +1735,19 @@
                                 </label>
 
                                 <label style="display:block;font-size:11px;color:var(--text-secondary);">MODEL
-                                    <select x-model="aiTaskSettings[task.id].model" @change="saveGenerationParams()"
+                                    <select class="form-control" x-model="aiTaskSettings[task.id].model" @change="saveGenerationParams()"
                                         x-show="aiTaskProvider(task.id) !== 'nanogpt' && aiTaskProvider(task.id) !== 'custom'"
-                                        style="width:100%;margin-top:4px;padding:6px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                                        style="width:100%;margin-top:4px;">
                                         <option value="">Default model</option>
                                         <template x-for="model in aiTaskModelChoices(task.id)" :key="model.id">
                                             <option :value="model.id"
                                                 x-text="model.name + (model.recommended ? ' — recommended' : '')"></option>
                                         </template>
                                     </select>
-                                    <input type="text" x-model="aiTaskSettings[task.id].model"
+                                    <input class="form-control" type="text" x-model="aiTaskSettings[task.id].model"
                                         x-show="aiTaskProvider(task.id) === 'nanogpt' || aiTaskProvider(task.id) === 'custom'"
                                         @change="saveGenerationParams()" placeholder="Enter model name"
-                                        style="width:100%;margin-top:4px;padding:6px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                                        style="width:100%;margin-top:4px;">
                                 </label>
 
                                 <label
@@ -1822,9 +1822,9 @@
                         <label
                             style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text-primary);">Server
                             URL</label>
-                        <input type="text" x-model="aiEndpoint" value="http://localhost:8080"
+                        <input class="form-control" type="text" x-model="aiEndpoint" value="http://localhost:8080"
                             placeholder="http://localhost:8080"
-                            style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                            style="width:100%;">
                         <p style="font-size:11px;color:var(--text-secondary);margin:4px 0 0 0;">The llama-server
                             endpoint (usually localhost:8080)</p>
                     </div>
@@ -1845,8 +1845,8 @@
                             style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text-primary);">
                             Voice
                         </label>
-                        <select x-model="ttsVoiceName" @change="saveTTSSettings()"
-                            style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                        <select class="form-control" x-model="ttsVoiceName" @change="saveTTSSettings()"
+                            style="width:100%;">
                             <option value="">Default Voice</option>
                             <template x-for="voice in availableTTSVoices" :key="voice.name">
                                 <option :value="voice.name" x-text="`${voice.name} (${voice.lang})`"></option>
@@ -1931,8 +1931,8 @@
             <div class="slide-panel-body" style="padding:20px;">
                 <div style="margin-bottom:20px;">
                     <label style="display:block;font-weight:600;margin-bottom:8px;">Backup Provider</label>
-                    <select x-model="backupProvider"
-                        style="width:100%;padding:10px;background:var(--input-bg);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                    <select class="form-control" x-model="backupProvider"
+                        style="width:100%;">
                         <template x-for="provider in backupProviderOptions" :key="provider.id">
                             <option :value="provider.id"
                                 x-text="provider.available ? provider.name : (provider.name + ' (Coming Soon)')"></option>
@@ -1976,8 +1976,8 @@
 
                 <div x-show="backupProvider === 'github'" style="margin-bottom:20px;">
                     <label style="display:block;font-weight:600;margin-bottom:8px;">GitHub Token</label>
-                    <input type="password" x-model="githubToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
-                        style="width:100%;padding:10px;background:var(--input-bg);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);font-family:monospace;font-size:13px;">
+                    <input class="form-control" type="password" x-model="githubToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                        style="width:100%;font-family:monospace;">
                         <label><input type="checkbox" x-model="rememberGitHubToken"> Remember this GitHub token on this browser</label>
                     <p style="font-size:12px;color:var(--text-secondary);margin-top:8px;">
                         <span x-show="githubUsername" style="color:#4caf50;">Connected as: <strong
@@ -2176,13 +2176,13 @@
                             <div x-show="!currentPrompt" style="color:var(--text-secondary);">Select a prompt or create
                                 a new one.</div>
                             <div x-show="currentPrompt">
-                                <input type="text" x-model="currentPrompt.title"
-                                    style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-primary);color:var(--text-primary);border-radius:6px;margin-bottom:6px;">
+                                <input class="form-control" type="text" x-model="currentPrompt.title"
+                                    style="width:100%;margin-bottom:6px;">
                                 <div style="margin-bottom:6px;">
                                     <label
                                         style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:4px;">Category</label>
-                                    <select x-model="currentPrompt.category"
-                                        style="width:100%;padding:6px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:6px;">
+                                    <select class="form-control" x-model="currentPrompt.category"
+                                        style="width:100%;">
                                         <template x-for="cat in promptCategories" :key="cat">
                                             <option :value="cat" x-text="cat" style="text-transform:capitalize;">
                                             </option>
@@ -2201,9 +2201,9 @@
                             <div style="font-size:11px;color:var(--text-secondary);margin-bottom:6px;">
                                 Sets the AI's role, personality, and constraints. Use placeholders: <code style="background:var(--bg-tertiary);padding:1px 4px;border-radius:3px;">{povName}</code>, <code style="background:var(--bg-tertiary);padding:1px 4px;border-radius:3px;">{tense}</code>, <code style="background:var(--bg-tertiary);padding:1px 4px;border-radius:3px;">{pov}</code>
                             </div>
-                            <textarea x-model="promptEditorSystemContent"
+                            <textarea class="form-control prompt-system-input" x-model="promptEditorSystemContent"
                                 placeholder="e.g., You are a creative writing assistant. Write in {tense}, from {povName}'s perspective using {pov}..."
-                                style="width:100%;height:120px;padding:8px;border:1px solid var(--accent);background:var(--bg-primary);color:var(--text-primary);border-radius:6px;resize:vertical;font-family:inherit;font-size:13px;"></textarea>
+                                style="width:100%;height:120px;resize:vertical;"></textarea>
                         </div>
                         
                         <!-- User Message -->
@@ -2215,9 +2215,9 @@
                             <div x-show="currentPrompt && currentPrompt.category === 'prose'" style="font-size:11px;color:var(--text-secondary);margin-bottom:6px;">
                                 Task-specific instructions for beat expansion, worldbuilding notes, style guidance, etc.
                             </div>
-                            <textarea x-model="promptEditorContent"
+                            <textarea class="form-control" x-model="promptEditorContent"
                                 :placeholder="currentPrompt && currentPrompt.category === 'prose' ? 'e.g., Expand the beat into 2-3 paragraphs. Use sensory details. Show, don’t tell...' : 'Enter prompt content...'"
-                                style="width:100%;flex:1;padding:8px;border:1px solid var(--border);background:var(--bg-primary);color:var(--text-primary);border-radius:6px;resize:none;font-family:inherit;font-size:13px;"></textarea>
+                                style="width:100%;flex:1;resize:none;"></textarea>
                         </div>
                         
                         <div style="flex:0 0 auto;display:flex;gap:8px;margin-top:12px;">
@@ -2339,7 +2339,7 @@
                         </p>
                         <div class="story-row">
                             <label for="storyBraindump">Braindump</label>
-                            <textarea id="storyBraindump" rows="3"
+                            <textarea class="form-control" id="storyBraindump" rows="3"
                                 placeholder="Dump everything you know about the story"
                                 x-model="storyDetails.braindump" @change="saveStoryDetails()"></textarea>
                         </div>
@@ -2351,31 +2351,31 @@
                                     :disabled="!storyBibleReady('synopsis')" :title="storyBibleHint('synopsis')"
                                     x-text="storyBibleBusy && storyBibleStep === 'synopsis' ? 'Generating…' : 'Generate'"></button>
                             </div>
-                            <textarea id="storySynopsis" rows="3" placeholder="What the story is about"
+                            <textarea class="form-control" id="storySynopsis" rows="3" placeholder="What the story is about"
                                 x-model="storyDetails.synopsis" @change="saveStoryDetails()"></textarea>
                         </div>
                         <div class="story-pair">
                             <div class="story-row">
                                 <label for="storyGenre">Genre</label>
-                                <input id="storyGenre" type="text" placeholder="e.g. near-future thriller"
+                                <input class="form-control" id="storyGenre" type="text" placeholder="e.g. near-future thriller"
                                     x-model="storyDetails.genre" @change="saveStoryDetails()">
                             </div>
                             <div class="story-row">
                                 <label for="storyStyle">Style</label>
-                                <input id="storyStyle" type="text" placeholder="e.g. close third, dry and spare"
+                                <input class="form-control" id="storyStyle" type="text" placeholder="e.g. close third, dry and spare"
                                     x-model="storyDetails.style" @change="saveStoryDetails()">
                             </div>
                         </div>
                         <div class="story-row">
                             <label for="storyStyleExamples">Style examples</label>
-                            <textarea id="storyStyleExamples" rows="4"
+                            <textarea class="form-control" id="storyStyleExamples" rows="4"
                                 placeholder="Paste a passage or two you would like the prose to read like"
                                 x-model="storyDetails.styleExamples"
                                 @change="saveStoryDetails()"></textarea>
                         </div>
                         <div class="story-row">
                             <label for="storyBannedWords">Avoid these words</label>
-                            <textarea id="storyBannedWords" rows="2"
+                            <textarea class="form-control" id="storyBannedWords" rows="2"
                                 placeholder="Words and phrases this story never uses, separated by commas"
                                 x-model="storyDetails.bannedWords" @change="saveStoryDetails()"></textarea>
                         </div>
@@ -2492,7 +2492,7 @@
                                         :title="`Save the text of &quot;${row.name}&quot; back into the outline`"
                                         x-text="outlinePanelBusy === row.id ? 'Saving…' : 'Save'"></button>
                                 </div>
-                                <textarea class="outline-page-row-text" :id="`outline-row-${row.id}`"
+                                <textarea class="outline-page-row-text form-control form-control-lg" :id="`outline-row-${row.id}`"
                                     :aria-label="`The outline text of ${row.name}`"
                                     placeholder="Name: … Beats: …"
                                     x-model="outlineDrafts[row.id]"></textarea>
@@ -2511,8 +2511,8 @@
 
                         <!-- Compendium Search -->
                         <div style="margin-bottom:12px;">
-                            <input type="text" x-model="compendiumSearchQuery" placeholder="Search entries..."
-                                style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);font-size:13px;"
+                            <input class="form-control" type="text" x-model="compendiumSearchQuery" placeholder="Search entries..."
+                                style="width:100%;"
                                 @keydown.escape="compendiumSearchQuery = ''">
                         </div>
 
@@ -2556,7 +2556,7 @@
                                                             <label
                                                                 style="font-size:12px;color:var(--text-secondary);flex:1;display:flex;gap:6px;align-items:center;">
                                                                 Move to
-                                                                <select class="move-select"
+                                                                <select class="move-select form-control"
                                                                     @change.stop="moveCompendiumEntryToCategory(e.id, $event.target.value); openMenu=false;">
                                                                     <option value="" disabled selected>Choose category
                                                                     </option>
@@ -2595,9 +2595,9 @@
                             </template>
                             <template x-if="currentCompEntry">
                                 <div>
-                                    <input type="text" x-model="currentCompEntry.title" placeholder="Entry title"
+                                    <input class="form-control" type="text" x-model="currentCompEntry.title" placeholder="Entry title"
                                         @input="updateCompendiumDirtyFlag()"
-                                        style="width:100%;padding:8px;border:1px solid var(--border);background:var(--bg-primary);color:var(--text-primary);border-radius:6px;margin-bottom:6px;">
+                                        style="width:100%;margin-bottom:6px;">
                                 </div>
                             </template>
                         </div>
@@ -2632,7 +2632,7 @@
                                                 <div class="sheet-field-row">
                                                     <label class="sheet-field-name" :for="`comp-field-${fi}`"
                                                         x-text="name"></label>
-                                                    <textarea class="sheet-field-input" :id="`comp-field-${fi}`"
+                                                    <textarea class="sheet-field-input form-control" :id="`comp-field-${fi}`"
                                                         :placeholder="`Add ${name.toLowerCase()}`"
                                                         x-model="currentCompEntry.fields[name]"
                                                         @input="updateCompendiumDirtyFlag()"
@@ -2644,7 +2644,7 @@
 
                                     <!-- Body below the image -->
                                     <textarea x-model="currentCompEntry.body"
-                                        placeholder="Write compendium entry body here" class="comp-editor-body"
+                                        placeholder="Write compendium entry body here" class="comp-editor-body form-control"
                                         @input="updateCompendiumDirtyFlag()"
                                         style="margin-top:12px;"></textarea>
 
@@ -2658,7 +2658,7 @@
                                                         title="Remove tag" x-text="t"></span>
                                                 </template>
                                             </div>
-                                            <input class="tag-input" x-model="newCompTag"
+                                            <input class="tag-input form-control" x-model="newCompTag"
                                                 placeholder="Add tag and press Enter"
                                                 @keydown.enter.prevent="addCompTag()">
                                         </div>
@@ -2720,7 +2720,7 @@
             <div class="modal-overlay" @click.self="showNewSceneModal = false">
                 <div class="modal">
                     <h3>New Scene</h3>
-                    <input type="text" x-model="newSceneName" placeholder="Scene name (e.g., 'Opening')"
+                    <input class="form-control form-control-lg" type="text" x-model="newSceneName" placeholder="Scene name (e.g., 'Opening')"
                         @keydown.enter="createScene">
                     <div class="modal-buttons">
                         <button class="btn btn-secondary" @click="showNewSceneModal = false">Cancel</button>
@@ -2734,7 +2734,7 @@
             <div class="modal-overlay" @click.self="showNewChapterModal = false">
                 <div class="modal">
                     <h3>New Chapter</h3>
-                    <input type="text" x-model="newChapterName" placeholder="Chapter name (e.g., 'Chapter 1')"
+                    <input class="form-control form-control-lg" type="text" x-model="newChapterName" placeholder="Chapter name (e.g., 'Chapter 1')"
                         @keydown.enter="createChapter">
                     <div class="modal-buttons">
                         <button class="btn btn-secondary" @click="showNewChapterModal = false">Cancel</button>
@@ -2749,7 +2749,7 @@
             <div class="modal-overlay" @click.self="showRenameChapterModal = false">
                 <div class="modal">
                     <h3>Rename Chapter</h3>
-                    <input type="text" x-model="renameChapterName" placeholder="Chapter name"
+                    <input class="form-control form-control-lg" type="text" x-model="renameChapterName" placeholder="Chapter name"
                         @keydown.enter="renameChapter">
                     <div class="modal-buttons">
                         <button class="btn btn-secondary" @click="showRenameChapterModal = false">Cancel</button>
@@ -2764,7 +2764,7 @@
             <div class="modal-overlay" @click.self="showRenameSceneModal = false">
                 <div class="modal">
                     <h3>Rename Scene</h3>
-                    <input type="text" x-model="renameSceneName" placeholder="Scene name" @keydown.enter="renameScene">
+                    <input class="form-control form-control-lg" type="text" x-model="renameSceneName" placeholder="Scene name" @keydown.enter="renameScene">
                     <div class="modal-buttons">
                         <button class="btn btn-secondary" @click="showRenameSceneModal = false">Cancel</button>
                         <button class="btn btn-primary" @click="renameScene">Rename</button>
@@ -2786,7 +2786,7 @@
                         <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px;">
                             Move to chapter:
                         </label>
-                        <select class="move-select" style="width:100%;padding:10px 12px;"
+                        <select class="move-select form-control" style="width:100%;"
                             @change="if($event.target.value) { moveSceneToChapter(sceneActionsTarget.id, $event.target.value); showSceneActionsModal = false; }">
                             <option value="">Select chapter...</option>
                             <template x-for="ch in chapters" :key="ch.id">
@@ -2876,7 +2876,7 @@
                             <div class="chapter-outline-rows">
                                 <span class="chapter-outline-or">or pick any row of the outline</span>
                                 <div style="display:flex;gap:8px;align-items:center;">
-                                    <select id="chapterOutlineChoice" class="chapter-outline-select"
+                                    <select id="chapterOutlineChoice" class="chapter-outline-select form-control"
                                         x-model="chapterOutlineChoice"
                                         aria-label="The outline row this chapter is written from">
                                         <option value="">Not linked to the outline</option>
@@ -3176,9 +3176,9 @@
                     </div>
                     <div class="modal-body" style="display:flex;flex-direction:column;gap:16px;">
                         <label style="font-size:12px;color:var(--text-secondary);">POV CHARACTER
-                            <input type="text" x-model="povCharacter" placeholder="e.g., Alice" list="character-list"
+                            <input class="form-control" type="text" x-model="povCharacter" placeholder="e.g., Alice" list="character-list"
                                 @blur="saveScene()" @keydown.enter.prevent="saveScene()"
-                                style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                                style="width:100%;margin-top:6px;">
                             <datalist id="character-list">
                                 <template x-for="char in (compendiumLists['characters'] || [])"
                                     :key="char.id">
@@ -3188,8 +3188,8 @@
                         </label>
 
                         <label style="font-size:12px;color:var(--text-secondary);">POV
-                            <select x-model="pov" @change="saveScene()"
-                                style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                            <select class="form-control" x-model="pov" @change="saveScene()"
+                                style="width:100%;margin-top:6px;">
                                 <option>3rd person limited</option>
                                 <option>1st person</option>
                                 <option>omniscient</option>
@@ -3197,8 +3197,8 @@
                         </label>
 
                         <label style="font-size:12px;color:var(--text-secondary);">TENSE
-                            <select x-model="tense" @change="saveScene()"
-                                style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                            <select class="form-control" x-model="tense" @change="saveScene()"
+                                style="width:100%;margin-top:6px;">
                                 <option value="past">past tense</option>
                                 <option value="present">present tense</option>
                             </select>
@@ -3216,9 +3216,9 @@
                                 <label style="font-size:12px;color:var(--text-secondary);display:block;"
                                     title="The provider used for rewriting a selected passage.">
                                     WRITING PROVIDER
-                                    <select x-model="aiTaskSettings.writing.provider"
+                                    <select class="form-control" x-model="aiTaskSettings.writing.provider"
                                         @change="setAITaskProvider('writing', $event.target.value)"
-                                        style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                                        style="width:100%;margin-top:6px;">
                                         <option value="">Default provider</option>
                                         <template x-for="option in aiProviderList()" :key="option.id">
                                             <option :value="option.id" x-text="option.name"></option>
@@ -3229,19 +3229,19 @@
                                     style="font-size:12px;color:var(--text-secondary);display:block;margin-top:12px;"
                                     title="The AI model used for generation. Different models have different capabilities and costs.">
                                     WRITING MODEL
-                                    <select x-model="aiTaskSettings.writing.model" @change="saveGenerationParams()"
+                                    <select class="form-control" x-model="aiTaskSettings.writing.model" @change="saveGenerationParams()"
                                         x-show="aiTaskProvider('writing') !== 'nanogpt' && aiTaskProvider('writing') !== 'custom'"
-                                        style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                                        style="width:100%;margin-top:6px;">
                                         <option value="">Default model</option>
                                         <template x-for="model in aiTaskModelChoices('writing')" :key="model.id">
                                             <option :value="model.id"
                                                 x-text="model.name + (model.recommended ? ' — recommended' : '')"></option>
                                         </template>
                                     </select>
-                                    <input type="text" x-model="aiTaskSettings.writing.model"
+                                    <input class="form-control" type="text" x-model="aiTaskSettings.writing.model"
                                         x-show="aiTaskProvider('writing') === 'nanogpt' || aiTaskProvider('writing') === 'custom'"
                                         @change="saveGenerationParams()" placeholder="Enter model name"
-                                        style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                                        style="width:100%;margin-top:6px;">
                                 </label>
                                 <p style="font-size:11px;color:var(--text-secondary);margin:6px 0 0 0;">
                                     Default is <span x-text="aiProvider"></span> ·
@@ -3256,8 +3256,8 @@
                                 style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:12px;"
                                 title="The local GGUF model used for generation.">
                                 MODEL
-                                <select x-model="aiModel" @change="saveGenerationParams()"
-                                    style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                                <select class="form-control" x-model="aiModel" @change="saveGenerationParams()"
+                                    style="width:100%;margin-top:6px;">
                                     <template x-for="modelName in availableLocalModels" :key="modelName">
                                         <option :value="modelName" x-text="modelName"></option>
                                     </template>
@@ -3340,9 +3340,9 @@
                                 style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px;"
                                 title="How many tokens a prompt may run to. Prompts over this are flagged in the editor's toolbar, beside Preview Prompt.">
                                 PROMPT BUDGET TOKENS
-                                <input type="number" x-model.number="promptBudget" min="500" max="2000000" step="500"
+                                <input class="form-control" type="number" x-model.number="promptBudget" min="500" max="2000000" step="500"
                                     @change="onPromptBudgetChange()"
-                                    style="width:100%;margin-top:6px;padding:8px;background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+                                    style="width:100%;margin-top:6px;">
                             </label>
 
                             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:6px;">
@@ -3580,7 +3580,7 @@
                     to yours.
                 </p>
 
-                <textarea class="settled-facts-input" rows="12" x-model="settledFactsDraft"
+                <textarea class="settled-facts-input form-control form-control-lg" rows="12" x-model="settledFactsDraft"
                     aria-label="The facts this chapter has settled, one per line"
                     placeholder="23:44 the flag meeting ran&#10;twelve accounts flagged"></textarea>
 
@@ -3653,7 +3653,7 @@
                      can tell a thing done on purpose from a thing gone wrong. -->
                 <div class="feedback-tried">
                     <label for="feedbackNote">What you were trying for here (optional)</label>
-                    <textarea id="feedbackNote" rows="2" x-model="feedbackNote"
+                    <textarea class="form-control" id="feedbackNote" rows="2" x-model="feedbackNote"
                         placeholder="e.g. the silence is meant to be awkward, not tense"></textarea>
                 </div>
 
@@ -3716,7 +3716,7 @@
 
         <!-- Session Search/Select Dropdown -->
         <div style="padding:8px;border-bottom:1px solid var(--border);position:relative;">
-            <input type="text" 
+            <input class="form-control" type="text" 
                 x-model="workshopSessionSearchQuery" 
                 @focus="workshopSessionDropdownOpen = true"
                 @input="workshopSessionDropdownOpen = true"
@@ -3785,7 +3785,7 @@
                 <h3 style="margin:0;font-size:18px;" x-show="workshopMode !== 'embedded'">Workshop Chat</h3>
                 <!-- Workshop chat picks its own provider and model -->
                 <select x-model="aiTaskSettings.workshop.provider"
-                    @change="setAITaskProvider('workshop', $event.target.value)" class="workshop-select"
+                    @change="setAITaskProvider('workshop', $event.target.value)" class="workshop-select form-control"
                     title="Provider used for workshop chat replies" x-show="aiMode === 'api'">
                     <option value="">Default provider</option>
                     <template x-for="option in aiProviderList()" :key="option.id">
@@ -3793,7 +3793,7 @@
                     </template>
                 </select>
                 <select x-model="aiTaskSettings.workshop.model" @change="saveGenerationParams()"
-                    class="workshop-select" title="AI Model for this chat"
+                    class="workshop-select form-control" title="AI Model for this chat"
                     x-show="aiMode === 'api' && aiTaskProvider('workshop') !== 'nanogpt' && aiTaskProvider('workshop') !== 'custom'">
                     <option value="">Default model</option>
                     <template x-for="model in aiTaskModelChoices('workshop')" :key="model.id">
@@ -3802,9 +3802,9 @@
                     </template>
                 </select>
                 <input type="text" x-model="aiTaskSettings.workshop.model" @change="saveGenerationParams()"
-                    class="workshop-select" placeholder="Model name"
+                    class="workshop-select form-control" placeholder="Model name"
                     x-show="aiMode === 'api' && (aiTaskProvider('workshop') === 'nanogpt' || aiTaskProvider('workshop') === 'custom')">
-                <select x-model="aiModel" @change="saveGenerationParams()" class="workshop-select"
+                <select x-model="aiModel" @change="saveGenerationParams()" class="workshop-select form-control"
                     title="Local model for this chat" x-show="aiMode === 'local'">
                     <template x-for="modelName in availableLocalModels" :key="modelName">
                         <option :value="modelName" x-text="modelName"></option>
@@ -3816,13 +3816,13 @@
                     style="padding:4px 12px;background:rgba(76,175,80,0.1);border:1px solid rgba(76,175,80,0.3);border-radius:6px;font-size:12px;">
                     Local GGUF Model Active
                 </span>
-                <select x-model="selectedWorkshopPromptId" @change="saveSelectedWorkshopPrompt" class="workshop-select">
+                <select x-model="selectedWorkshopPromptId" @change="saveSelectedWorkshopPrompt" class="workshop-select form-control">
                     <option value="">Default Workshop Prompt</option>
                     <template x-for="p in prompts.filter(p => p.category === 'workshop')" :key="p.id">
                         <option :value="p.id" x-text="p.title"></option>
                     </template>
                 </select>
-                <select x-model="workshopFidelityMode" class="workshop-select">
+                <select x-model="workshopFidelityMode" class="workshop-select form-control">
                     <option value="high">High Fidelity</option>
                     <option value="balanced">Balanced</option>
                     <option value="compressed">Compressed</option>
@@ -3846,8 +3846,8 @@
 
         <!-- Search Messages -->
         <div style="padding:8px 12px;border-bottom:1px solid var(--border);">
-            <input type="text" x-model="workshopSearchQuery" placeholder="Search messages..."
-                style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);font-size:13px;"
+            <input class="form-control" type="text" x-model="workshopSearchQuery" placeholder="Search messages..."
+                style="width:100%;"
                 @keydown.escape="workshopSearchQuery = ''">
         </div>
 
@@ -3904,7 +3904,7 @@
                                             window.workshopChat.sendMessage($data, workshopInput);
                                         }
                                     " placeholder="Type your message... (Use @name for compendium, #scene for scenes)"
-                    rows="3" class="workshop-textarea" :disabled="workshopIsGenerating"></textarea>
+                    rows="3" class="workshop-textarea form-control form-control-lg" :disabled="workshopIsGenerating"></textarea>
 
                 <!-- Compendium Quick Search Dropdown -->
                 <div x-show="showWorkshopQuickSearch" x-cloak class="quick-search-dropdown"

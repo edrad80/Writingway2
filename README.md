@@ -322,6 +322,35 @@ rules had always asked for — 11px or 12px text sitting in a row of 11px text, 
 the line: no rule outside the bridge may size a `.btn`, by class or by `.btn`, as a
 property rather than through the variables.
 
+The fields came next. The box the app has drawn for a text field all along — a 1px
+border, a 6px corner, the app's own ground and text colour — is Bootstrap's
+`.form-control`, with the app's values in the component's variables. Those are
+`--field-padding-y`, `--field-padding-x` and `--field-font-size`, which Bootstrap fixes
+inside its own rule and offers no `--bs-*` for, beside `--field-bg`, `--field-color`,
+`--field-border-color`, `--field-radius` and `--field-line-height`; a panel that wants
+different ones sets a variable instead of repeating the whole box. Three sizes: the
+default, `.form-control-sm` for the chapter strip's dense rows, and `.form-control-lg`
+for the roomy boxes a paragraph is typed into. Bootstrap's block display and its 100%
+width are undone, because a field here is usually one item of a flex row and how wide it
+is, is the panel's business, and its focus ring is replaced by the border the app has
+always marked focus on. The app's heights travel as `--field-min-height`, since Bootstrap
+gives its small and large sizes, and every textarea, a min-height worked out from their
+padding.
+
+Eighty of the app's eighty-one text controls went through this: each lost the box it
+repeated in its own rule and in its inline style, and each panel kept only the layout
+that places it. The eighty-first is the editor's textarea, which is the writing surface
+rather than a field and keeps its own serif box; the tick-boxes, sliders, radios and file
+pickers are Bootstrap's other components and keep the raised box a dialog draws for them.
+Two of the eighty had been asking for `background: var(--input-bg)`, a token that exists
+nowhere in the stylesheet, so their fill was the browser's fallback — transparent, with
+the panel showing through (the Backup panel's provider select and the GitHub token field
+beside it). The light theme's own box for the chapter's text now sets the same variables
+rather than painting over the component. `tests/unit-bootstrap-bridge.js` holds this line
+too: every text field in the markup must carry `.form-control`, and no rule outside the
+bridge may set a padding, a border, a ground, a text colour, a type size or a height on a
+field class.
+
 ### Interface motion
 
 Side panels slide, modals fade in, list rows arrive in a short stagger, a step's status line
@@ -1538,6 +1567,7 @@ What is working now:
 - The names a scene generator prompt can ask for: `{{ plan }}` for the plan the outline gave the chapter, and `{{ style }}` for how the story should read, sent where the prompt asks and not again inside the block the app would send
 - A vendored Bootstrap 5.3.3 stylesheet loaded under the app's own, with a bridge that feeds the app's tokens into Bootstrap's variables and keeps the app's own meaning for `.btn` and `.modal`, so its components and utilities can be adopted one part of the interface at a time
 - The button as Bootstrap's own component, with the app's padding, type and corner set as Bootstrap's variables and `.btn-sm`/`.btn-lg` for its sizes, and a rule in `tests/unit-bootstrap-bridge.js` that fails if a `.btn` is sized as a property outside the bridge instead of through its variables
+- The field as Bootstrap's own component too: every text field, select and textarea in the app is `.form-control`, the box the app has always drawn for one set as the component's variables (`--field-padding-y`, `--field-padding-x`, `--field-font-size`, `--field-line-height`, `--field-min-height`, `--field-bg`, `--field-color`, `--field-border-color`, `--field-radius`), `.form-control-sm` in the chapter strip and `.form-control-lg` for the boxes a paragraph is typed into, the editor's own textarea the one field kept for itself, the two fields that asked for a `var(--input-bg)` that never existed now filled by the app's ground, and rules in `tests/unit-bootstrap-bridge.js` that fail if a text field in the markup is not the component or if a rule outside the bridge boxes one as a property
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

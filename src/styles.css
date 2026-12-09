@@ -250,6 +250,74 @@ label {
     --bs-btn-focus-shadow-rgb: 220, 53, 69;
 }
 
+/* Bootstrap's .form-control is the app's field. Its ground, border, corner and
+   text colour come from the --bs-* mapping above; its padding and type do not,
+   because Bootstrap fixes those inside its own rule and offers no variable for
+   them, so they are named here and a panel that wants different ones sets the
+   variable instead of repeating the whole box. Bootstrap's block display and
+   its 100% width are undone: the app puts a field in a flex row far more often
+   than in a column, and how wide a field is, is the panel's business.
+   The focus treatment is the app's: Bootstrap rings a focused field with a blue
+   shadow at a quarter opacity, and the app marks it on the border instead. */
+.form-control {
+    display: inline-block;
+    width: auto;
+    padding: var(--field-padding-y, 6px) var(--field-padding-x, 8px);
+    font-family: inherit;
+    font-size: var(--field-font-size, 13px);
+    line-height: var(--field-line-height, normal);
+    background-color: var(--field-bg, var(--bg-primary));
+    color: var(--field-color, var(--text-primary));
+    border-color: var(--field-border-color, var(--bs-border-color));
+    border-radius: var(--field-radius, var(--bs-border-radius));
+    appearance: auto;
+    transition: none;
+}
+
+.form-control:focus {
+    border-color: var(--accent);
+    box-shadow: none;
+    outline: none;
+}
+
+/* Bootstrap sets a placeholder in the secondary text colour, which is brighter
+   than a placeholder has been here; the app's own dim text keeps it where it
+   was and picks up the theme. */
+.form-control::placeholder {
+    color: var(--text-tertiary);
+    opacity: 1;
+}
+
+/* Two sizes beside the default: the dense rows of the chapter strip, and the
+   roomier boxes a paragraph is typed into. Both are Bootstrap's names, which
+   mean nothing on their own outside an input group. */
+.form-control-sm {
+    --field-padding-y: 4px;
+    --field-padding-x: 6px;
+    --field-font-size: 12px;
+    --field-radius: 4px;
+}
+
+.form-control-lg {
+    --field-padding-y: 10px;
+    --field-padding-x: 12px;
+    --field-font-size: 14px;
+}
+
+/* Bootstrap gives the small and large sizes, and every textarea, a min-height
+   worked out from their padding and a line and a half of text. A field here is
+   as tall as the panel says, or as tall as its own padding and type make it, so
+   the height is stated as a variable of the component and the app's own value
+   is read from it. */
+.form-control,
+.form-control-sm,
+.form-control-lg,
+textarea.form-control,
+textarea.form-control-sm,
+textarea.form-control-lg {
+    min-height: var(--field-min-height, auto);
+}
+
 /* Bootstrap's .modal is a fixed full-screen shell that expects a .modal-dialog
    inside it. The app's .modal is the dialog box itself, inside .modal-overlay,
    shown with x-show, so adopting the shell would hide every dialog in the app
@@ -431,15 +499,15 @@ html.light-mode .chapter-header {
 /* Light mode - the chapter's text box, the way the scene rows are made readable */
 html.light-mode .chapter-text,
 .light-mode .chapter-text {
-    background: rgba(255, 255, 255, 0.9);
-    border-color: rgba(37, 99, 235, 0.3);
-    color: #212529;
+    --field-bg: rgba(255, 255, 255, 0.9);
+    --field-border-color: rgba(37, 99, 235, 0.3);
+    --field-color: #212529;
 }
 
 html.light-mode .chapter-text:focus,
 .light-mode .chapter-text:focus {
-    background: #ffffff;
-    border-color: var(--accent);
+    --field-bg: #ffffff;
+    --field-border-color: var(--accent);
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
@@ -799,13 +867,8 @@ body {
 }
 
 .comp-editor-body {
+    --field-min-height: 240px;
     width: 100%;
-    min-height: 240px;
-    padding: 8px;
-    border: 1px solid var(--border);
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    border-radius: 6px;
     resize: vertical;
 }
 
@@ -863,7 +926,7 @@ body {
 }
 
 .comp-editor-body {
-    min-height: 260px;
+    --field-min-height: 260px;
 }
 
 .comp-tags {
@@ -982,32 +1045,21 @@ body {
     color: var(--text-secondary);
 }
 
+/* The story fields are the app's field at its roomiest text spacing: they are
+   read, not skimmed, so their lines are set apart from each other. */
 .story-row input,
 .story-row textarea {
+    --field-line-height: 1.45;
     width: 100%;
-    padding: 6px 8px;
-    border: 1px solid var(--border);
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    border-radius: 6px;
-    font-family: inherit;
-    font-size: 13px;
-    line-height: 1.45;
 }
 
 .story-row input {
-    min-height: 34px;
+    --field-min-height: 34px;
 }
 
 .story-row textarea {
-    min-height: 56px;
+    --field-min-height: 56px;
     resize: vertical;
-}
-
-.story-row input:focus,
-.story-row textarea:focus {
-    outline: none;
-    border-color: var(--accent);
 }
 
 /* Genre and style share a row; the synopsis keeps the whole width */
@@ -1217,16 +1269,9 @@ body {
 }
 
 .outline-page-row-text {
+    --field-line-height: 1.5;
+    --field-min-height: 190px;
     width: 100%;
-    min-height: 190px;
-    padding: 10px;
-    font-family: inherit;
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--text-primary);
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: 6px;
     resize: vertical;
 }
 
@@ -1328,27 +1373,15 @@ body {
 }
 
 .sheet-field-input {
+    --field-line-height: 1.45;
+    --field-min-height: 56px;
     width: 100%;
-    min-height: 56px;
-    padding: 6px 8px;
-    border: 1px solid var(--border);
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    border-radius: 6px;
-    font-family: inherit;
-    font-size: 13px;
-    line-height: 1.45;
     resize: vertical;
-}
-
-.sheet-field-input:focus {
-    outline: none;
-    border-color: var(--accent);
 }
 
 /* The beats are what the scenes are made from, so they get room to be read */
 .sheet-field-input-tall {
-    min-height: 132px;
+    --field-min-height: 132px;
 }
 
 /* Generate scenes, under the chapter outline's fields */
@@ -1475,33 +1508,16 @@ body {
 
 .chapter-scene-title {
     width: 100%;
-    padding: 6px 8px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 13px;
     font-weight: 600;
 }
 
+/* The beat is the one field on a lighter footing than the prose around it, so
+   it reads as the note it is rather than as another passage. */
 .chapter-scene-beat {
+    --field-color: var(--text-secondary);
+    --field-line-height: 1.45;
     width: 100%;
-    padding: 6px 8px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text-secondary);
-    font-family: inherit;
-    font-size: 12px;
-    line-height: 1.45;
     resize: vertical;
-}
-
-.chapter-scene-title:focus,
-.chapter-scene-beat:focus {
-    outline: none;
-    border-color: var(--accent);
 }
 
 .chapter-summary-details {
@@ -1654,16 +1670,9 @@ body {
 }
 
 .settled-facts-input {
+    --field-line-height: 1.6;
+    --field-min-height: 200px;
     width: 100%;
-    min-height: 200px;
-    padding: 12px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 13px;
-    line-height: 1.6;
     resize: vertical;
 }
 
@@ -1769,12 +1778,6 @@ body {
 
 .feedback-tried textarea {
     width: 100%;
-    padding: 6px;
-    font-size: 12px;
-    border: 1px solid var(--border);
-    background: var(--bg-secondary);
-    color: var(--text-primary);
-    border-radius: 6px;
     resize: vertical;
 }
 
@@ -1983,33 +1986,18 @@ body {
     border-style: dashed;
 }
 
-.chapter-scene-strip-name,
-.chapter-scene-strip-beat {
-    padding: 4px 6px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    background: var(--bg-primary);
-    font-family: inherit;
-    font-size: 12px;
-}
-
+/* The strip is 12px text in a dense row, so its two fields are the small size
+   of the same field rather than a second copy of the same declarations. */
 .chapter-scene-strip-name {
     flex: 0 0 220px;
-    color: var(--text-primary);
 }
 
 .chapter-scene-strip-beat {
+    --field-color: var(--text-secondary);
+    --field-line-height: 1.4;
+    --field-min-height: 27px;
     flex: 1 1 auto;
-    min-height: 27px;
-    line-height: 1.4;
-    color: var(--text-secondary);
     resize: vertical;
-}
-
-.chapter-scene-strip-name:focus,
-.chapter-scene-strip-beat:focus {
-    outline: none;
-    border-color: var(--accent);
 }
 
 .chapter-scene-strip-words {
@@ -2098,24 +2086,20 @@ body {
     flex-direction: column;
 }
 
+/* The chapter's own text, where a scene's editor would be: the page while no
+   scene is open, so it takes the room the chapter's scene list leaves it, and a
+   scene's prose is never in two boxes at once. It reads as prose rather than as
+   a field, so its type is the page's and not the field's. */
 .chapter-text {
+    --field-padding-y: 8px;
+    --field-padding-x: 10px;
+    --field-font-size: 14px;
+    --field-line-height: 1.7;
+    --field-min-height: 96px;
     flex: 1 1 auto;
-    min-height: 96px;
     margin: 0 20px 10px;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--bg-primary);
-    color: var(--text-primary);
     font-family: 'Georgia', serif;
-    font-size: 14px;
-    line-height: 1.7;
     resize: none;
-}
-
-.chapter-text:focus {
-    outline: none;
-    border-color: var(--accent);
 }
 
 /* The prose that just arrived in the chapter, the way a written scene's prose
@@ -2155,13 +2139,6 @@ body {
 .chapter-outline-select {
     flex: 1 1 auto;
     min-width: 0;
-    padding: 8px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--bg-secondary);
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 12px;
 }
 
 /* The two rows a chapter is most likely to belong to: its own, and the one
@@ -2276,13 +2253,6 @@ body {
 
 .chapter-draft-room select {
     max-width: 100%;
-    padding: 3px 6px;
-    font-size: 11px;
-    font-family: inherit;
-    color: var(--text-primary);
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-radius: 4px;
 }
 
 @media (max-width: 768px) {
@@ -2319,12 +2289,13 @@ body {
 }
 
 .tag-input {
-    padding: 8px 10px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    color: var(--text-primary);
-    border-radius: 6px;
     min-width: 160px;
+}
+
+/* The system message of a prompt is not what the writer is writing, so it is
+   marked as a different kind of text: the accent on the edge of the field. */
+.prompt-system-input {
+    --field-border-color: var(--accent);
 }
 
 @media (max-width: 900px) {
@@ -2338,12 +2309,6 @@ body {
 }
 
 .move-select {
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    border: 1px solid var(--border);
-    padding: 6px 8px;
-    border-radius: 6px;
-    font-size: 12px;
     min-width: 110px;
 }
 
@@ -2407,10 +2372,8 @@ body {
 }
 
 .action-menu .move-select {
+    --field-min-height: 32px;
     flex: 1;
-    padding: 6px 8px;
-    font-size: 13px;
-    min-height: 32px;
 }
 
 /* Slide-in right panels for Prompts and Codex */
@@ -2879,16 +2842,6 @@ html.light-mode .backup-warning-banner,
     color: var(--text-secondary);
 }
 
-.beat-more-prompt select {
-    padding: 6px 8px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 12px;
-}
-
 .beat-more-item {
     position: relative;
 }
@@ -3048,20 +3001,22 @@ html.light-mode .backup-warning-banner,
     margin-bottom: 20px;
 }
 
+/* A dialog's single field is a field like any other now; what the dialog gave
+   it is the room under it before the buttons. Its other controls — a slider, a
+   tick-box, a file picker — are not fields, and keep the raised box the dialog
+   has always drawn for them. */
 .modal input {
     width: 100%;
+    margin-bottom: 20px;
+}
+
+.modal input:not(.form-control) {
     padding: 12px;
     background: var(--bg-tertiary);
     border: 1px solid var(--border);
     border-radius: 6px;
     color: var(--text-primary);
     font-size: 14px;
-    margin-bottom: 20px;
-}
-
-.modal input:focus {
-    outline: none;
-    border-color: var(--accent);
 }
 
 .modal-buttons {
@@ -3196,11 +3151,6 @@ html.light-mode .backup-warning-banner,
 
 .rewrite-modal .rewrite-input {
     width: 100%;
-    padding: 10px;
-    border: 1px solid var(--border);
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    border-radius: 6px;
     resize: vertical;
 }
 
@@ -3266,12 +3216,6 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
 
 .find-replace-bar .find-input {
     min-width: 150px;
-    padding: 6px 8px;
-    border: 1px solid var(--border);
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    border-radius: 6px;
-    font-size: 13px;
 }
 
 .find-replace-bar .find-notice {
@@ -3616,17 +3560,11 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
 }
 
 .workshop-select {
-    padding: 6px 12px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text-primary);
-    font-size: 13px;
     cursor: pointer;
 }
 
 .workshop-select:hover {
-    border-color: var(--accent);
+    --field-border-color: var(--accent);
 }
 
 /* Messages Area */
@@ -3882,24 +3820,7 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
 
 .workshop-textarea {
     width: 100%;
-    padding: 12px;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 14px;
     resize: none;
-    transition: border-color 0.2s;
-}
-
-.workshop-textarea:focus {
-    outline: none;
-    border-color: var(--accent);
-}
-
-.workshop-textarea::placeholder {
-    color: var(--text-tertiary);
 }
 
 /* Context Panel (optional, right side) */
@@ -4032,22 +3953,10 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
 }
 
 .embedded-workshop-textarea {
+    --field-line-height: 1.5;
+    --field-min-height: 80px;
     width: 100%;
-    min-height: 80px;
-    padding: 12px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 14px;
     resize: vertical;
-    line-height: 1.5;
-}
-
-.embedded-workshop-textarea:focus {
-    outline: none;
-    border-color: var(--accent);
 }
 
 /* Context Panel Button Improvements */
@@ -4379,10 +4288,6 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
 
     .slide-panel-header {
         padding: 10px 12px;
-    }
-
-    .sheet-field-input {
-        font-size: 16px;
     }
 }
 

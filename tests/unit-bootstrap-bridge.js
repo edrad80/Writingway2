@@ -181,3 +181,125 @@ test('the button is one component whose sizes are variables', () => {
     assert.deepEqual(sizedByClass, [],
         'these rules size one of the app\'s buttons as a property instead of through its variables');
 });
+
+test('the field is one component, and its sizes are variables', () => {
+    // The box a field has always had here is Bootstrap's .form-control, with the
+    // app's values in its own variables: Bootstrap fixes the component's padding and
+    // type inside its rule, so those are named here and a panel that wants others
+    // sets the variable rather than repeating the box.
+    const field = rule('.form-control');
+    assert.ok(field.includes('display: inline-block'),
+        'a field is usually in a flex row, so Bootstrap\'s block box has to go');
+    assert.ok(field.includes('width: auto'),
+        'how wide a field is, is the panel\'s business, not Bootstrap\'s 100%');
+    assert.ok(field.includes('padding: var(--field-padding-y, 6px) var(--field-padding-x, 8px)'),
+        'the app\'s padding should be the component\'s variables');
+    assert.ok(field.includes('font-size: var(--field-font-size, 13px)'));
+    assert.ok(field.includes('line-height: var(--field-line-height, normal)'));
+    assert.ok(field.includes('background-color: var(--field-bg, var(--bg-primary))'),
+        'a field\'s ground should be the app\'s, and one that needs another names it');
+    assert.ok(field.includes('color: var(--field-color, var(--text-primary))'));
+    assert.ok(field.includes('border-color: var(--field-border-color, var(--bs-border-color))'));
+    assert.ok(field.includes('border-radius: var(--field-radius, var(--bs-border-radius))'));
+    assert.ok(field.includes('appearance: auto'),
+        'Bootstrap takes the caret off a select; the app\'s fields have always shown it');
+
+    // The app marks a focused field on its border. Bootstrap paints a blue ring
+    // instead, which would show on every field in the app at once.
+    const focus = rule('.form-control:focus');
+    assert.ok(focus.includes('border-color: var(--accent)'), 'focus should show on the border');
+    assert.ok(focus.includes('box-shadow: none'), 'and not as Bootstrap\'s quarter-opacity ring');
+
+    const placeholder = rule('.form-control::placeholder');
+    assert.ok(placeholder.includes('color: var(--text-tertiary)'),
+        'the app\'s own dim text should keep a placeholder where it was');
+    assert.ok(placeholder.includes('opacity: 1'),
+        'Bootstrap fades a placeholder as well, which would dim it twice');
+
+    for (const [name, size] of [['.form-control-sm', rule('.form-control-sm')],
+        ['.form-control-lg', rule('.form-control-lg')]]) {
+        assert.ok(size.includes('--field-padding-y') && size.includes('--field-font-size'),
+            `${name} should be the component's own variables, not a second box`);
+    }
+
+    // Bootstrap gives its small and large sizes, and every textarea, a min-height
+    // worked out from their padding. A field here is as tall as the panel says, so
+    // the height is stated as the component's variable and the app's panels read it.
+    assert.ok(rule('.form-control,\n.form-control-sm,').includes('min-height: var(--field-min-height, auto)'),
+        'the app\'s own field heights should arrive as the component\'s variable');
+});
+
+// A field's own markup: a text-like input, or a select or a textarea, and the class
+// names it carries (the Alpine :class binding is an expression, not a class name).
+function fieldsInMarkup() {
+    const fields = [];
+    for (const match of html.matchAll(/<(input|select|textarea)\b[^>]*>/g)) {
+        const tag = match[1];
+        const classes = ((match[0].match(/\sclass="([^"]*)"/) || [])[1] || '').split(/\s+/).filter(Boolean);
+        const type = tag === 'input' ? (match[0].match(/\stype="([^"]*)"/) || [])[1] || 'text' : tag;
+        fields.push({ tag, classes, type });
+    }
+    return fields;
+}
+
+test('every text field in the markup is that component', () => {
+    // Bootstrap's .form-control, .form-select and .form-check are separate
+    // components, and this is the text field. A control that is not one — a tick-box,
+    // a slider, a file picker, a radio — is not part of this and keeps what it has.
+    const notTheField = new Set(['checkbox', 'radio', 'file', 'range', 'hidden', 'submit', 'button']);
+    const bare = fieldsInMarkup()
+        .filter(field => !notTheField.has(field.type))
+        .filter(field => !field.classes.includes('form-control'))
+        .map(field => `<${field.tag}${field.classes.length ? ` class="${field.classes.join(' ')}"` : ''}>`);
+
+    // The editor's own box is the one field the app keeps for itself: it is the
+    // writing surface, and it has its own serif box rather than a field's.
+    assert.deepEqual(bare, ['<textarea class="editor-textarea">'],
+        'these text fields are not the field component, so they are the browser\'s own box');
+});
+
+test('no rule outside the bridge boxes a field a second time', () => {
+    // Every field the app draws used to name its own padding, border, ground, text
+    // colour, type size and height. Those are the component's now: a rule that names
+    // any of them on a field class is a second answer to the same question, and it
+    // only shows up as one field that did not follow when the component changed.
+    const fieldClasses = new Set();
+    for (const field of fieldsInMarkup()) {
+        for (const name of field.classes) {
+            if (/^[a-z][a-z0-9-]*$/.test(name) && !/^form-(control|select)/.test(name)) fieldClasses.add(name);
+        }
+    }
+    assert.ok(fieldClasses.size > 10, 'the markup should still name the app\'s own field classes');
+
+    const ownBox = [...fieldClasses].filter(name => name === 'editor-textarea');
+    assert.deepEqual(ownBox, ['editor-textarea'], 'the editor\'s box is the one field kept');
+
+    // The stylesheet nests only media queries, so each `}` closes a rule and what
+    // comes after its last `{` is that rule's declarations.
+    const box = /(^|\s)(padding[a-z-]*|border[a-z-]*|background[a-z-]*|color|font-size|min-height|height):\s*([^;]+)/;
+    const offenders = [];
+    for (const segment of styles.slice(bridgeEnd).split('}')) {
+        const clean = segment.replace(/\/\*[\s\S]*?\*\//g, '');
+        const open = clean.lastIndexOf('{');
+        if (open < 0) continue;
+        const head = clean.slice(0, open);
+        const first = head.indexOf('{');
+        const selector = (first < 0 ? head : head.slice(first + 1)).trim().replace(/\s+/g, ' ');
+        if (selector.startsWith('@')) continue;
+
+        // Two rules are deliberately outside: a dialog's tick-box, slider and file
+        // picker are not the text field and keep the raised box the dialog draws for
+        // them, and the phone stylesheet raises every control to 16px so that iOS
+        // Safari does not zoom the page when one takes focus. Both say so in place.
+        if (selector.includes(':not(')) continue;
+        const declared = clean.slice(open + 1).split(';').map(text => text.trim())
+            .filter(text => text && !text.includes('!important')).join('; ');
+
+        const names = [...fieldClasses].some(name => new RegExp(`\\.${name}(?![\\w-])`).test(selector));
+        const element = /(^|[ ,>])(input|select|textarea)(?![-\w])/.test(selector.replace(/:[a-z-]+\([^)]*\)/g, ''));
+        const kept = ownBox.some(name => new RegExp(`\\.${name}(?![\\w-])`).test(selector));
+        if ((names || element) && !kept && box.test(declared)) offenders.push(selector);
+    }
+    assert.deepEqual(offenders, [],
+        'these rules box a field as a property instead of through the component\'s variables');
+});
