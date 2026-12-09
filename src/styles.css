@@ -442,31 +442,48 @@ html.light-mode #loadingScreen p {
     color: rgba(0, 0, 0, 0.7) !important;
 }
 
-/* Light mode for projects carousel view (overrides inline styles) */
-html.light-mode [style*="linear-gradient(135deg, #1a1f2e"] {
+/* Light mode for projects carousel view. The markup's colours are classes
+   now, so these name the surface rather than the literal it used to carry.
+   .cover-shadow stands here for the cover image, whose style held a shadow in
+   that dark, and .dropdown-shadow for anything whose shadow did. */
+html.light-mode .dark-screen {
     background: linear-gradient(135deg, #e8f0fe 0%, #f3e8ff 100%) !important;
 }
 
-html.light-mode [style*="rgba(0,0,0,0.4)"] {
+html.light-mode .project-card,
+html.light-mode .cover-shadow,
+html.light-mode .dropdown-shadow-deep {
     background: rgba(255, 255, 255, 0.9) !important;
     border-color: rgba(37, 99, 235, 0.3) !important;
 }
 
-html.light-mode [style*="rgba(0,0,0,0.3)"] {
+html.light-mode .empty-state,
+html.light-mode .dropdown-shadow,
+html.light-mode .code-ground {
     background: rgba(255, 255, 255, 0.8) !important;
 }
 
-/* Light mode text contrast fixes - override inline light text */
-html.light-mode [style*="color:rgba(255,255,255"],
-html.light-mode [style*="color: rgba(255,255,255"],
-html.light-mode [style*="color:#e8e8e8"],
-html.light-mode [style*="color: #e8e8e8"] {
+/* Light mode text contrast fixes - the text the markup wrote in white.
+   .white-100 is deliberately not here: the only solid white a light-mode rule
+   reached was the projects page's heading, below. The System badge is white on
+   the accent, and stays so. */
+html.light-mode .white-90,
+html.light-mode .white-80,
+html.light-mode .white-70,
+html.light-mode .white-60,
+html.light-mode .white-50,
+html.light-mode .white-40,
+html.light-mode .editor-preview-ink {
     color: var(--text-primary) !important;
 }
 
-/* Light mode - ensure paragraph text in inline styles is readable */
-html.light-mode p[style*="color:rgba(255"],
-html.light-mode span[style*="color:rgba(255"] {
+/* Light mode - ensure paragraph text is readable */
+html.light-mode p.white-80,
+html.light-mode p.white-70,
+html.light-mode p.white-60,
+html.light-mode p.white-50,
+html.light-mode p.white-40,
+html.light-mode span.white-90 {
     color: #495057 !important;
 }
 
@@ -488,16 +505,12 @@ html.light-mode .workshop-message-error .workshop-message-role {
 }
 
 /* Light mode - warning/note text with better contrast */
-html.light-mode [style*="color:#ffcc66"],
-html.light-mode [style*="color: #ffcc66"] {
+html.light-mode .text-amber-light {
     color: #b45309 !important;
 }
 
 /* Light mode - delete/danger buttons */
-html.light-mode [style*="color:#ef4444"],
-html.light-mode [style*="color: #ef4444"],
-html.light-mode [style*="color:#ff6b6b"],
-html.light-mode [style*="color: #ff6b6b"] {
+html.light-mode .btn-danger-soft {
     color: #dc2626 !important;
 }
 
@@ -509,10 +522,8 @@ html.light-mode .menu-item-danger,
 }
 
 /* Light mode - ensure headings are visible */
-html.light-mode h1[style*="color:#fff"],
-html.light-mode h2[style*="color:#fff"],
-html.light-mode h1[style*="color: #fff"],
-html.light-mode h2[style*="color: #fff"] {
+html.light-mode h1.white-100,
+html.light-mode h2.white-100 {
     color: #1e293b !important;
 }
 
@@ -4463,4 +4474,301 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
     .sidebar {
         transition: none;
     }
+}
+
+/* ---------------------------------------------------------------------------
+   The colours the markup used to spell out.
+
+   "Add classes, leave structure alone" set the terms for the whole Bootstrap
+   route: every stage gives a name to something the markup was doing by hand,
+   and changes nothing else. These are the colours it was spelling out — one
+   class per surface, the values copied across to the character, so that the
+   palette can be seen in one place and made consistent later.
+
+   Every declaration carries !important, because the thing it replaces was an
+   inline declaration and an inline declaration beats every rule of ordinary
+   weight, whatever its selector. Without it the app's own rules — a
+   `.modal p` that mutes a paragraph, say — would win where they used to lose,
+   and a note that named its own amber would come out grey. What an inline
+   declaration did lose to is the !important rules, and those beat these too,
+   so a class here is exactly as strong as the attribute it took the place of.
+
+   These come last in the file for the same reason.
+---------------------------------------------------------------------------- */
+
+/* Info panels in the accent: the LM Studio and NanoGPT boxes in AI Settings, the GitHub Gist steps, the backup status. */
+.panel-accent {
+    background: rgba(74,158,255,0.1) !important;
+    border: 1px solid rgba(74,158,255,0.3) !important;
+}
+
+/* The accent a shade quieter: help text under a setting. */
+.panel-accent-quiet {
+    background: rgba(74,158,255,0.05) !important;
+    border: 1px solid rgba(74,158,255,0.2) !important;
+}
+
+/* The accent panel with a weaker edge than it should have had, the strength of .panel-accent-quiet. */
+.panel-accent-plain {
+    background: rgba(74,158,255,0.1) !important;
+    border: 1px solid rgba(74,158,255,0.2) !important;
+}
+
+/* The install target box of the local AI wizard. */
+.panel-accent-tint {
+    background: rgba(74,158,255,0.08) !important;
+    border: 1px solid rgba(74,158,255,0.18) !important;
+}
+
+/* The only accent panel with a gradient of its own, in the updater. */
+.panel-accent-gradient {
+    background: linear-gradient(135deg, rgba(74,158,255,0.1), rgba(74,158,255,0.05)) !important;
+    border: 1px solid rgba(74,158,255,0.3) !important;
+}
+
+/* A second blue, Material's #2196f3 in the row form, used once. */
+.panel-blue {
+    background: rgba(33,150,243,0.1) !important;
+    border: 1px solid rgba(33,150,243,0.3) !important;
+}
+
+/* The ground of one row of the AI task list, lighter than any panel above and with no edge. */
+.task-row-ground {
+    background: rgba(74,158,255,0.06) !important;
+}
+
+/* The accent as text. The same value as --accent, kept as a literal here. */
+.text-accent {
+    color: #4a9eff !important;
+}
+
+/* The green panel: #4caf50 in the row form. */
+.panel-success {
+    background: rgba(76,175,80,0.1) !important;
+    border: 1px solid rgba(76,175,80,0.3) !important;
+}
+
+/* The same green panel with a quieter edge. */
+.panel-success-quiet {
+    background: rgba(76,175,80,0.1) !important;
+    border: 1px solid rgba(76,175,80,0.2) !important;
+}
+
+/* The same green panel with the edge between the two above. Three edges, one green. */
+.panel-success-plain {
+    background: rgba(76,175,80,0.1) !important;
+    border: 1px solid rgba(76,175,80,0.25) !important;
+}
+
+/* A second green panel, #28a745 in the row form, in the updater. */
+.panel-success-alt {
+    background: rgba(40,167,69,0.1) !important;
+    border: 1px solid rgba(40,167,69,0.3) !important;
+}
+
+/* A third green, text and ground together: the install complete note. */
+.note-success {
+    background: rgba(102,187,106,0.08) !important;
+    border: 1px solid rgba(102,187,106,0.2) !important;
+    color: #66bb6a !important;
+}
+
+/* The lighter of the three greens as text: the "Local AI Setup" and "Install Complete" kickers. */
+.text-success-light {
+    color: #66bb6a !important;
+}
+
+/* The updater's green as text. */
+.text-success-alt {
+    color: #28a745 !important;
+}
+
+/* The GitHub connection line, the third green as text. */
+.text-success-plain {
+    color: #4caf50 !important;
+}
+
+/* The amber panel: Bootstrap's #ffc107 in the row form. */
+.panel-warning {
+    background: rgba(255,193,7,0.1) !important;
+    border: 1px solid rgba(255,193,7,0.3) !important;
+}
+
+/* The local AI wizard's warning that llama.cpp is missing. */
+.panel-warning-quiet {
+    background: rgba(255,193,7,0.08) !important;
+    border: 1px solid rgba(255,193,7,0.22) !important;
+}
+
+/* A fourth amber, its own colour, in the Writingway 1 import notes. */
+.panel-amber {
+    background: rgba(255,200,100,0.1) !important;
+    border: 1px solid rgba(255,200,100,0.3) !important;
+}
+
+/* The amber as text: "No API key" in three places. */
+.text-amber {
+    color: #ffb74d !important;
+}
+
+/* A lighter amber, the import notes heading. */
+.text-amber-light {
+    color: #ffcc66 !important;
+}
+
+/* The delete-project button of the two project settings panels. */
+.btn-danger-soft {
+    background: rgba(239,68,68,0.15) !important;
+    border: 1px solid rgba(239,68,68,0.3) !important;
+    color: #ef4444 !important;
+}
+
+/* A second red, Bootstrap's #dc3545, the updater's error panel. */
+.panel-danger-alt {
+    background: rgba(220,53,69,0.1) !important;
+    border: 1px solid rgba(220,53,69,0.3) !important;
+}
+
+/* The updater's red as text. The app has no --danger of its own. */
+.text-danger-alt {
+    color: #dc3545 !important;
+}
+
+/* A third red, a rose one, for the local AI wizard's error. */
+.note-rose {
+    background: rgba(255,138,128,0.08) !important;
+    border: 1px solid rgba(255,138,128,0.2) !important;
+    color: #ff8a80 !important;
+}
+
+/* The app's dark backdrop: the loading screen and the projects landing page. */
+.dark-screen {
+    background: linear-gradient(135deg, #1a1f2e 0%, #2d1b3d 100%) !important;
+}
+
+/* The groove of the launching bar on the loading screen. The model-loading bar is a different one — .loading-bar. */
+.launch-bar-track {
+    background: rgba(255,255,255,0.1) !important;
+}
+
+/* What fills the launching bar, an accent-to-blue gradient; .loading-bar-fill is the other bar's, and is a flat --accent. */
+.launch-bar-fill {
+    background: linear-gradient(90deg, #4a9eff, #60a5fa) !important;
+}
+
+/* The darkest veil: behind the local AI wizard. */
+.veil-heavy {
+    background: rgba(0,0,0,0.78) !important;
+}
+
+/* Behind the restore backup dialog, a shade lighter than the wizard's. */
+.restore-veil {
+    background: rgba(0,0,0,0.7) !important;
+}
+
+/* "No projects yet", the dashed box on the projects page. */
+.empty-state {
+    background: rgba(0,0,0,0.3) !important;
+    border: 2px dashed rgba(255,255,255,0.2) !important;
+}
+
+/* The project tile on the projects page. */
+.project-card {
+    background: rgba(0,0,0,0.4) !important;
+    border: 2px solid rgba(74,158,255,0.3) !important;
+}
+
+/* The ground of an inline code chip. */
+.code-ground {
+    background: rgba(0,0,0,0.3) !important;
+}
+
+/* The folder picker of the Writingway 1 import, the one field that keeps the page's own text colour. */
+.file-input-ground {
+    background: rgba(255,255,255,0.05) !important;
+    color: inherit !important;
+}
+
+/* The accent token #e8e8e8 spelled out: the preview pane's text. */
+.editor-preview-ink {
+    color: #e8e8e8 !important;
+}
+
+/* Solid white, on the projects page heading and on the System badge. */
+.white-100 {
+    color: #fff !important;
+}
+
+/* White at nine tenths: the compendium's "include in prose prompts". */
+.white-90 {
+    color: rgba(255,255,255,0.9) !important;
+}
+
+/* White at eight tenths: the loading screen's status line and the import label. */
+.white-80 {
+    color: rgba(255,255,255,0.8) !important;
+}
+
+/* White at seven tenths: "No projects yet". */
+.white-70 {
+    color: rgba(255,255,255,0.7) !important;
+}
+
+/* White at six tenths: the two lines under a heading on the projects page. */
+.white-60 {
+    color: rgba(255,255,255,0.6) !important;
+}
+
+/* White at half: the loading screen's note, the project counter, a compendium description. */
+.white-50 {
+    color: rgba(255,255,255,0.5) !important;
+}
+
+/* White at four tenths: "Click to open". */
+.white-40 {
+    color: rgba(255,255,255,0.4) !important;
+}
+
+/* The hairline between the install choices. */
+.choice-divider {
+    border-top: 1px solid rgba(255,255,255,0.04) !important;
+}
+
+/* The rule under the project's name in the sidebar. */
+.project-info-rule {
+    border-bottom: 2px solid rgba(74,158,255,0.3) !important;
+}
+
+/* The AI Settings panel's own edge and shadow: the accent hairline down its left side, and the heavier shadow it casts than the app's other slide-in panels, which take theirs from .slide-panel-right. */
+.ai-settings-panel {
+    border-left: 1px solid rgba(74,158,255,0.08) !important;
+    box-shadow: -18px 0 40px rgba(0,0,0,0.55) !important;
+}
+
+/* The export reminder across the top of the editor, an amber-to-orange gradient. */
+.reminder-banner {
+    background: linear-gradient(135deg, rgba(255,193,7,0.15), rgba(255,152,0,0.1)) !important;
+    border-bottom: 2px solid rgba(255,193,7,0.4) !important;
+}
+
+/* The local AI wizard's card. */
+.llama-card {
+    background: linear-gradient(180deg, #232323, #1a1a1a) !important;
+    border: 1px solid rgba(74,158,255,0.25) !important;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.55) !important;
+}
+
+/* The shadow under a dropdown list. */
+.dropdown-shadow {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3) !important;
+}
+
+/* The same dropdown shadow, heavier, on the summary prompt list. */
+.dropdown-shadow-deep {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4) !important;
+}
+
+/* The shadow under a project's cover image. */
+.cover-shadow {
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4) !important;
 }

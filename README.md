@@ -470,6 +470,58 @@ computed properties each — the colour, the ground, the four borders, and the a
 own — and the only difference anywhere is those two borders, which is the fix. The 24
 screenshots are identical pixel for pixel, since neither dropdown was on them.
 
+The colours the markup spelled out itself are classes now, and that is where the palette
+became visible as one thing. 115 declarations, on the 75 elements that still painted
+themselves, are 50 surfaces: the deep blue of the accent and its three quiet relatives,
+the green of a saved note and the amber of a warning, the rose of a deletion, the ground
+under a code block or a file input, the shadow under a dropdown, the veils over a screen.
+Each had been written out by hand at every element that wanted it, in the values the
+author happened to have in mind at the time. Each is one rule in a new palette section at
+the end of `src/styles.css` now, with every value copied exactly — the same `#`, the same
+alpha, the same two stops of the same gradient. The section comes after every media
+query, since a rule of ordinary weight after it could take back what the palette set, and
+a guard fails if the order slips.
+
+Every declaration in it carries `!important`, which looks like a habit and is arithmetic.
+What a palette class replaces is an inline declaration, and an inline declaration beats
+every rule of ordinary weight, whatever the selector. One app rule was losing to the
+markup and had to go on losing: `.modal p` mutes a paragraph to `--text-secondary`, and
+without the weight it would have taken the Writingway 1 import's amber heading —
+`#ffcc66`, a deliberate warning colour — and turned it grey. The rules that beat the
+inline declaration on purpose are `!important` themselves, and a class at the same weight
+still loses to a more specific selector, so the light-mode rules below go on winning.
+That is only safe while no name of the app's own is one Bootstrap also defines, since its
+utilities are `!important` too and the winner would come down to nothing a reader could
+see; the guard checks all 50 against the vendored build.
+
+The light-mode rules are the other half of this, and they held the surprise. Nineteen of
+them found the colour they were fixing by the text of the style attribute it had been
+written in — `[style*="color:#ffcc66"]`, `[style*="rgba(0,0,0,0.3)"]` — which only works
+while the colour is still in that attribute, and never works at all on an element whose
+attribute Alpine writes. Alpine hides an element by writing `display: none` to its style
+attribute, and the browser re-serialises the whole attribute when it does: the author's
+`box-shadow:0 4px 12px rgba(0,0,0,0.4)` comes back as
+`box-shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px`. The text-contrast rules were written twice
+over, once for the spacing the author typed and once for the spacing the browser writes,
+so they go on working; the two shadow rules had no second copy, and they had stopped
+matching. Three dropdowns were relying on them — the editor's format menu, the summary
+prompt list and the workshop's session list — and they now get the white ground and the
+blue-tinted edge the rules were written to give them. That is the only thing this stage
+moved on screen, and only in light mode, on three dropdowns that are closed until you
+open them. All nineteen name the classes now; the twentieth `[style*=…]`, for the Georgia
+font family, is about type rather than colour and stays where it is.
+
+Verified as strictly as the token colours were, and more so: every element in the
+document, hidden ones included, in the app as committed against the app after the change,
+through sixteen screens at desk width and again at phone width, in both themes. Dark is
+identical, element for element and property for property; light differs on those three
+dropdowns and nothing else. The 24 screenshots are identical but for one pixel on the top
+edge of one of them. The guards this stage adds were checked by breaking them seven ways
+— a palette class no element carries, a dropped `!important`, a name Bootstrap also
+defines, a rule declared twice, a media query moved after the palette, a literal colour
+back in an attribute, and a colour rule finding its colour by attribute text again — and
+each break was caught by the assertion meant to catch it.
+
 ### Interface motion
 
 Side panels slide, modals fade in, list rows arrive in a short stagger, a step's status line

@@ -23,6 +23,14 @@ const bridgeStart = styles.indexOf('Bootstrap bridge');
 const bridgeEnd = styles.indexOf('/* Light mode specific overrides */');
 const bridge = styles.slice(bridgeStart, bridgeEnd);
 
+// The colours the markup used to spell out are a section of their own at the end
+// of the stylesheet, after everything else on purpose: what they replace is an
+// inline declaration, and an inline declaration beats every rule of ordinary
+// weight, so a class taking one's place is last and carries !important.
+const paletteStart = styles.indexOf('The colours the markup used to spell out');
+const palette = styles.slice(paletteStart).replace(/\/\*[\s\S]*?\*\//g, '');
+const paletteClasses = [...new Set([...palette.matchAll(/\.([a-z][a-z0-9-]*)\s*\{/g)].map(match => match[1]))];
+
 // Pulls one rule's declarations out of the bridge, by a prefix of its selector
 // list (`selector {` ... `}`).
 function rule(selector) {
@@ -448,15 +456,16 @@ test('the arrangement is a utility class, and the utility is Bootstrap\'s', () =
     }
     assert.deepEqual(trapped, [], 'these display utilities sit on an element that is shown and hidden');
 
-    // Every class in the markup that is in one of these families is Bootstrap's:
-    // the app has no utility namespace of its own except the cursor. A class that
-    // looks like a utility and is not one is a class that does nothing.
+    // Every class in the markup that is in one of these families is a rule
+    // somewhere: Bootstrap's, the bridge's, or one of the names the palette
+    // section gives to a colour the markup used to spell out. A class that looks
+    // like a utility and is in neither is a class that does nothing.
     const families = /^(d-|align-items-|justify-content-|flex-|text-|position-|overflow|w-|h-|mw-|mh-|rounded-|gap-|cursor-|bg-|border)/;
     const unknown = [];
     for (const match of html.matchAll(/\sclass="([^"]*)"/g)) {
         for (const name of match[1].split(/\s+/)) {
             if (!name || !families.test(name)) continue;
-            if (hasRule(vendorText, name) || hasRule(bridgeText, name)) continue;
+            if (hasRule(vendorText, name) || hasRule(bridgeText, name) || hasRule(palette, name)) continue;
             unknown.push(`${name} at line ${html.slice(0, match.index).split('\n').length}`);
         }
     }
@@ -533,4 +542,67 @@ test('the app\'s colours are utility classes too, and they resolve in both theme
     const undefinedTokens = [...new Set([...html.matchAll(/var\((--[a-z0-9-]+)/g)].map(m => m[1]))]
         .filter(name => !defined.has(name));
     assert.deepEqual(undefinedTokens, [], 'the markup asks for tokens the stylesheets do not define');
+});
+
+test('the colours the markup spelled out are a class each, and the class has the attribute\'s weight', () => {
+    assert.ok(paletteStart > 0, 'the palette section should be in src/styles.css');
+    assert.ok(paletteStart > styles.lastIndexOf('@media'),
+        'the palette should come after every media query: nothing of the same weight may follow it');
+
+    // One rule per surface, and each of them used by the markup. A class nothing
+    // carries is a colour that went missing, or a rule left behind.
+    const carried = new Set([...html.matchAll(/\sclass="([^"]*)"/g)].flatMap(match => match[1].split(/\s+/)).filter(Boolean));
+    const rules = [...palette.matchAll(/\.([a-z][a-z0-9-]*)\s*\{([^}]*)\}/g)];
+    assert.ok(rules.length > 40, 'the palette should name the surfaces the markup drew');
+    const seen = new Set();
+    for (const [, name] of rules) {
+        assert.ok(!seen.has(name), `.${name} is declared twice`);
+        seen.add(name);
+        assert.ok(carried.has(name), `.${name} belongs to no element in the markup`);
+    }
+
+    // The declaration it replaces was an inline one, which beats every rule of
+    // ordinary weight whatever its selector. An app rule that used to lose to the
+    // attribute — `.modal p` muting a paragraph, say — would win without this.
+    const weightless = [];
+    for (const [, name, body] of rules) {
+        const declarations = body.split(';').map(text => text.trim()).filter(Boolean);
+        assert.ok(declarations.length, `.${name} has no declarations`);
+        for (const declaration of declarations) {
+            if (!declaration.endsWith('!important')) weightless.push(`.${name}: ${declaration}`);
+        }
+    }
+    assert.deepEqual(weightless, [], 'these declarations do not carry the weight of what they replaced');
+
+    // And a name of the app's own must not be one Bootstrap also defines: its
+    // utilities are !important at the same weight, so which one wins would come
+    // down to nothing a reader could see.
+    const escaped = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const clashes = paletteClasses.filter(name => new RegExp(`\\.${escaped(name)}(?![\\w-])`).test(vendor.toString('utf8')));
+    assert.deepEqual(clashes, [], 'Bootstrap defines a class of the same name, at the same weight');
+});
+
+test('no colour is written in an attribute any more, and the light-mode rules name the classes', () => {
+    // What is left in a style attribute may only be a token: a literal there
+    // cannot be found by reading the stylesheet and cannot be answered by a rule.
+    const paint = /^(color|background|background-color|background-image|border|border-color|border-top|border-bottom|border-left|border-right|border-top-color|border-bottom-color|border-left-color|border-right-color|box-shadow|fill|stroke|text-shadow|outline|outline-color)$/;
+    const left = [];
+    for (const match of html.matchAll(/\sstyle="([^"]*)"/g)) {
+        if (/\s:style=/.test(enclosingTag(match.index))) continue;
+        for (const declaration of match[1].split(';').map(text => text.trim()).filter(Boolean)) {
+            const [property, ...rest] = declaration.split(':');
+            if (!paint.test(property.trim().toLowerCase())) continue;
+            if (!rest.join(':').includes('var(--')) {
+                left.push(`${declaration} at line ${html.slice(0, match.index).split('\n').length}`);
+            }
+        }
+    }
+    assert.deepEqual(left, [], 'these colours are still written in a style attribute');
+
+    // The light-mode rules used to find those colours by the text of the attribute
+    // they were written in — `[style*="color:rgba(255,255,255"]`. That only works
+    // while the colour is in the attribute, so each names the classes now.
+    const byText = [...styles.matchAll(/\[style\*="([^"]*)"\]/g)].map(match => match[1]);
+    const colours = byText.filter(text => /^(#|rgba?\(|hsla?\(|color|background|border|linear-gradient)/i.test(text.trim()));
+    assert.deepEqual(colours, [], 'these rules still find a colour by the text of a style attribute');
 });

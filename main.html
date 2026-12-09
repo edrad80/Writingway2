@@ -104,45 +104,47 @@
 
 <body>
     <!-- Initial Loading Screen -->
-    <div class="position-fixed w-100 h-100 align-items-center justify-content-center" id="loadingScreen"
-        style="top:0;left:0;background:linear-gradient(135deg, #1a1f2e 0%, #2d1b3d 100%);display:flex;z-index:99999;transition:opacity 0.5s ease-out;">
+    <div class="position-fixed w-100 h-100 align-items-center justify-content-center dark-screen" id="loadingScreen"
+        style="top:0;left:0;display:flex;z-index:99999;transition:opacity 0.5s ease-out;">
         <div class="text-center" style="max-width:500px;padding:40px;">
-            <h1 style="margin:0 0 16px 0;color:#4a9eff;font-size:32px;font-weight:700;">Writingway</h1>
-            <p id="loadingStatus" style="color:rgba(255,255,255,0.8);font-size:16px;margin:16px 0;min-height:24px;">
+            <h1 class="text-accent" style="margin:0 0 16px 0;font-size:32px;font-weight:700;">Writingway</h1>
+            <p class="white-80" id="loadingStatus" style="font-size:16px;margin:16px 0;min-height:24px;">
                 Starting up...</p>
 
             <!-- Loading bar -->
             <div
-                class="w-100 overflow-hidden"
-                style="height:4px;background:rgba(255,255,255,0.1);border-radius:2px;margin:24px 0;">
-                <div class="h-100" id="loadingBar"
-                    style="background:linear-gradient(90deg, #4a9eff, #60a5fa);width:0%;transition:width 0.3s ease-out;">
+                class="w-100 overflow-hidden launch-bar-track"
+                style="height:4px;border-radius:2px;margin:24px 0;">
+                <div class="h-100 launch-bar-fill" id="loadingBar"
+                    style="width:0%;transition:width 0.3s ease-out;">
                 </div>
             </div>
 
-            <p style="color:rgba(255,255,255,0.5);font-size:13px;line-height:1.6;margin:16px 0 0 0;">
+            <p class="white-50" style="font-size:13px;line-height:1.6;margin:16px 0 0 0;">
                 <span id="loadingTip">Loading your workspace...</span>
             </p>
         </div>
     </div>
 
     <div x-data="app">
-        <div class="position-fixed align-items-center justify-content-center" x-show="showLlamaSetupWizard" x-cloak
-            style="inset:0;background:rgba(0,0,0,0.78);display:flex;z-index:10050;padding:24px;">
+        <div class="position-fixed align-items-center justify-content-center veil-heavy" x-show="showLlamaSetupWizard" x-cloak
+            style="inset:0;display:flex;z-index:10050;padding:24px;">
             <div
-                style="width:min(760px, 100%);background:linear-gradient(180deg, #232323, #1a1a1a);border:1px solid rgba(74,158,255,0.25);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,0.55);padding:28px;">
+                class="llama-card"
+                style="width:min(760px, 100%);border-radius:18px;padding:28px;">
                 <div x-show="!llamaInstallComplete">
-                    <div class="text-uppercase" style="font-size:13px;letter-spacing:0.12em;color:#66bb6a;margin-bottom:10px;">Local AI Setup</div>
+                    <div class="text-uppercase text-success-light" style="font-size:13px;letter-spacing:0.12em;margin-bottom:10px;">Local AI Setup</div>
                     <h2 class="text-body" style="margin:0 0 12px 0;font-size:28px;">A GGUF model was found in <code>models/</code></h2>
                     <p class="text-muted" style="margin:0 0 16px 0;line-height:1.7;">
                         Writingway detected <strong x-text="runtimeInfo.ggufModels && runtimeInfo.ggufModels.length ? runtimeInfo.ggufModels[0] : 'a local model'"></strong>,
                         but llama.cpp is not installed yet. Install it now if you want to run that model through Writingway's built-in local backend.
                     </p>
                     <div
-                        style="background:rgba(74,158,255,0.08);border:1px solid rgba(74,158,255,0.18);border-radius:12px;padding:16px;margin-bottom:18px;">
+                        class="panel-accent-tint"
+                        style="border-radius:12px;padding:16px;margin-bottom:18px;">
                         <div class="text-body" style="font-weight:600;margin-bottom:8px;">Install target</div>
                         <template x-for="choice in runtimeInfo.llamaInstallChoices" :key="choice.id">
-                            <label class="d-flex align-items-start cursor-pointer" style="gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,0.04);">
+                            <label class="d-flex align-items-start cursor-pointer choice-divider" style="gap:10px;padding:10px 0;">
                                 <input type="radio" x-model="llamaInstallChoice" :value="choice.id" style="margin-top:2px;width:16px;height:16px;">
                                 <span>
                                     <span class="d-block text-body" style="font-weight:600;" x-text="choice.label"></span>
@@ -152,8 +154,8 @@
                         </template>
                     </div>
                     <p class="text-muted" x-show="llamaInstallStatus" style="margin:0 0 12px 0;" x-text="llamaInstallStatus"></p>
-                    <p x-show="llamaInstallError"
-                        style="margin:0 0 14px 0;color:#ff8a80;background:rgba(255,138,128,0.08);border:1px solid rgba(255,138,128,0.2);padding:12px;border-radius:10px;"
+                    <p class="note-rose" x-show="llamaInstallError"
+                        style="margin:0 0 14px 0;padding:12px;border-radius:10px;"
                         x-text="llamaInstallError"></p>
                     <div class="d-flex justify-content-end" style="gap:12px;">
                         <button class="btn btn-secondary" @click="dismissLlamaSetupWizard()" :disabled="isInstallingLlama">Not now</button>
@@ -163,13 +165,13 @@
                     </div>
                 </div>
                 <div x-show="llamaInstallComplete">
-                    <div class="text-uppercase" style="font-size:13px;letter-spacing:0.12em;color:#66bb6a;margin-bottom:10px;">Install Complete</div>
+                    <div class="text-uppercase text-success-light" style="font-size:13px;letter-spacing:0.12em;margin-bottom:10px;">Install Complete</div>
                     <h2 class="text-body" style="margin:0 0 12px 0;font-size:28px;">llama.cpp is installed</h2>
                     <p class="text-muted" style="margin:0 0 16px 0;line-height:1.7;">
                         Restart Writingway now to launch the local llama.cpp server and make Local GGUF mode available.
                     </p>
-                    <p x-show="llamaInstallStatus"
-                        style="margin:0 0 18px 0;color:#66bb6a;background:rgba(102,187,106,0.08);border:1px solid rgba(102,187,106,0.2);padding:12px;border-radius:10px;"
+                    <p class="note-success" x-show="llamaInstallStatus"
+                        style="margin:0 0 18px 0;padding:12px;border-radius:10px;"
                         x-text="llamaInstallStatus"></p>
                     <div class="d-flex justify-content-end">
                         <button class="btn btn-primary" @click="shutdownForRestart()">Restart Writingway</button>
@@ -179,8 +181,8 @@
         </div>
         <!-- Projects Landing Page -->
         <template x-if="showProjectsView && !showModelLoading">
-            <div class="projects-view d-flex flex-column align-items-center justify-content-center position-relative"
-                style="min-height:100vh;background:linear-gradient(135deg, #1a1f2e 0%, #2d1b3d 100%);padding:clamp(20px,5vw,40px) 20px;">
+            <div class="projects-view d-flex flex-column align-items-center justify-content-center position-relative dark-screen"
+                style="min-height:100vh;padding:clamp(20px,5vw,40px) 20px;">
                 <!-- Header with Settings -->
                 <div class="position-absolute" style="top:20px;right:20px;">
                     <button class="btn btn-secondary projects-settings-button" @click="showAISettings = true"
@@ -189,8 +191,8 @@
 
                 <!-- Title -->
                 <div class="text-center" style="margin-bottom:clamp(20px,5vw,40px);">
-                    <h1 style="margin:0 0 8px 0;color:#4a9eff;font-size:clamp(26px,8vw,42px);font-weight:700;">Writingway 2</h1>
-                    <p style="color:rgba(255,255,255,0.6);font-size:16px;margin:0;">Select a project to begin writing
+                    <h1 class="text-accent" style="margin:0 0 8px 0;font-size:clamp(26px,8vw,42px);font-weight:700;">Writingway 2</h1>
+                    <p class="white-60" style="font-size:16px;margin:0;">Select a project to begin writing
                     </p>
                 </div>
 
@@ -198,9 +200,9 @@
                 <div class="position-relative w-100" style="max-width:800px;">
                     <template x-if="projects.length === 0">
                         <div
-                            class="text-center"
-                            style="padding:60px 20px;background:rgba(0,0,0,0.3);border-radius:16px;border:2px dashed rgba(255,255,255,0.2);">
-                            <p style="color:rgba(255,255,255,0.7);font-size:18px;margin:0 0 24px 0;">No projects yet</p>
+                            class="text-center empty-state"
+                            style="padding:60px 20px;border-radius:16px;">
+                            <p class="white-70" style="font-size:18px;margin:0 0 24px 0;">No projects yet</p>
                             <button class="btn btn-primary btn-lg" @click="showNewProjectModal = true">
                                 Create Your First Project</button>
                         </div>
@@ -210,12 +212,12 @@
                         <div>
                             <!-- Project Card -->
                             <template x-for="(project, index) in projects" :key="project.id">
-                                <div class="position-relative" x-show="index === currentProjectCarouselIndex"
+                                <div class="position-relative project-card" x-show="index === currentProjectCarouselIndex"
                                     x-transition:enter="transition ease-out duration-300"
                                     x-transition:enter-start="opacity-0 transform scale-95"
                                     x-transition:enter-end="opacity-100 transform scale-100"
                                     x-data="{ menuOpen: false }"
-                                    style="background:rgba(0,0,0,0.4);border:2px solid rgba(74,158,255,0.3);border-radius:16px;padding:clamp(18px,6vw,40px);backdrop-filter:blur(10px);">
+                                    style="border-radius:16px;padding:clamp(18px,6vw,40px);backdrop-filter:blur(10px);">
 
                                     <!-- Card Menu Button -->
                                     <div class="position-absolute" style="top:8px;right:8px;padding:8px;">
@@ -249,19 +251,19 @@
                                         <!-- Cover Image -->
                                         <div style="margin-bottom:24px;">
                                             <template x-if="project.coverImage">
-                                                <img class="rounded-3" :src="project.coverImage"
-                                                    style="max-width:240px;max-height:360px;box-shadow:0 8px 24px rgba(0,0,0,0.4);"
+                                                <img class="rounded-3 cover-shadow" :src="project.coverImage"
+                                                    style="max-width:240px;max-height:360px;"
                                                     alt="Project cover">
                                             </template>
                                         </div>
 
-                                        <h2 style="margin:0 0 16px 0;color:#fff;font-size:clamp(22px,6vw,32px);font-weight:700;"
+                                        <h2 class="white-100" style="margin:0 0 16px 0;font-size:clamp(22px,6vw,32px);font-weight:700;"
                                             x-text="project.name"></h2>
-                                        <p style="color:rgba(255,255,255,0.6);font-size:14px;margin:0;">
+                                        <p class="white-60" style="font-size:14px;margin:0;">
                                             <span
                                                 x-text="'Last modified: ' + new Date(project.modified).toLocaleDateString()"></span>
                                         </p>
-                                        <p style="color:rgba(255,255,255,0.4);font-size:13px;margin:8px 0 0 0;">Click to
+                                        <p class="white-40" style="font-size:13px;margin:8px 0 0 0;">Click to
                                             open</p>
                                     </div>
                                 </div>
@@ -270,8 +272,8 @@
                             <!-- Project Counter -->
                             <template x-if="projects.length > 1">
                                 <div
-                                    class="text-center"
-                                    style="margin-top:24px;color:rgba(255,255,255,0.5);font-size:14px;">
+                                    class="text-center white-50"
+                                    style="margin-top:24px;font-size:14px;">
                                     <span x-text="(currentProjectCarouselIndex + 1) + ' / ' + projects.length"></span>
                                 </div>
                             </template>
@@ -387,8 +389,8 @@
 
                     </div>
 
-                    <div class="project-info position-relative" x-data="{ openMenu:false }"
-                        style="padding:16px 12px;border-bottom:2px solid rgba(74,158,255,0.3);">
+                    <div class="project-info position-relative project-info-rule" x-data="{ openMenu:false }"
+                        style="padding:16px 12px;">
                         <div class="d-flex align-items-center justify-content-between" style="gap:8px;">
                             <h2 style="margin:0;padding-right:8px;">
                                 <button class="project-name-button" @click.stop="openCompendium()"
@@ -682,8 +684,8 @@
                             :title="isReading ? 'Stop reading' : 'Read scene aloud'"><span x-show="!isReading">Read Aloud</span>
                             <span x-show="isReading">Stop</span>
                         </button>
-                        <div class="position-absolute rounded-3 bg-body-secondary border" x-show="formatMenuOpen" @click.away="formatMenuOpen = false" x-cloak
-                            style="top:45px;left:80px;padding:8px;box-shadow:0 4px 12px rgba(0,0,0,0.3);z-index:1000;display:grid;grid-template-columns:1fr 1fr;gap:4px;min-width:280px;">
+                        <div class="position-absolute rounded-3 bg-body-secondary border dropdown-shadow" x-show="formatMenuOpen" @click.away="formatMenuOpen = false" x-cloak
+                            style="top:45px;left:80px;padding:8px;z-index:1000;display:grid;grid-template-columns:1fr 1fr;gap:4px;min-width:280px;">
                             <button @click="applyFormatting('bold'); formatMenuOpen=false" class="btn btn-secondary justify-content-start"
                                 style="font-weight:bold;" title="Wrap selection in **bold**"><span class="d-inline-block" style="width:20px;">B</span> Bold
                             </button>
@@ -720,8 +722,8 @@
                                 <!-- Export Reminder Banner -->
                                 <template x-if="showExportReminder && !exportReminderDismissed">
                                     <div
-                                        class="d-flex align-items-center justify-content-between"
-                                        style="background:linear-gradient(135deg, rgba(255,193,7,0.15), rgba(255,152,0,0.1));border-bottom:2px solid rgba(255,193,7,0.4);padding:12px 20px;gap:16px;">
+                                        class="d-flex align-items-center justify-content-between reminder-banner"
+                                        style="padding:12px 20px;gap:16px;">
                                         <div class="d-flex align-items-center" style="gap:12px;flex:1;">
                                             <div>
                                                 <div
@@ -899,9 +901,9 @@
                                             dir="ltr"></textarea>
 
                                         <!-- Preview Mode: Rendered HTML -->
-                                        <div x-show="showMarkdownPreview" class="editor-preview overflow-y-auto bg-body"
+                                        <div x-show="showMarkdownPreview" class="editor-preview overflow-y-auto bg-body editor-preview-ink"
                                             x-html="markdownToHtml(currentScene.content)"
-                                            style="flex:1;padding:50px 60px;direction:ltr;font-family:'Georgia',serif;font-size:17px;line-height:2.0;color:#e8e8e8;">
+                                            style="flex:1;padding:50px 60px;direction:ltr;font-family:'Georgia',serif;font-size:17px;line-height:2.0;">
                                         </div>
                                         </div>
                                         </template>
@@ -1236,9 +1238,9 @@
                 <div class="modal" style="max-width:600px;">
                     <h3>Import from Writingway 1</h3>
                     <div
-                        class="rounded-3"
-                        style="background:rgba(255,200,100,0.1);border:1px solid rgba(255,200,100,0.3);padding:16px;margin:16px 0;line-height:1.6;">
-                        <p style="margin:0 0 12px 0;font-weight:600;color:#ffcc66;">Import Notes:</p>
+                        class="rounded-3 panel-amber"
+                        style="padding:16px;margin:16px 0;line-height:1.6;">
+                        <p class="text-amber-light" style="margin:0 0 12px 0;font-weight:600;">Import Notes:</p>
                         <p style="margin:0 0 8px 0;font-size:14px;"><strong>What will be imported:</strong></p>
                         <ul style="margin:0 0 12px 0;padding-left:24px;font-size:13px;">
                             <li>Project structure (Acts flattened to Chapters)</li>
@@ -1255,10 +1257,10 @@
                             <li>Project cover images (must be re-uploaded)</li>
                         </ul>
                     </div>
-                    <p style="margin:16px 0 8px 0;font-size:14px;color:rgba(255,255,255,0.8);">Select your Writingway 1
+                    <p class="white-80" style="margin:16px 0 8px 0;font-size:14px;">Select your Writingway 1
                         project folder:</p>
-                    <input class="rounded-1 w-100 border" type="file" webkitdirectory directory multiple @change="importFromW1($event)"
-                        style="margin:8px 0;padding:8px;background:rgba(255,255,255,0.05);color:inherit;">
+                    <input class="rounded-1 w-100 border file-input-ground" type="file" webkitdirectory directory multiple @change="importFromW1($event)"
+                        style="margin:8px 0;padding:8px;">
                     <div class="modal-buttons" style="margin-top:20px;">
                         <button class="btn btn-secondary" @click="showW1ImportModal = false"
                             :disabled="w1ImportInProgress">Cancel</button>
@@ -1414,8 +1416,8 @@
                                 title="Choose a summary prompt">Prompt
                             </button>
                             <!-- Prompt Dropdown -->
-                            <div class="position-absolute rounded-2 overflow-y-auto bg-body-tertiary border" x-show="showSummaryPromptList" @click.away="showSummaryPromptList = false" x-cloak
-                                style="bottom:100%;left:0;margin-bottom:8px;padding:8px;min-width:280px;max-height:300px;box-shadow:0 4px 12px rgba(0,0,0,0.4);z-index:1000;">
+                            <div class="position-absolute rounded-2 overflow-y-auto bg-body-tertiary border dropdown-shadow-deep" x-show="showSummaryPromptList" @click.away="showSummaryPromptList = false" x-cloak
+                                style="bottom:100%;left:0;margin-bottom:8px;padding:8px;min-width:280px;max-height:300px;z-index:1000;">
                                 <div
                                     class="text-muted"
                                     style="font-size:12px;margin-bottom:8px;padding:4px 8px;">
@@ -1469,8 +1471,8 @@
         </div>
 
         <!-- AI Settings Panel -->
-        <div class="slide-panel-right" :class="{ 'open': showAISettings }" x-cloak
-            style="width:600px;border-left:1px solid rgba(74,158,255,0.08);box-shadow:-18px 0 40px rgba(0,0,0,0.55);">
+        <div class="slide-panel-right ai-settings-panel" :class="{ 'open': showAISettings }" x-cloak
+            style="width:600px;">
             <div class="slide-panel-header">
                 <h3 style="margin:0;">AI Configuration</h3>
                 <button class="btn btn-secondary" @click="showAISettings = false">Close</button>
@@ -1496,7 +1498,7 @@
                         </button>
                     </div>
 
-                    <div class="rounded-3" x-show="needsLlamaInstall()" style="margin-top:12px;padding:12px;background:rgba(255,193,7,0.08);border:1px solid rgba(255,193,7,0.22);">
+                    <div class="rounded-3 panel-warning-quiet" x-show="needsLlamaInstall()" style="margin-top:12px;padding:12px;">
                         <p class="text-muted" style="font-size:12px;margin:0;line-height:1.6;">
                             A GGUF model was found in <code>models/</code>, but llama.cpp is not installed yet.
                             Install it from the setup wizard to enable Local GGUF mode.
@@ -1506,7 +1508,7 @@
                     </div>
 
                     <!-- Helper text for API mode -->
-                    <div class="rounded-2" x-show="aiMode === 'api'" style="margin-top:12px;padding:10px;background:rgba(74,158,255,0.1);border:1px solid rgba(74,158,255,0.2);">
+                    <div class="rounded-2 panel-accent-plain" x-show="aiMode === 'api'" style="margin-top:12px;padding:10px;">
                         <p class="text-muted" style="font-size:11px;margin:0;line-height:1.5;">
                             Use this when connecting to LM Studio, Ollama, Groq, or any OpenAI-compatible server endpoint.<br>
                             Works for both remote and local APIs via HTTP.
@@ -1514,7 +1516,7 @@
                     </div>
 
                     <!-- Helper text for Local GGUF mode -->
-                    <div class="rounded-2" x-show="aiMode === 'local' && hasLocalAIAvailable()" style="margin-top:12px;padding:10px;background:rgba(76,175,80,0.1);border:1px solid rgba(76,175,80,0.2);">
+                    <div class="rounded-2 panel-success-quiet" x-show="aiMode === 'local' && hasLocalAIAvailable()" style="margin-top:12px;padding:10px;">
                         <p class="text-muted" style="font-size:11px;margin:0;line-height:1.5;">
                             Use this ONLY for loading GGUF models placed in /models, running via built-in llama-server backend.<br>
                             Does NOT support LM Studio / API-based local inference.
@@ -1543,7 +1545,7 @@
                         </select>
                     </div>
 
-                    <div class="rounded-2" x-show="runtimeInfo.hosted" style="margin-bottom:16px;padding:10px;background:rgba(76,175,80,0.1);border:1px solid rgba(76,175,80,0.25);">
+                    <div class="rounded-2 panel-success-plain" x-show="runtimeInfo.hosted" style="margin-bottom:16px;padding:10px;">
                         <p class="text-muted" style="font-size:12px;margin:0;line-height:1.5;">
                             This hosted instance provides the Anthropic and DeepSeek keys on the server.
                             Pick a provider and model below; no API key is needed here.
@@ -1577,7 +1579,7 @@
                     </div>
 
                     <!-- LM Studio info box -->
-                    <div class="rounded-3" x-show="aiProvider === 'lmstudio'" style="margin-bottom:16px;background:rgba(74,158,255,0.1);border:1px solid rgba(74,158,255,0.3);padding:12px;">
+                    <div class="rounded-3 panel-accent" x-show="aiProvider === 'lmstudio'" style="margin-bottom:16px;padding:12px;">
                         <p class="text-body" style="margin:0;font-size:13px;">
                             <strong>LM Studio Setup</strong>
                         </p>
@@ -1670,7 +1672,7 @@
                     </div>
 
                     <!-- NanoGPT info box and endpoint -->
-                    <div class="rounded-3" x-show="aiProvider === 'nanogpt'" style="margin-bottom:16px;background:rgba(74,158,255,0.1);border:1px solid rgba(74,158,255,0.3);padding:12px;">
+                    <div class="rounded-3 panel-accent" x-show="aiProvider === 'nanogpt'" style="margin-bottom:16px;padding:12px;">
                         <p class="text-body" style="margin:0;font-size:13px;">
                             <strong>NanoGPT Setup</strong>
                         </p>
@@ -1702,8 +1704,8 @@
                         </p>
 
                         <template x-for="task in aiTaskList()" :key="task.id">
-                            <div class="ai-task-row rounded-3 border"
-                                style="margin-bottom:14px;padding:12px;background:rgba(74,158,255,0.06);">
+                            <div class="ai-task-row rounded-3 border task-row-ground"
+                                style="margin-bottom:14px;padding:12px;">
                                 <div
                                     class="d-flex align-items-center justify-content-between"
                                     style="gap:8px;margin-bottom:8px;">
@@ -1772,7 +1774,7 @@
                                     <span x-show="aiTaskWindowText(task.id)"
                                         x-text="'· ' + aiTaskWindowText(task.id)"></span>
                                 </p>
-                                <p style="font-size:11px;color:#ffb74d;margin:6px 0 0 0;"
+                                <p class="text-amber" style="font-size:11px;margin:6px 0 0 0;"
                                     x-show="aiTaskNeedsKey(task.id)">
                                     No API key for this provider on this browser.
                                 </p>
@@ -1786,12 +1788,12 @@
                     <h4 style="margin:0 0 12px 0;">Local GGUF Model Settings</h4>
 
                     <div
-                        class="rounded-2"
-                        style="background:rgba(74,158,255,0.05);border:1px solid rgba(74,158,255,0.2);padding:12px;margin-bottom:16px;">
+                        class="rounded-2 panel-accent-quiet"
+                        style="padding:12px;margin-bottom:16px;">
                         <p class="text-muted" style="font-size:12px;margin:0;">Place your GGUF model
                             files in the <code
-                                class="rounded-1"
-                                style="background:rgba(0,0,0,0.3);padding:2px 6px;">/models</code>
+                                class="rounded-1 code-ground"
+                                style="padding:2px 6px;">/models</code>
                             folder, then click "Scan for Models" below.</p>
                     </div>
 
@@ -1804,8 +1806,8 @@
                             style="font-size:13px;font-weight:600;margin-bottom:6px;">Local
                             Model Status</label>
                         <div
-                            class="rounded-2"
-                            style="padding:12px;background:rgba(76,175,80,0.1);border:1px solid rgba(76,175,80,0.3);">
+                            class="rounded-2 panel-success"
+                            style="padding:12px;">
                             <p class="text-muted" style="font-size:12px;margin:0;">
                                 Model loaded by llama-server (started via start.bat)<br>
                                 <span style="font-size:11px;opacity:0.8;">The actual model file is whichever .gguf file
@@ -1815,8 +1817,8 @@
                     </div>
 
                     <div
-                        class="rounded-2"
-                        style="margin-top:12px;padding:10px;background:rgba(33,150,243,0.1);border:1px solid rgba(33,150,243,0.3);">
+                        class="rounded-2 panel-blue"
+                        style="margin-top:12px;padding:10px;">
                         <p class="text-muted" style="font-size:11px;margin:0;line-height:1.5;">
                             <strong>Note:</strong> To change models, close Writingway, replace the .gguf file in
                             /models folder, and run start.bat again
@@ -1883,8 +1885,8 @@
                     </div>
 
                     <div
-                        class="rounded-2"
-                        style="background:rgba(74,158,255,0.05);border:1px solid rgba(74,158,255,0.2);padding:12px;">
+                        class="rounded-2 panel-accent-quiet"
+                        style="padding:12px;">
                         <p class="text-muted" style="font-size:12px;margin:0;line-height:1.5;">
                             <strong>Editing Tip:</strong> Your eyes go "blind" to typos after reading text 2-3 times.
                             Listening with TTS helps catch errors you'd otherwise miss. Try 1.2x-1.5x speed for
@@ -1950,12 +1952,11 @@
                     </p>
                 </div>
 
-                <div class="rounded-3" x-show="backupProvider === 'github'"
-                    style="background:rgba(74,158,255,0.1);border:1px solid rgba(74,158,255,0.3);padding:16px;margin-bottom:24px;">
+                <div class="rounded-3 panel-accent" x-show="backupProvider === 'github'"
+                    style="padding:16px;margin-bottom:24px;">
                     <h4 class="text-body" style="margin:0 0 12px 0;">GitHub Gist Setup</h4>
                     <ol style="margin:0;padding-left:20px;line-height:1.8;font-size:14px;">
-                        <li>Go to <a href="https://github.com/settings/tokens" target="_blank"
-                                style="color:#4a9eff;">GitHub Settings → Developer settings → Personal access tokens</a></li>
+                        <li>Go to <a class="text-accent" href="https://github.com/settings/tokens" target="_blank">GitHub Settings → Developer settings → Personal access tokens</a></li>
                         <li>Click "Generate new token (classic)"</li>
                         <li>Give it a name such as "Writingway Backup"</li>
                         <li>Select the <strong>gist</strong> permission only</li>
@@ -1963,8 +1964,8 @@
                     </ol>
                 </div>
 
-                <div class="rounded-3" x-show="backupProvider === 'local'"
-                    style="background:rgba(76,175,80,0.1);border:1px solid rgba(76,175,80,0.3);padding:16px;margin-bottom:24px;">
+                <div class="rounded-3 panel-success" x-show="backupProvider === 'local'"
+                    style="padding:16px;margin-bottom:24px;">
                     <h4 class="text-body" style="margin:0 0 12px 0;">Local Versioning</h4>
                     <p class="text-muted" style="margin:0;font-size:14px;line-height:1.7;">
                         Each backup is written to the <code>project-backups/</code> folder inside Writingway.
@@ -1972,8 +1973,8 @@
                     </p>
                 </div>
 
-                <div class="rounded-3" x-show="backupProvider === 'onedrive' || backupProvider === 'gdrive'"
-                    style="background:rgba(255,193,7,0.1);border:1px solid rgba(255,193,7,0.3);padding:16px;margin-bottom:24px;">
+                <div class="rounded-3 panel-warning" x-show="backupProvider === 'onedrive' || backupProvider === 'gdrive'"
+                    style="padding:16px;margin-bottom:24px;">
                     <h4 class="text-body" style="margin:0 0 12px 0;" x-text="backupProviderName() + ' Integration'"></h4>
                     <p class="text-muted" style="margin:0;font-size:14px;line-height:1.7;">
                         This provider is listed for planning, but its sign-in and sync flow is not implemented yet.
@@ -1987,7 +1988,7 @@
                         style="font-family:monospace;">
                         <label><input type="checkbox" x-model="rememberGitHubToken"> Remember this GitHub token on this browser</label>
                     <p class="text-muted" style="font-size:12px;margin-top:8px;">
-                        <span x-show="githubUsername" style="color:#4caf50;">Connected as: <strong
+                        <span class="text-success-plain" x-show="githubUsername">Connected as: <strong
                                 x-text="githubUsername"></strong></span>
                     </p>
                 </div>
@@ -2006,8 +2007,8 @@
                     </button>
                 </div>
 
-                <div class="rounded-2" x-show="backupStatus"
-                    style="padding:12px;background:rgba(74,158,255,0.1);border:1px solid rgba(74,158,255,0.3);margin-bottom:20px;">
+                <div class="rounded-2 panel-accent" x-show="backupStatus"
+                    style="padding:12px;margin-bottom:20px;">
                     <p style="margin:0;font-size:14px;" x-text="backupStatus"></p>
                     <p class="text-muted" x-show="lastBackupTime" style="margin:8px 0 0 0;font-size:12px;">
                         Last backup: <span
@@ -2021,16 +2022,16 @@
                     </button>
                 </div>
 
-                <div class="rounded-3" x-show="backupProvider === 'github'"
-                    style="margin-top:20px;padding:16px;background:rgba(255,193,7,0.1);border:1px solid rgba(255,193,7,0.3);">
+                <div class="rounded-3 panel-warning" x-show="backupProvider === 'github'"
+                    style="margin-top:20px;padding:16px;">
                     <p style="margin:0;font-size:13px;line-height:1.6;">
                         <strong>Note:</strong> Each project is backed up to its own private GitHub Gist.
                         Backups include chapters, scenes, content, compendium entries, prompts, and other project data.
                     </p>
                 </div>
 
-                <div class="rounded-3" x-show="backupProvider === 'local'"
-                    style="margin-top:20px;padding:16px;background:rgba(74,158,255,0.1);border:1px solid rgba(74,158,255,0.3);">
+                <div class="rounded-3 panel-accent" x-show="backupProvider === 'local'"
+                    style="margin-top:20px;padding:16px;">
                     <p style="margin:0;font-size:13px;line-height:1.6;">
                         <strong>Note:</strong> Local backups are stored as timestamped JSON snapshots under
                         <code>project-backups/</code>. They stay on this machine unless you sync that folder yourself.
@@ -2040,8 +2041,8 @@
         </div>
 
         <!-- Restore Backup Modal -->
-        <div x-show="showRestoreModal" class="modal-backdrop position-fixed align-items-center justify-content-center" @click.self="closeRestoreModal()" x-cloak
-            style="top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);display:flex;z-index:10000;">
+        <div x-show="showRestoreModal" class="modal-backdrop position-fixed align-items-center justify-content-center restore-veil" @click.self="closeRestoreModal()" x-cloak
+            style="top:0;left:0;right:0;bottom:0;display:flex;z-index:10000;">
             <div class="modal-content overflow-y-auto bg-body-secondary"
                 style="padding:24px;border-radius:12px;max-width:700px;width:90%;max-height:80vh;">
                 <h3 style="margin:0 0 20px 0;">Restore from Backup</h3>
@@ -2202,7 +2203,7 @@
                         <!-- System Message (for prose category prompts) -->
                         <div x-show="currentPrompt && currentPrompt.category === 'prose'" style="flex:0 0 auto;margin-bottom:12px;">
                             <label class="d-flex align-items-center text-primary" style="font-size:12px;font-weight:600;gap:6px;margin-bottom:6px;">
-                                <span class="rounded-1 text-uppercase" style="background:var(--accent);color:white;padding:2px 6px;font-size:10px;">System</span>
+                                <span class="rounded-1 text-uppercase white-100" style="background:var(--accent);padding:2px 6px;font-size:10px;">System</span>
                                 System Message
                             </label>
                             <div class="text-muted" style="font-size:11px;margin-bottom:6px;">
@@ -2678,16 +2679,17 @@
 
                                     <!-- Always in Context checkbox -->
                                     <div
-                                        class="rounded-2"
-                                        style="margin-top:12px;padding:12px;background:rgba(74,158,255,0.05);border:1px solid rgba(74,158,255,0.2);">
+                                        class="rounded-2 panel-accent-quiet"
+                                        style="margin-top:12px;padding:12px;">
                                         <label class="d-flex align-items-center cursor-pointer" style="gap:8px;">
                                             <input class="cursor-pointer" type="checkbox" x-model="currentCompEntry.alwaysInContext"
                                                 @change="updateCompendiumDirtyFlag()">
-                                            <span style="font-size:14px;color:rgba(255,255,255,0.9);">Always include in
+                                            <span class="white-90" style="font-size:14px;">Always include in
                                                 prose prompts</span>
                                         </label>
                                         <p
-                                            style="margin:6px 0 0 26px;font-size:12px;color:rgba(255,255,255,0.5);line-height:1.4;">
+                                            class="white-50"
+                                            style="margin:6px 0 0 26px;font-size:12px;line-height:1.4;">
                                             When enabled, this entry will be automatically included in all prose
                                             generation prompts (useful for style guides, world rules, etc.)
                                         </p>
@@ -2823,7 +2825,7 @@
                     </div>
 
                     <!-- Delete Button (separate, styled as danger) -->
-                    <button class="btn w-100" style="background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3);"
+                    <button class="btn w-100 btn-danger-soft"
                         @click="deleteScene(sceneActionsTarget.id); showSceneActionsModal = false">Delete scene
                     </button>
 
@@ -2918,7 +2920,7 @@
                     </div>
 
                     <!-- Delete Button (separate, styled as danger) -->
-                    <button class="btn w-100" style="background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3);"
+                    <button class="btn w-100 btn-danger-soft"
                         @click="deleteChapter(chapterActionsTarget.id); showChapterActionsModal = false">Delete chapter
                     </button>
 
@@ -3072,8 +3074,8 @@
                     </div>
                     <div class="modal-body">
                         <div
-                            class="rounded-3"
-                            style="background:linear-gradient(135deg,rgba(74,158,255,0.1),rgba(74,158,255,0.05));border:1px solid rgba(74,158,255,0.3);padding:16px;margin-bottom:16px;">
+                            class="rounded-3 panel-accent-gradient"
+                            style="padding:16px;margin-bottom:16px;">
                             <div class="text-primary" style="font-size:18px;font-weight:600;margin-bottom:8px;">
                                 New update available!
                             </div>
@@ -3094,9 +3096,9 @@
 
                         <!-- Update Already Staged -->
                         <template x-if="updateAvailable.updateStaged && !updateAvailable.downloadSuccess">
-                            <div class="rounded-2" style="background:rgba(40,167,69,0.1);border:1px solid rgba(40,167,69,0.3);padding:12px;margin-bottom:16px;">
+                            <div class="rounded-2 panel-success-alt" style="padding:12px;margin-bottom:16px;">
                                 <div class="text-muted" style="font-size:13px;line-height:1.5;">
-                                    <strong style="color:#28a745;">Update ready to install!</strong><br>
+                                    <strong class="text-success-alt">Update ready to install!</strong><br>
                                     Restart Writingway manually to apply the update.
                                 </div>
                             </div>
@@ -3104,9 +3106,9 @@
 
                         <!-- Download Success -->
                         <template x-if="updateAvailable.downloadSuccess">
-                            <div class="rounded-2" style="background:rgba(40,167,69,0.1);border:1px solid rgba(40,167,69,0.3);padding:12px;margin-bottom:16px;">
+                            <div class="rounded-2 panel-success-alt" style="padding:12px;margin-bottom:16px;">
                                 <div class="text-muted" style="font-size:13px;line-height:1.5;">
-                                    <strong style="color:#28a745;">Downloaded successfully!</strong><br>
+                                    <strong class="text-success-alt">Downloaded successfully!</strong><br>
                                     Restart Writingway manually to apply the update.<br>
                                     <span style="font-size:12px;opacity:0.8;">Your projects are stored in the browser and will be preserved.</span>
                                 </div>
@@ -3115,9 +3117,9 @@
 
                         <!-- Download Error -->
                         <template x-if="updateAvailable.downloadError">
-                            <div class="rounded-2" style="background:rgba(220,53,69,0.1);border:1px solid rgba(220,53,69,0.3);padding:12px;margin-bottom:16px;">
+                            <div class="rounded-2 panel-danger-alt" style="padding:12px;margin-bottom:16px;">
                                 <div class="text-muted" style="font-size:13px;line-height:1.5;">
-                                    <strong style="color:#dc3545;">Update error</strong><br>
+                                    <strong class="text-danger-alt">Update error</strong><br>
                                     <span x-text="updateAvailable.downloadError"></span>
                                 </div>
                             </div>
@@ -3125,7 +3127,7 @@
 
                         <!-- Updater Not Available -->
                         <template x-if="!updateAvailable.updaterAvailable && !updateAvailable.updateStaged">
-                            <div class="rounded-2" style="background:rgba(255,193,7,0.1);border:1px solid rgba(255,193,7,0.3);padding:12px;margin-bottom:16px;">
+                            <div class="rounded-2 panel-warning" style="padding:12px;margin-bottom:16px;">
                                 <div class="text-muted" style="font-size:12px;line-height:1.5;">
                                     <strong>Updater service not running</strong><br>
                                     The in-app updater requires Writingway to be started from its launcher script.<br>
@@ -3258,7 +3260,7 @@
                                 <p class="text-muted" style="font-size:11px;margin:6px 0 0 0;">
                                     Default is <span x-text="aiProvider"></span> ·
                                     <span x-text="aiModel || 'no model selected'"></span>
-                                    <span x-show="aiTaskNeedsKey('writing')" style="color:#ffb74d;">No API key for
+                                    <span class="text-amber" x-show="aiTaskNeedsKey('writing')">No API key for
                                         <span x-text="aiTaskProvider('writing')"></span></span>
                                 </p>
                             </div>
@@ -3761,10 +3763,10 @@
                 style="padding:8px 10px;font-size:12px;">
             
             <!-- Dropdown List -->
-            <div class="position-absolute rounded-2 overflow-y-auto bg-body border" x-show="workshopSessionDropdownOpen" 
+            <div class="position-absolute rounded-2 overflow-y-auto bg-body border dropdown-shadow" x-show="workshopSessionDropdownOpen" 
                 x-cloak
                 @click.away="workshopSessionDropdownOpen = false"
-                style="left:8px;right:8px;top:100%;max-height:200px;z-index:100;box-shadow:0 4px 12px rgba(0,0,0,0.3);">
+                style="left:8px;right:8px;top:100%;max-height:200px;z-index:100;">
                 <template x-for="(session, idx) in workshopSessions.filter((s) => !workshopSessionSearchQuery || s.name.toLowerCase().includes(workshopSessionSearchQuery.toLowerCase()))" :key="session.id">
                     <div @click="currentWorkshopSessionIndex = workshopSessions.indexOf(session); workshopSessionSearchQuery = ''; workshopSessionDropdownOpen = false"
                         :class="{ 'active': workshopSessions.indexOf(session) === currentWorkshopSessionIndex }"
@@ -3838,10 +3840,10 @@
                         <option :value="modelName" x-text="modelName"></option>
                     </template>
                 </select>
-                <span x-show="aiTaskNeedsKey('workshop')" class="workshop-select"
-                    style="color:#ffb74d;font-size:11px;">No API key</span>
-                <span class="rounded-2" x-show="aiMode === 'local' && availableLocalModels.length === 0"
-                    style="padding:4px 12px;background:rgba(76,175,80,0.1);border:1px solid rgba(76,175,80,0.3);font-size:12px;">
+                <span x-show="aiTaskNeedsKey('workshop')" class="workshop-select text-amber"
+                    style="font-size:11px;">No API key</span>
+                <span class="rounded-2 panel-success" x-show="aiMode === 'local' && availableLocalModels.length === 0"
+                    style="padding:4px 12px;font-size:12px;">
                     Local GGUF Model Active
                 </span>
                 <select x-model="selectedWorkshopPromptId" @change="saveSelectedWorkshopPrompt" class="workshop-select form-control">
