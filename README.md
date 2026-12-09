@@ -271,6 +271,37 @@ small model's limit. See [Prompt size and the context budget](#prompt-size-and-t
 Local GGUF mode has one global backend, so per-feature choices apply to API mode
 only.
 
+### The stylesheet, and Bootstrap
+
+The interface is drawn by the app's own `src/styles.css`, which carries the app's tokens at
+the top — the background, text, accent, border, success and warning colours, with a light
+theme setting the same names again. Bootstrap 5.3.3 sits beside the other vendored files
+(`src/vendor/bootstrap.min.css`, with its version, hash and licence recorded in
+`src/vendor/bootstrap.LICENSE.md`) and is loaded **before** that stylesheet, which is the
+order the two have to be in for the bridge at the top of `src/styles.css` to have the last
+word.
+
+The bridge is small and does three things. Bootstrap 5 draws its components from `--bs-*`
+custom properties, so the app's tokens are fed into them: a Bootstrap component arrives in
+the app's colours, in both themes, with no override rule per component. The reboot's type
+layer is rolled back, because it would land Bootstrap's paragraph and heading margins and
+its viewport-scaled heading sizes on top of the app's own `* { margin: 0; padding: 0 }`
+reset, and a type selector outranks `*`. And the two names the app already owned are kept:
+`.btn` and its variants keep the app's colours, fed through Bootstrap's own button
+variables so the pressed, focused and disabled states come out in the accent rather than
+Bootstrap's blue, while `.modal` stays the app's dialog box inside `.modal-overlay` rather
+than Bootstrap's fixed full-screen shell — adopting that shell would set `display: none` on
+every dialog, which an `x-show` binding cannot undo.
+
+Loading the stylesheet on its own therefore changes nothing on screen. The build was
+compared against the app without it, screen by screen at desk and phone width in both
+themes, and everything came out identical apart from a button's label now being set in the
+app's own font rather than the browser's control font. Nothing in the app uses a Bootstrap
+class yet: the stylesheet is in place so that the components and utilities can be taken one
+part of the interface at a time, deliberately, instead of as a re-skin.
+`tests/unit-bootstrap-bridge.js` guards the bridge — the order of the two stylesheets, the
+vendored build's hash against its licence file, and each of the load-bearing lines above.
+
 ### Interface motion
 
 Side panels slide, modals fade in, list rows arrive in a short stagger, a step's status line
@@ -1485,6 +1516,7 @@ What is working now:
 - Find and replace in the open scene: match case, whole word, Prev and Next, Replace and Replace all, each one saved
 - Story bible generation: synopsis, characters, worldbuilding and outline built from the notes above them, and the bible riding with the writing afterwards: the cast, the world and the chapter's own plan in every passage, in the block the app sends or through the prompt's own `{{ }}` names, every set of scenes a chapter is planned into, every rewrite and every read of a draft, and the cast and the world in every workshop chat message
 - The names a scene generator prompt can ask for: `{{ plan }}` for the plan the outline gave the chapter, and `{{ style }}` for how the story should read, sent where the prompt asks and not again inside the block the app would send
+- A vendored Bootstrap 5.3.3 stylesheet loaded under the app's own, with a bridge that feeds the app's tokens into Bootstrap's variables and keeps the app's own meaning for `.btn` and `.modal`, so its components and utilities can be adopted one part of the interface at a time (`tests/unit-bootstrap-bridge.js`)
 - AI provider configuration
 - LM Studio integration
 - Local GGUF mode through llama.cpp

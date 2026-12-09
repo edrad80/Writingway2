@@ -84,6 +84,13 @@
     <!-- Local vendor Alpine (use a real alpine.min.js here for offline runs) -->
     <script defer src="src/vendor/alpine.min.js"></script>
 
+    <!-- Vendor stylesheet, vendored locally like the scripts so the app keeps
+         working offline (see src/vendor/bootstrap.LICENSE.md). It is loaded
+         first on purpose: src/styles.css comes after it and holds the bridge
+         that maps Bootstrap's variables onto the app's own tokens, so the
+         components inherit the app's palette and density instead of the other
+         way round. -->
+    <link rel="stylesheet" href="src/vendor/bootstrap.min.css">
     <link rel="stylesheet" href="src/styles.css">
     <!-- Early theme loader to prevent flash -->
     <script>

@@ -35,6 +35,228 @@ html.light-mode,
     --warning: #f59e0b;
 }
 
+/* ---------------------------------------------------------------------------
+   Bootstrap bridge
+
+   src/vendor/bootstrap.min.css is loaded before this file, so everything below
+   wins by order. The bridge has three jobs, and the rest of this file does not
+   have to know Bootstrap is there:
+
+   1. The palette. Bootstrap 5 draws its components from --bs-* custom
+      properties, so the app's tokens are fed into them: a Bootstrap component
+      then comes out in the app's colours in both themes, with no override rule
+      per component. Anything that cannot be expressed as a reference to a token
+      (an rgb triplet or a translucent colour) is repeated for the light theme.
+   2. The type scale. The app resets every element with `* { margin: 0;
+      padding: 0 }`, and a type selector outranks `*`, so Bootstrap's paragraph
+      and heading margins and its viewport-scaled heading sizes would land on top
+      of that reset. They are rolled back to the browser defaults the app was
+      laid out against. What Bootstrap's scale offers is taken deliberately,
+      per element, with a class.
+   3. The names the app already owns. The app has its own .btn family, and its
+      own .modal meaning the dialog box inside .modal-overlay, which its markup
+      and its tests select. Bootstrap's same-named pieces mean something else,
+      so the shell is undone rather than adopted, and the button family is
+      pointed at the app's colours through Bootstrap's own variables, so its
+      active, focus and disabled states come from the app's palette rather than
+      Bootstrap's blue.
+
+   The vendored build, its version and its licence are recorded in
+   src/vendor/bootstrap.LICENSE.md.
+--------------------------------------------------------------------------- */
+
+/* 1. The palette. */
+:root {
+    --bs-body-bg: var(--bg-primary);
+    --bs-body-color: var(--text-primary);
+    --bs-emphasis-color: var(--text-primary);
+    --bs-secondary-color: var(--text-secondary);
+    --bs-secondary-bg: var(--bg-secondary);
+    --bs-tertiary-color: var(--text-tertiary);
+    --bs-tertiary-bg: var(--bg-tertiary);
+    --bs-border-color: var(--border);
+    --bs-border-color-translucent: var(--border);
+    --bs-primary: var(--accent);
+    --bs-primary-rgb: 74, 158, 255;
+    --bs-link-color: var(--accent);
+    --bs-link-color-rgb: 74, 158, 255;
+    --bs-link-hover-color: var(--accent-hover);
+    --bs-link-hover-color-rgb: 58, 127, 217;
+    --bs-code-color: var(--text-secondary);
+    --bs-focus-ring-color: rgba(74, 158, 255, 0.5);
+    /* The app's body font, so a Bootstrap component in an unstyled corner of a
+       panel matches the text around it. */
+    --bs-body-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    /* The app's text is set solid against its own line boxes rather than
+       Bootstrap's 1.5, which would grow every panel row by a quarter. */
+    --bs-body-line-height: normal;
+    /* The app's own radii, so Bootstrap's pieces arrive with the corners the
+       rest of the app already uses (6px on buttons and fields, 8px on panels). */
+    --bs-border-radius: 6px;
+    --bs-border-radius-sm: 4px;
+    --bs-border-radius-lg: 8px;
+    --bs-border-radius-xl: 12px;
+}
+
+html.light-mode,
+.light-mode {
+    --bs-primary-rgb: 37, 99, 235;
+    --bs-link-color-rgb: 37, 99, 235;
+    --bs-link-hover-color-rgb: 29, 78, 216;
+    --bs-focus-ring-color: rgba(37, 99, 235, 0.5);
+}
+
+/* 2. The type scale the app was laid out against. */
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+ul,
+ol,
+dl,
+dd,
+blockquote,
+figure,
+pre {
+    margin: 0;
+    padding: 0;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-size: revert;
+    font-weight: revert;
+    line-height: revert;
+}
+
+small,
+sub,
+sup,
+pre {
+    font-size: revert;
+}
+
+img,
+svg {
+    vertical-align: revert;
+}
+
+/* Bootstrap's Reboot makes a form control inherit the page's typography. The
+   family is wanted — it stops a button or a field being set in the browser's own
+   control font while the text around it is the app's — but the size is not: a
+   control that until now had one size everywhere would take the size of
+   whichever panel it happens to sit in (16px in one row, 11px in the next), and
+   the panels are laid out against the size it had. Controls are given their size
+   deliberately, per control, from the component classes. label is left as the
+   inline box it has always been here, since the app uses labels as row-sized
+   containers and an inline-block label shrinks to fit its text. */
+input,
+select,
+textarea,
+button {
+    font-size: revert;
+}
+
+label {
+    display: revert;
+}
+
+/* 3. The names the app already owns. ------------------------------------ */
+
+/* Bootstrap's .btn is a full component driven by --bs-btn-* variables, so the
+   app's own variants are expressed as those variables rather than as second
+   copies of the same colours. The app's own rules above still paint the button,
+   and now its pressed, focused and disabled states come out in the same accent
+   instead of Bootstrap's blue. */
+.btn {
+    --bs-btn-line-height: normal;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--accent);
+    --bs-btn-border-color: var(--accent);
+    --bs-btn-hover-bg: var(--accent-hover);
+    --bs-btn-hover-border-color: var(--accent-hover);
+    --bs-btn-active-bg: var(--accent-hover);
+    --bs-btn-active-border-color: var(--accent-hover);
+    --bs-btn-disabled-bg: var(--accent);
+    --bs-btn-disabled-border-color: var(--accent);
+    --bs-btn-focus-shadow-rgb: 74, 158, 255;
+}
+
+.btn-secondary {
+    --bs-btn-bg: var(--bg-tertiary);
+    --bs-btn-color: var(--text-primary);
+    --bs-btn-border-color: var(--bg-tertiary);
+    --bs-btn-hover-bg: var(--bg-primary);
+    --bs-btn-hover-color: var(--text-primary);
+    --bs-btn-hover-border-color: var(--bg-primary);
+    --bs-btn-active-bg: var(--bg-primary);
+    --bs-btn-active-color: var(--text-primary);
+    --bs-btn-disabled-bg: var(--bg-tertiary);
+    --bs-btn-disabled-color: var(--text-primary);
+    --bs-btn-focus-shadow-rgb: 128, 128, 128;
+}
+
+.btn-danger {
+    --bs-btn-bg: var(--bs-danger);
+    --bs-btn-border-color: var(--bs-danger);
+    --bs-btn-hover-bg: #c82333;
+    --bs-btn-hover-border-color: #c82333;
+    --bs-btn-active-bg: #c82333;
+    --bs-btn-active-border-color: #c82333;
+    --bs-btn-disabled-bg: var(--bs-danger);
+    --bs-btn-disabled-border-color: var(--bs-danger);
+    --bs-btn-focus-shadow-rgb: 220, 53, 69;
+}
+
+/* Bootstrap's .modal is a fixed full-screen shell that expects a .modal-dialog
+   inside it. The app's .modal is the dialog box itself, inside .modal-overlay,
+   shown with x-show, so adopting the shell would hide every dialog in the app
+   (Bootstrap sets display: none, which x-show's empty inline display cannot
+   undo) and let .modal-backdrop paint over the page. The app's meaning is kept
+   instead. Its dialog internals are unstyled plain boxes today, so they are
+   taken back to that rather than given Bootstrap's flex-and-padding treatment
+   for a .modal they are not inside. */
+.modal {
+    position: static;
+    display: block;
+    z-index: auto;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    outline: 0;
+}
+
+.modal-backdrop {
+    position: static;
+    inset: auto;
+    z-index: auto;
+    width: auto;
+    height: auto;
+    background-color: transparent;
+}
+
+.modal-header,
+.modal-body,
+.modal-footer,
+.modal-content {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    color: inherit;
+}
+
 /* Light mode specific overrides */
 html.light-mode .editor-textarea,
 .light-mode .editor-textarea {
