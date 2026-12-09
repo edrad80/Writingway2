@@ -28,10 +28,10 @@
                 style="font-size:12px">
             
             <!-- Dropdown List -->
-            <div class="position-absolute rounded-2 overflow-y-auto bg-body border dropdown-shadow" x-show="workshopSessionDropdownOpen" 
+            <div class="position-absolute rounded-2 overflow-y-auto bg-body border dropdown-shadow right-8px max-h-200px" x-show="workshopSessionDropdownOpen" 
                 x-cloak
                 @click.away="workshopSessionDropdownOpen = false"
-                style="left:8px;right:8px;top:100%;max-height:200px;z-index:100;">
+                style="left:8px;top:100%;z-index:100">
                 <template x-for="(session, idx) in workshopSessions.filter((s) => !workshopSessionSearchQuery || s.name.toLowerCase().includes(workshopSessionSearchQuery.toLowerCase()))" :key="session.id">
                     <div @click="currentWorkshopSessionIndex = workshopSessions.indexOf(session); workshopSessionSearchQuery = ''; workshopSessionDropdownOpen = false"
                         :class="{ 'active': workshopSessions.indexOf(session) === currentWorkshopSessionIndex }"
@@ -39,7 +39,7 @@
                         :style="workshopSessions.indexOf(session) === currentWorkshopSessionIndex ? 'background:rgba(74,158,255,0.15);' : ''"
                         @mouseenter="$el.style.background = workshopSessions.indexOf(session) === currentWorkshopSessionIndex ? 'rgba(74,158,255,0.2)' : 'rgba(255,255,255,0.05)'"
                         @mouseleave="$el.style.background = workshopSessions.indexOf(session) === currentWorkshopSessionIndex ? 'rgba(74,158,255,0.15)' : 'transparent'">
-                        <span class="overflow-hidden text-nowrap" style="flex:1;text-overflow:ellipsis;" x-text="session.name"></span>
+                        <span class="overflow-hidden text-nowrap flex-1 text-overflow-ellipsis" x-text="session.name"></span>
                         <span class="text-muted fs-10px" x-text="session.messages ? session.messages.length + ' msgs' : '0 msgs'"></span>
                     </div>
                 </template>
@@ -53,12 +53,11 @@
             <template x-for="(session, idx) in workshopSessions.filter((s) => !workshopSessionSearchQuery || s.name.toLowerCase().includes(workshopSessionSearchQuery.toLowerCase()))" :key="session.id">
                 <div class="workshop-session-item" :class="{ 'active': workshopSessions.indexOf(session) === currentWorkshopSessionIndex }"
                     @click="currentWorkshopSessionIndex = workshopSessions.indexOf(session)" x-data="{ menuOpen: false }">
-                    <span class="overflow-hidden text-nowrap" x-text="session.name"
-                        style="flex:1;min-width:0;text-overflow:ellipsis;"></span>
+                    <span class="overflow-hidden text-nowrap flex-1 min-w-0px text-overflow-ellipsis" x-text="session.name"></span>
                     <div class="position-relative">
                         <button class="btn-icon-sm" @click.stop="menuOpen = !menuOpen" title="Options">Options</button>
-                        <div x-show="menuOpen" @click.away="menuOpen = false" x-cloak class="action-menu mt-4px"
-                            style="right:0;top:100%">
+                        <div x-show="menuOpen" @click.away="menuOpen = false" x-cloak class="action-menu mt-4px right-0px"
+                            style="top:100%">
                             <button class="menu-item" @click.stop="renameWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Rename</button>
                             <button class="menu-item" @click.stop="clearWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Clear Messages</button>
                             <button class="menu-item" @click.stop="exportWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Export as Markdown</button>
@@ -75,7 +74,7 @@
     <div class="workshop-chat-main">
         <!-- Header -->
         <div class="workshop-chat-header">
-            <div class="d-flex align-items-center flex-wrap gap-12px" style="flex:1">
+            <div class="d-flex align-items-center flex-wrap gap-12px flex-1">
                 <h3 class="m-0px fs-18px" x-show="workshopMode !== 'embedded'">Workshop Chat</h3>
                 <!-- Workshop chat picks its own provider and model -->
                 <select x-model="aiTaskSettings.workshop.provider"
@@ -197,8 +196,8 @@
                     rows="3" class="workshop-textarea form-control form-control-lg" :disabled="workshopIsGenerating"></textarea>
 
                 <!-- Compendium Quick Search Dropdown -->
-                <div x-show="showWorkshopQuickSearch" x-cloak class="quick-search-dropdown position-absolute overflow-y-auto rounded-1 bg-body border mb-4px"
-                    style="bottom:100%;left:0;right:0;max-height:200px;z-index:9999">
+                <div x-show="showWorkshopQuickSearch" x-cloak class="quick-search-dropdown position-absolute overflow-y-auto rounded-1 bg-body border mb-4px left-0px right-0px max-h-200px"
+                    style="bottom:100%;z-index:9999">
                     <template x-for="(item, idx) in workshopQuickSearchMatches" :key="item.id">
                         <div class="quick-search-item cursor-pointer p-8px fs-13px"
                             @click="window.workshopChat.selectWorkshopQuickMatch($data, item)"
@@ -211,8 +210,8 @@
                 </div>
 
                 <!-- Scene Search Dropdown -->
-                <div x-show="showWorkshopSceneSearch" x-cloak class="scene-search-dropdown position-absolute overflow-y-auto rounded-1 bg-body border mb-4px"
-                    style="bottom:100%;left:0;right:0;max-height:200px;z-index:9999">
+                <div x-show="showWorkshopSceneSearch" x-cloak class="scene-search-dropdown position-absolute overflow-y-auto rounded-1 bg-body border mb-4px left-0px right-0px max-h-200px"
+                    style="bottom:100%;z-index:9999">
                     <template x-for="(scene, idx) in workshopSceneSearchMatches" :key="scene.id">
                         <div class="scene-search-item cursor-pointer p-8px fs-13px"
                             @click="window.workshopChat.selectWorkshopSceneMatch($data, scene)"

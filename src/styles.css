@@ -5043,3 +5043,155 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
 
 /* Whitespace kept as it was written: `white-space: pre-wrap`. */
 .ws-pre-wrap { white-space: var(--ws-pre-wrap) !important; }
+
+/* ---------------------------------------------------------------------------
+   The arrangement values the markup repeated.
+
+   The layout itself went to Bootstrap's utilities, which say `display: flex`
+   and `align-items: center` in the same words. What is left is the numbers: a
+   width, a height, a corner, a dimming, a place in a positioned parent, a
+   transition. Bootstrap's are rem steps — and the ones for these are
+   percentages off its own scale — so the app keeps its own, as it does for
+   spacing and type, and a class names the property and the value: `.w-16px` is
+   `width: 16px`, `.rounded-3px` is `border-radius: 3px`. A value's dot and its
+   spaces are dashes, since neither can be in a class name, and a length the
+   markup wrote as a bare `0` is written with its unit, as the spacing scale
+   writes it.
+
+   Only values two or more elements set the same way are here. A number that
+   appears once is a decision about one element, and it stays in that element's
+   own attribute, where it can still be read as the decision it is.
+
+   Every declaration carries !important, for the same reason the other scales'
+   do: what a class replaces is an inline declaration. `display` has no class
+   here. The eight the markup wrote are `display: none`, which Bootstrap's own
+   `.d-none` says in the same words; the rest the app writes at runtime — from
+   Alpine, and from the two places that hide the loading screen — and a class
+   carrying !important would beat that write.
+---------------------------------------------------------------------------- */
+
+:root {
+    /* flex */
+    --flex-0-0-auto: 0 0 auto;
+    --flex-1: 1;
+
+    /* width */
+    --w-16px: 16px;
+    --w-18px: 18px;
+    --w-20px: 20px;
+
+    /* height */
+    --h-16px: 16px;
+    --h-18px: 18px;
+    --h-120px: 120px;
+
+    /* max-width */
+    --max-w-360px: 360px;
+    --max-w-400px: 400px;
+    --max-w-500px: 500px;
+    --max-w-600px: 600px;
+
+    /* max-height */
+    --max-h-80vh: 80vh;
+    --max-h-200px: 200px;
+    --max-h-300px: 300px;
+
+    /* min-width */
+    --min-w-0px: 0px;
+    --min-w-180px: 180px;
+    --min-w-280px: 280px;
+
+    /* opacity */
+    --opacity-0-7: 0.7;
+    --opacity-0-8: 0.8;
+
+    /* top */
+    --top-0px: 0px;
+
+    /* right */
+    --right-0px: 0px;
+    --right-8px: 8px;
+
+    /* left */
+    --left-0px: 0px;
+    --left-auto: auto;
+
+    /* border-radius */
+    --rounded-3px: 3px;
+    --rounded-10px: 10px;
+    --rounded-12px: 12px;
+    --rounded-16px: 16px;
+
+    /* grid-template-columns */
+    --grid-cols-1fr-1fr: 1fr 1fr;
+
+    /* transition */
+    --transition-all-0-15s: all 0.15s;
+    --transition-background-0-2s: background 0.2s;
+
+    /* text-overflow */
+    --text-overflow-ellipsis: ellipsis;
+
+    /* resize */
+    --resize-vertical: vertical;
+}
+
+/* How a flex item takes its room: `flex: 1`. */
+.flex-0-0-auto { flex: var(--flex-0-0-auto) !important; }
+.flex-1 { flex: var(--flex-1) !important; }
+
+/* A width: `width: 16px`. */
+.w-16px { width: var(--w-16px) !important; }
+.w-18px { width: var(--w-18px) !important; }
+.w-20px { width: var(--w-20px) !important; }
+
+/* A height: `height: 16px`. */
+.h-16px { height: var(--h-16px) !important; }
+.h-18px { height: var(--h-18px) !important; }
+.h-120px { height: var(--h-120px) !important; }
+
+/* A width it will not go past: `max-width: 500px`. */
+.max-w-360px { max-width: var(--max-w-360px) !important; }
+.max-w-400px { max-width: var(--max-w-400px) !important; }
+.max-w-500px { max-width: var(--max-w-500px) !important; }
+.max-w-600px { max-width: var(--max-w-600px) !important; }
+
+/* A height it will not go past: `max-height: 200px`. */
+.max-h-80vh { max-height: var(--max-h-80vh) !important; }
+.max-h-200px { max-height: var(--max-h-200px) !important; }
+.max-h-300px { max-height: var(--max-h-300px) !important; }
+
+/* A width it will not go under: `min-width: 0px`. */
+.min-w-0px { min-width: var(--min-w-0px) !important; }
+.min-w-180px { min-width: var(--min-w-180px) !important; }
+.min-w-280px { min-width: var(--min-w-280px) !important; }
+
+/* A dimming: `opacity: 0.7`. */
+.opacity-0-7 { opacity: var(--opacity-0-7) !important; }
+.opacity-0-8 { opacity: var(--opacity-0-8) !important; }
+
+/* A place in its positioned parent: `top: 0px`. */
+.top-0px { top: var(--top-0px) !important; }
+
+.right-0px { right: var(--right-0px) !important; }
+.right-8px { right: var(--right-8px) !important; }
+
+.left-0px { left: var(--left-0px) !important; }
+.left-auto { left: var(--left-auto) !important; }
+
+/* A corner: `border-radius: 3px`. */
+.rounded-3px { border-radius: var(--rounded-3px) !important; }
+.rounded-10px { border-radius: var(--rounded-10px) !important; }
+.rounded-12px { border-radius: var(--rounded-12px) !important; }
+.rounded-16px { border-radius: var(--rounded-16px) !important; }
+
+/* A grid's columns: `grid-template-columns: 1fr 1fr`. */
+.grid-cols-1fr-1fr { grid-template-columns: var(--grid-cols-1fr-1fr) !important; }
+
+/* What moves and how slowly: `transition: background 0.2s`. */
+.transition-all-0-15s { transition: var(--transition-all-0-15s) !important; }
+.transition-background-0-2s { transition: var(--transition-background-0-2s) !important; }
+
+.text-overflow-ellipsis { text-overflow: var(--text-overflow-ellipsis) !important; }
+
+.resize-vertical { resize: var(--resize-vertical) !important; }

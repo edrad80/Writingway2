@@ -104,9 +104,9 @@
 
 <body>
     <!-- Initial Loading Screen -->
-    <div class="position-fixed w-100 h-100 align-items-center justify-content-center dark-screen" id="loadingScreen"
-        style="top:0;left:0;display:flex;z-index:99999;transition:opacity 0.5s ease-out;">
-        <div class="text-center p-40px" style="max-width:500px">
+    <div class="position-fixed w-100 h-100 align-items-center justify-content-center dark-screen top-0px left-0px" id="loadingScreen"
+        style="display:flex;z-index:99999;transition:opacity 0.5s ease-out">
+        <div class="text-center p-40px max-w-500px">
             <h1 class="text-accent mt-0px mr-0px mb-16px ml-0px fs-32px fw-700">Writingway</h1>
             <p class="white-80 mt-16px mr-0px mb-16px ml-0px fs-16px" id="loadingStatus" style="min-height:24px">
                 Starting up...</p>
@@ -140,12 +140,11 @@
                         but llama.cpp is not installed yet. Install it now if you want to run that model through Writingway's built-in local backend.
                     </p>
                     <div
-                        class="panel-accent-tint p-16px mb-18px"
-                        style="border-radius:12px">
+                        class="panel-accent-tint p-16px mb-18px rounded-12px">
                         <div class="text-body mb-8px fw-600">Install target</div>
                         <template x-for="choice in runtimeInfo.llamaInstallChoices" :key="choice.id">
                             <label class="d-flex align-items-start cursor-pointer choice-divider gap-10px pt-10px pr-0px pb-10px pl-0px">
-                                <input class="mt-2px" type="radio" x-model="llamaInstallChoice" :value="choice.id" style="width:16px;height:16px">
+                                <input class="mt-2px w-16px h-16px" type="radio" x-model="llamaInstallChoice" :value="choice.id">
                                 <span>
                                     <span class="d-block text-body fw-600" x-text="choice.label"></span>
                                     <span class="d-block text-muted fs-12px lh-1-5" x-text="choice.description"></span>
@@ -154,8 +153,7 @@
                         </template>
                     </div>
                     <p class="text-muted mt-0px mr-0px mb-12px ml-0px" x-show="llamaInstallStatus" x-text="llamaInstallStatus"></p>
-                    <p class="note-rose mt-0px mr-0px mb-14px ml-0px p-12px" x-show="llamaInstallError"
-                        style="border-radius:10px"
+                    <p class="note-rose mt-0px mr-0px mb-14px ml-0px p-12px rounded-10px" x-show="llamaInstallError"
                         x-text="llamaInstallError"></p>
                     <div class="d-flex justify-content-end gap-12px">
                         <button class="btn btn-secondary" @click="dismissLlamaSetupWizard()" :disabled="isInstallingLlama">Not now</button>
@@ -170,8 +168,7 @@
                     <p class="text-muted mt-0px mr-0px mb-16px ml-0px lh-1-7">
                         Restart Writingway now to launch the local llama.cpp server and make Local GGUF mode available.
                     </p>
-                    <p class="note-success mt-0px mr-0px mb-18px ml-0px p-12px" x-show="llamaInstallStatus"
-                        style="border-radius:10px"
+                    <p class="note-success mt-0px mr-0px mb-18px ml-0px p-12px rounded-10px" x-show="llamaInstallStatus"
                         x-text="llamaInstallStatus"></p>
                     <div class="d-flex justify-content-end">
                         <button class="btn btn-primary" @click="shutdownForRestart()">Restart Writingway</button>
@@ -200,8 +197,7 @@
                 <div class="position-relative w-100" style="max-width:800px;">
                     <template x-if="projects.length === 0">
                         <div
-                            class="text-center empty-state pt-60px pr-20px pb-60px pl-20px"
-                            style="border-radius:16px">
+                            class="text-center empty-state pt-60px pr-20px pb-60px pl-20px rounded-16px">
                             <p class="white-70 mt-0px mr-0px mb-24px ml-0px fs-18px">No projects yet</p>
                             <button class="btn btn-primary btn-lg" @click="showNewProjectModal = true">
                                 Create Your First Project</button>
@@ -212,19 +208,19 @@
                         <div>
                             <!-- Project Card -->
                             <template x-for="(project, index) in projects" :key="project.id">
-                                <div class="position-relative project-card" x-show="index === currentProjectCarouselIndex"
+                                <div class="position-relative project-card rounded-16px" x-show="index === currentProjectCarouselIndex"
                                     x-transition:enter="transition ease-out duration-300"
                                     x-transition:enter-start="opacity-0 transform scale-95"
                                     x-transition:enter-end="opacity-100 transform scale-100"
                                     x-data="{ menuOpen: false }"
-                                    style="border-radius:16px;padding:clamp(18px,6vw,40px);backdrop-filter:blur(10px);">
+                                    style="padding:clamp(18px,6vw,40px);backdrop-filter:blur(10px)">
 
                                     <!-- Card Menu Button -->
-                                    <div class="position-absolute p-8px" style="top:8px;right:8px">
+                                    <div class="position-absolute p-8px right-8px" style="top:8px">
                                         <button @click.stop="menuOpen = !menuOpen" class="btn btn-secondary project-card-options-button"
                                             title="Project options">Options</button>
                                         <div x-show="menuOpen" x-cloak @click.away="menuOpen = false" x-transition
-                                            class="action-menu" style="right:8px;left:auto;min-width:180px;">
+                                            class="action-menu right-8px left-auto min-w-180px">
                                             <button class="menu-item" @click.stop="openProject(project.id); menuOpen=false">Open</button>
                                             <button class="menu-item" @click.stop="renameProject(project); menuOpen=false">Rename</button>
                                             <button class="menu-item"
@@ -238,9 +234,8 @@
                                     </div>
 
                                     <!-- Hidden file input for cover upload -->
-                                    <input type="file" :id="'coverInput-' + project.id" accept="image/*"
-                                        @change="updateProjectCover(project.id, $event.target.files[0]); $event.target.value = null"
-                                        style="display:none;">
+                                    <input class="d-none" type="file" :id="'coverInput-' + project.id" accept="image/*"
+                                        @change="updateProjectCover(project.id, $event.target.files[0]); $event.target.value = null">
 
                                     <!-- Click card to open -->
                                     <div class="cursor-pointer text-center" @click="openProject(project.id)"
@@ -329,7 +324,7 @@
                             <div x-data="{ mainMenuOpen: false }">
                                 <button class="btn btn-secondary sidebar-header-button" @click.stop="mainMenuOpen = !mainMenuOpen" title="Main Menu">Main Menu</button>
                                 <div x-show="mainMenuOpen" x-cloak @click.away="mainMenuOpen = false" x-transition
-                                    class="action-menu" style="right:0;left:auto;min-width:200px;">
+                                    class="action-menu right-0px left-auto" style="min-width:200px">
                                     <button class="menu-item" @click.stop="backToProjects(); mainMenuOpen=false">Back to Projects</button>
                                     <div class="border-top mt-6px mr-0px mb-6px ml-0px"></div>
                                     <button class="menu-item" @click.stop="showNewProjectModal = true; mainMenuOpen=false">New
@@ -363,13 +358,12 @@
                     </div>
 
                     <!-- Hidden file input for import (global scope) -->
-                    <input type="file" id="importProjectInput" accept=".zip"
-                        @change="importProject($event); $event.target.value = null" style="display:none;">
+                    <input class="d-none" type="file" id="importProjectInput" accept=".zip"
+                        @change="importProject($event); $event.target.value = null">
 
                     <!-- AI Status -->
                     <div class="ai-status">
-                        <div class="ai-status-item cursor-pointer rounded-3 pt-10px pr-16px pb-10px pl-16px"
-                            style="transition:background 0.2s"
+                        <div class="ai-status-item cursor-pointer rounded-3 pt-10px pr-16px pb-10px pl-16px transition-background-0-2s"
                             @click="showAISettings = !showAISettings"
                             @mouseenter="$el.style.background='rgba(74,158,255,0.1)'"
                             @mouseleave="$el.style.background='transparent'" title="Click to toggle AI settings"
@@ -379,8 +373,7 @@
                         </div>
 
                         <!-- Backup Status -->
-                        <div x-show="backupEnabled" class="ai-status-item cursor-pointer rounded-3 pt-8px pr-16px pb-8px pl-16px fs-12px"
-                            style="transition:background 0.2s"
+                        <div x-show="backupEnabled" class="ai-status-item cursor-pointer rounded-3 pt-8px pr-16px pb-8px pl-16px fs-12px transition-background-0-2s"
                             @click="openBackupSettings()" @mouseenter="$el.style.background='rgba(76,175,80,0.1)'"
                             @mouseleave="$el.style.background='transparent'" title="Click for backup settings">
                             <span x-text="backupStatus || ('Auto-backup: ' + backupProviderName())"></span>
@@ -397,7 +390,7 @@
                                     :aria-expanded="showCodexPanel ? 'true' : 'false'"
                                     @mouseenter="$el.style.background='rgba(74,158,255,0.15)'"
                                     @mouseleave="$el.style.background='transparent'"><span x-text="currentProject.name"></span>
-                                    <span class="ml-8px fs-16px" style="opacity:0.7"></span>
+                                    <span class="ml-8px fs-16px opacity-0-7"></span>
                                 </button>
                             </h2>
 
@@ -409,7 +402,7 @@
                                     <button class="menu-item"
                                         @click.stop="showRenameProjectModal = true; renameProjectName = currentProject.name; openMenu=false">Rename</button>
                                     <div class="border-top mt-6px mr-0px mb-6px ml-0px"></div>
-                                    <div class="overflow-auto mb-6px" style="max-height:200px">
+                                    <div class="overflow-auto mb-6px max-h-200px">
                                         <strong
                                             class="d-block text-muted pt-6px pr-10px pb-6px pl-10px fs-12px">Switch
                                             project</strong>
@@ -442,9 +435,8 @@
                                 :class="{ 'open': openChapter() && openChapter().id === chapter.id }">
                                 <div class="chapter-header align-items-center gap-8px">
                                     <div
-                                        class="d-flex justify-content-between align-items-center position-relative"
-                                        style="flex:1;">
-                                        <div class="d-flex align-items-center gap-8px" style="flex:1">
+                                        class="d-flex justify-content-between align-items-center position-relative flex-1">
+                                        <div class="d-flex align-items-center gap-8px flex-1">
                                             <span class="summary-dot"
                                                 :class="{ 'has': chapter.summary && !chapter.summaryStale, 'stale': chapter.summaryStale, 'none': !chapter.summary }"
                                                 :title="`${chapter.title}: ${chapter.summary ? (chapter.summaryStale ? 'Summary outdated' : 'Has summary') : 'No summary yet'}`"
@@ -679,21 +671,21 @@
                             :title="isReading ? 'Stop reading' : 'Read scene aloud'"><span x-show="!isReading">Read Aloud</span>
                             <span x-show="isReading">Stop</span>
                         </button>
-                        <div class="position-absolute rounded-3 bg-body-secondary border dropdown-shadow p-8px gap-4px" x-show="formatMenuOpen" @click.away="formatMenuOpen = false" x-cloak
-                            style="top:45px;left:80px;z-index:1000;display:grid;grid-template-columns:1fr 1fr;min-width:280px">
-                            <button @click="applyFormatting('bold'); formatMenuOpen=false" class="btn btn-secondary justify-content-start fw-700" title="Wrap selection in **bold**"><span class="d-inline-block" style="width:20px;">B</span> Bold
+                        <div class="position-absolute rounded-3 bg-body-secondary border dropdown-shadow p-8px gap-4px grid-cols-1fr-1fr min-w-280px" x-show="formatMenuOpen" @click.away="formatMenuOpen = false" x-cloak
+                            style="top:45px;left:80px;z-index:1000;display:grid">
+                            <button @click="applyFormatting('bold'); formatMenuOpen=false" class="btn btn-secondary justify-content-start fw-700" title="Wrap selection in **bold**"><span class="d-inline-block w-20px">B</span> Bold
                             </button>
                             <button @click="applyFormatting('italic'); formatMenuOpen=false" class="btn btn-secondary justify-content-start text-italic"
-                                title="Wrap selection in *italic*"><span class="d-inline-block" style="width:20px;">I</span> Italic
+                                title="Wrap selection in *italic*"><span class="d-inline-block w-20px">I</span> Italic
                             </button>
                             <button @click="applyFormatting('strikethrough'); formatMenuOpen=false"
                                 class="btn btn-secondary justify-content-start td-line-through"
-                                title="Wrap selection in ~~strikethrough~~"><span class="d-inline-block" style="width:20px;">S</span> Strike
+                                title="Wrap selection in ~~strikethrough~~"><span class="d-inline-block w-20px">S</span> Strike
                             </button>
-                            <button @click="applyFormatting('heading'); formatMenuOpen=false" class="btn btn-secondary justify-content-start" title="Make selection a ## Heading"><span class="d-inline-block" style="width:20px;">H</span> Heading
+                            <button @click="applyFormatting('heading'); formatMenuOpen=false" class="btn btn-secondary justify-content-start" title="Make selection a ## Heading"><span class="d-inline-block w-20px">H</span> Heading
                             </button>
                             <button @click="applyFormatting('quote'); formatMenuOpen=false" class="btn btn-secondary justify-content-start" title="Make selection a >quote">
-                                <span class="d-inline-block" style="width:20px;">"</span> Quote
+                                <span class="d-inline-block w-20px">"</span> Quote
                             </button>
                         </div>
                     </div>
@@ -715,7 +707,7 @@
                                 <template x-if="showExportReminder && !exportReminderDismissed">
                                     <div
                                         class="d-flex align-items-center justify-content-between reminder-banner pt-12px pr-20px pb-12px pl-20px gap-16px">
-                                        <div class="d-flex align-items-center gap-12px" style="flex:1">
+                                        <div class="d-flex align-items-center gap-12px flex-1">
                                             <div>
                                                 <div
                                                     class="text-body mb-4px fw-600">
@@ -890,9 +882,9 @@
                                             dir="ltr"></textarea>
 
                                         <!-- Preview Mode: Rendered HTML -->
-                                        <div x-show="showMarkdownPreview" class="editor-preview overflow-y-auto bg-body editor-preview-ink pt-50px pr-60px pb-50px pl-60px ff-georgia fs-17px lh-2-0"
+                                        <div x-show="showMarkdownPreview" class="editor-preview overflow-y-auto bg-body editor-preview-ink pt-50px pr-60px pb-50px pl-60px ff-georgia fs-17px lh-2-0 flex-1"
                                             x-html="markdownToHtml(currentScene.content)"
-                                            style="flex:1;direction:ltr">
+                                            style="direction:ltr">
                                         </div>
                                         </div>
                                         </template>
@@ -920,10 +912,9 @@
 
                             <!-- Workshop Header -->
                             <div class="embedded-workshop-header">
-                                <div class="d-flex align-items-center gap-8px" style="flex:1;min-width:0">
+                                <div class="d-flex align-items-center gap-8px flex-1 min-w-0px">
                                     <span class="text-nowrap fs-14px fw-600">Workshop</span>
-                                    <select x-model="currentWorkshopSessionIndex" class="workshop-select form-control"
-                                        style="flex:1;min-width:0;">
+                                    <select x-model="currentWorkshopSessionIndex" class="workshop-select form-control flex-1 min-w-0px">
                                         <template x-for="(session, idx) in workshopSessions" :key="session.id">
                                             <option :value="idx" x-text="session.name"></option>
                                         </template>
@@ -972,9 +963,9 @@
                                         @click="useWorkshopContextPanel = false"
                                         title="Stop using Context Panel for this chat">Stop Using
                                     </button>
-                                    <button class="btn btn-primary btn-sm"
+                                    <button class="btn btn-primary btn-sm flex-1"
                                         @click="window.workshopChat.sendMessage($data, workshopInput)"
-                                        :disabled="!workshopInput.trim() || workshopIsGenerating" style="flex:1;"><span x-show="!workshopIsGenerating">Send</span>
+                                        :disabled="!workshopInput.trim() || workshopIsGenerating"><span x-show="!workshopIsGenerating">Send</span>
                                         <span x-show="workshopIsGenerating">...</span>
                                     </button>
                                 </div>
@@ -999,8 +990,7 @@
                     <div class="mb-16px">
                         <label class="rewrite-label">Original text <span class="rewrite-count"
                                 x-text="countWords(rewriteOriginalText) + ' words'"></span></label>
-                        <textarea readonly :value="rewriteOriginalText" class="rewrite-input form-control"
-                            style="height:120px;"></textarea>
+                        <textarea readonly :value="rewriteOriginalText" class="rewrite-input form-control h-120px"></textarea>
                     </div>
 
                     <div class="mb-16px">
@@ -1137,7 +1127,7 @@
         <!-- Export Format Selection Modal -->
         <template x-if="showExportModal">
             <div class="modal-overlay" @click.self="showExportModal = false">
-                <div class="modal" style="max-width:500px;">
+                <div class="modal max-w-500px">
                     <h3>Export Project</h3>
                     <p class="text-muted mt-0px mr-0px mb-20px ml-0px fs-14px">Choose your export format:
                     </p>
@@ -1148,7 +1138,7 @@
                             :style="exportFormat === 'zip' ? 'border-color:var(--accent);background:rgba(74,158,255,0.1);' : ''"
                             @click="exportFormat = 'zip'">
                             <input class="mt-2px" type="radio" name="exportFormat" value="zip" x-model="exportFormat">
-                            <div style="flex:1;">
+                            <div class="flex-1">
                                 <div class="mb-4px fw-600">ZIP Archive (TXT)</div>
                                 <div class="text-muted fs-13px">Organized folder structure with
                                     plain text files. Best for backups and re-importing.</div>
@@ -1160,7 +1150,7 @@
                             :style="exportFormat === 'epub' ? 'border-color:var(--accent);background:rgba(74,158,255,0.1);' : ''"
                             @click="exportFormat = 'epub'">
                             <input class="mt-2px" type="radio" name="exportFormat" value="epub" x-model="exportFormat">
-                            <div style="flex:1;">
+                            <div class="flex-1">
                                 <div class="mb-4px fw-600">EPUB</div>
                                 <div class="text-muted fs-13px">E-book format compatible with
                                     most e-readers and reading apps.</div>
@@ -1172,7 +1162,7 @@
                             :style="exportFormat === 'html' ? 'border-color:var(--accent);background:rgba(74,158,255,0.1);' : ''"
                             @click="exportFormat = 'html'">
                             <input class="mt-2px" type="radio" name="exportFormat" value="html" x-model="exportFormat">
-                            <div style="flex:1;">
+                            <div class="flex-1">
                                 <div class="mb-4px fw-600">HTML</div>
                                 <div class="text-muted fs-13px">Single web page with styling.
                                     Can be converted to PDF using browser print.</div>
@@ -1184,7 +1174,7 @@
                             :style="exportFormat === 'txt' ? 'border-color:var(--accent);background:rgba(74,158,255,0.1);' : ''"
                             @click="exportFormat = 'txt'">
                             <input class="mt-2px" type="radio" name="exportFormat" value="txt" x-model="exportFormat">
-                            <div style="flex:1;">
+                            <div class="flex-1">
                                 <div class="mb-4px fw-600">Plain Text</div>
                                 <div class="text-muted fs-13px">Single .txt file with all
                                     content. Simple and universal.</div>
@@ -1196,8 +1186,7 @@
                     <div class="rounded-3 bg-body-secondary border p-16px mb-24px" x-show="exportFormat !== 'zip'" x-cloak>
                         <div class="mb-12px fw-600 fs-14px">Export Options</div>
                         <label class="d-flex align-items-center cursor-pointer gap-10px">
-                            <input class="cursor-pointer" type="checkbox" x-model="exportIncludeSceneTitles"
-                                style="width:18px;height:18px;">
+                            <input class="cursor-pointer w-18px h-18px" type="checkbox" x-model="exportIncludeSceneTitles">
                             <div>
                                 <div class="fs-14px">Include scene titles</div>
                                 <div class="text-muted fs-12px">
@@ -1218,7 +1207,7 @@
         <!-- Import from Writingway 1 Modal -->
         <template x-if="showW1ImportModal">
             <div class="modal-overlay" @click.self="showW1ImportModal = false">
-                <div class="modal" style="max-width:600px;">
+                <div class="modal max-w-600px">
                     <h3>Import from Writingway 1</h3>
                     <div
                         class="rounded-3 panel-amber p-16px mt-16px mr-0px mb-16px ml-0px lh-1-6">
@@ -1260,7 +1249,7 @@
             </div>
             <div class="slide-panel-body">
                 <div class="d-flex flex-column h-100">
-                    <div class="overflow-auto" style="flex:1;">
+                    <div class="overflow-auto flex-1">
                         <!-- Tags input (scenes only) -->
                         <div class="mb-12px" x-show="summaryTargetSceneId">
                             <label
@@ -1380,15 +1369,13 @@
                         <template x-if="summaryTargetSceneId">
                         <div x-cloak>
                             <label class="panel-section-title">Scene Summary</label>
-                            <textarea class="form-control form-control-lg w-100" x-model="summaryText" rows="12"
-                                style="resize:vertical;"></textarea>
+                            <textarea class="form-control form-control-lg w-100 resize-vertical" x-model="summaryText" rows="12"></textarea>
                         </div>
                         </template>
                     </div>
 
                     <div
-                        class="d-flex align-items-center justify-content-end position-relative gap-8px mt-12px"
-                        style="flex:0 0 auto">
+                        class="d-flex align-items-center justify-content-end position-relative gap-8px mt-12px flex-0-0-auto">
                         <!-- Prompt Selection Button: the summary prompt applies to a
                              scene's summary and to a chapter's, alike -->
                         <div class="position-relative">
@@ -1396,8 +1383,8 @@
                                 title="Choose a summary prompt">Prompt
                             </button>
                             <!-- Prompt Dropdown -->
-                            <div class="position-absolute rounded-2 overflow-y-auto bg-body-tertiary border dropdown-shadow-deep mb-8px p-8px" x-show="showSummaryPromptList" @click.away="showSummaryPromptList = false" x-cloak
-                                style="bottom:100%;left:0;min-width:280px;max-height:300px;z-index:1000">
+                            <div class="position-absolute rounded-2 overflow-y-auto bg-body-tertiary border dropdown-shadow-deep mb-8px p-8px left-0px min-w-280px max-h-300px" x-show="showSummaryPromptList" @click.away="showSummaryPromptList = false" x-cloak
+                                style="bottom:100%;z-index:1000">
                                 <div
                                     class="text-muted mb-8px pt-4px pr-8px pb-4px pl-8px fs-12px">
                                     Select Summary Prompt:
@@ -1409,10 +1396,9 @@
                                     :class="!selectedSummaryPromptId ? '' : 'hover:bg-tertiary'">
                                     <div class="fw-600 fs-13px">
                                         Default
-                                        <span class="fs-11px" x-show="prompts.filter(p => p.category === 'summary').length === 0"
-                                            style="opacity:0.7">(Built-in)</span>
+                                        <span class="fs-11px opacity-0-7" x-show="prompts.filter(p => p.category === 'summary').length === 0">(Built-in)</span>
                                     </div>
-                                    <div class="fs-11px" style="opacity:0.8">
+                                    <div class="fs-11px opacity-0-8">
                                         <span x-show="prompts.filter(p => p.category === 'summary').length > 0">First
                                             summary prompt, or the built-in instruction</span>
                                         <span x-show="prompts.filter(p => p.category === 'summary').length === 0">The
@@ -1428,14 +1414,14 @@
                                         @mouseenter="$el.style.background = selectedSummaryPromptId === prompt.id ? 'var(--accent)' : 'var(--bg-secondary)'"
                                         @mouseleave="$el.style.background = selectedSummaryPromptId === prompt.id ? 'var(--accent)' : 'transparent'">
                                         <div class="fw-600 fs-13px" x-text="prompt.title"></div>
-                                        <div class="fs-11px" style="opacity:0.8"
+                                        <div class="fs-11px opacity-0-8"
                                             x-text="(prompt.content || '').slice(0, 60) + '...'"></div>
                                     </div>
                                 </template>
                                 <!-- No prompts message -->
                                 <div class="text-center text-muted p-12px fs-12px" x-show="prompts.filter(p => p.category === 'summary').length === 0">
                                     No summary prompts yet.<br>
-                                    <span class="fs-11px" style="opacity:0.7">Add one in the Prompts panel</span>
+                                    <span class="fs-11px opacity-0-7">Add one in the Prompts panel</span>
                                 </div>
                             </div>
                         </div>
@@ -1465,14 +1451,14 @@
                             @click="aiMode = 'api'; if (aiProvider === 'openrouter' && !aiModel) aiModel = 'google/gemini-3.8-flash';"
                             :style="hasLocalAIAvailable() ? 'flex:1;display:flex;flex-direction:column;align-items:center;padding:12px;' : 'width:100%;display:flex;flex-direction:column;align-items:center;padding:12px;'">
                             <div class="text-center fw-600">API / Local API</div>
-                            <div class="text-center fs-10px" style="opacity:0.7">(LM Studio, Ollama, etc.)</div>
+                            <div class="text-center fs-10px opacity-0-7">(LM Studio, Ollama, etc.)</div>
                         </button>
-                        <button x-show="hasLocalAIAvailable()" class="btn flex-column align-items-center ai-mode-button" :class="aiMode === 'local' ? 'btn-primary' : 'btn-secondary'"
+                        <button x-show="hasLocalAIAvailable()" class="btn flex-column align-items-center ai-mode-button flex-1" :class="aiMode === 'local' ? 'btn-primary' : 'btn-secondary'"
                             @click="aiMode = 'local'; if (availableLocalModels.length >0 && !aiModel) aiModel = availableLocalModels[0]; scanLocalModels();"
-                            style="flex:1;display:flex">
+                            style="display:flex">
 
                             <div class="text-center fw-600">Local GGUF Model</div>
-                            <div class="text-center fs-10px" style="opacity:0.7">(llama.cpp backend)</div>
+                            <div class="text-center fs-10px opacity-0-7">(llama.cpp backend)</div>
                         </button>
                     </div>
 
@@ -1612,8 +1598,7 @@
                     <!-- Force Non-Streaming Toggle (for API mode only) -->
                     <div class="mb-16px" x-show="aiMode === 'api'">
                         <label class="d-flex align-items-center cursor-pointer gap-8px">
-                            <input class="cursor-pointer" type="checkbox" x-model="forceNonStreaming" @change="saveGenerationParams()"
-                                style="width:16px;height:16px;">
+                            <input class="cursor-pointer w-16px h-16px" type="checkbox" x-model="forceNonStreaming" @change="saveGenerationParams()">
                             <span class="text-body fs-13px">
                                 Force non-streaming mode
                             </span>
@@ -1771,7 +1756,7 @@
                             class="rounded-2 panel-success p-12px">
                             <p class="text-muted m-0px fs-12px">
                                 Model loaded by llama-server (started via start.bat)<br>
-                                <span class="fs-11px" style="opacity:0.8">The actual model file is whichever .gguf file
+                                <span class="fs-11px opacity-0-8">The actual model file is whichever .gguf file
                                     start.bat found in your /models folder</span>
                             </p>
                         </div>
@@ -1855,7 +1840,7 @@
                     <h4 class="text-body mt-0px mr-0px mb-16px ml-0px">Accessibility</h4>
 
                     <div class="mb-16px">
-                        <label class="d-flex align-items-center justify-content-between cursor-pointer rounded-3 p-12px" style="background:var(--bg-tertiary);transition:background 0.2s"
+                        <label class="d-flex align-items-center justify-content-between cursor-pointer rounded-3 p-12px transition-background-0-2s" style="background:var(--bg-tertiary)"
                             @mouseenter="$el.style.background='var(--bg-primary)'"
                             @mouseleave="$el.style.background='var(--bg-tertiary)'">
                             <div class="d-flex align-items-center gap-12px">
@@ -1946,15 +1931,15 @@
 
                 <div class="mb-20px">
                     <label class="d-flex align-items-center cursor-pointer gap-8px">
-                        <input type="checkbox" x-model="backupEnabled" style="width:18px;height:18px;">
+                        <input class="w-18px h-18px" type="checkbox" x-model="backupEnabled">
                         <span class="fw-600">Enable automatic backup (every 5 minutes)</span>
                     </label>
                 </div>
 
                 <div class="d-flex gap-12px mb-20px">
-                    <button class="btn btn-primary" @click="saveBackupSettings()" style="flex:1;">Save Settings
+                    <button class="btn btn-primary flex-1" @click="saveBackupSettings()">Save Settings
                     </button>
-                    <button class="btn btn-secondary" @click="backupNow()" style="flex:1;">Backup Now
+                    <button class="btn btn-secondary flex-1" @click="backupNow()">Backup Now
                     </button>
                 </div>
 
@@ -1989,10 +1974,10 @@
         </div>
 
         <!-- Restore Backup Modal -->
-        <div x-show="showRestoreModal" class="modal-backdrop position-fixed align-items-center justify-content-center restore-veil" @click.self="closeRestoreModal()" x-cloak
-            style="top:0;left:0;right:0;bottom:0;display:flex;z-index:10000;">
-            <div class="modal-content overflow-y-auto bg-body-secondary p-24px"
-                style="border-radius:12px;max-width:700px;width:90%;max-height:80vh">
+        <div x-show="showRestoreModal" class="modal-backdrop position-fixed align-items-center justify-content-center restore-veil top-0px left-0px right-0px" @click.self="closeRestoreModal()" x-cloak
+            style="bottom:0;display:flex;z-index:10000">
+            <div class="modal-content overflow-y-auto bg-body-secondary p-24px rounded-12px max-h-80vh"
+                style="max-width:700px;width:90%">
                 <h3 class="mt-0px mr-0px mb-20px ml-0px">Restore from Backup</h3>
 
                 <div class="text-center text-muted p-40px" x-show="backupList.length === 0">
@@ -2059,14 +2044,14 @@
                     <button class="btn btn-secondary" @click="exportPrompts()" title="Export prompts to JSON">Export</button>
                     <label class="btn btn-secondary cursor-pointer m-0px" title="Import prompts from JSON">
                         Import
-                        <input type="file" accept=".json" @change="importPrompts($event.target)" style="display:none;">
+                        <input class="d-none" type="file" accept=".json" @change="importPrompts($event.target)">
                     </label>
                     <button class="btn btn-secondary" @click="showPromptsPanel = false">Close</button>
                 </div>
             </div>
             <div class="slide-panel-body">
                 <div class="d-flex h-100 gap-12px">
-                    <div class="overflow-auto" style="width:220px;min-width:180px;"
+                    <div class="overflow-auto min-w-180px" style="width:220px"
                         x-show="!showAppPrompts" x-cloak>
                         <div class="d-flex justify-content-between align-items-center mb-8px">
                             <strong class="text-body">Categories</strong>
@@ -2092,7 +2077,7 @@
                                             :class="{ 'active': currentPrompt && currentPrompt.id === pr.id }"
                                             tabindex="0">
                                             <div class="d-flex justify-content-between align-items-center">
-                                                <div class="cursor-pointer" style="flex:1;" @click.stop="openPrompt(pr.id)">
+                                                <div class="cursor-pointer flex-1" @click.stop="openPrompt(pr.id)">
                                                     <div class="comp-entry-title" x-text="pr.title"></div>
                                                     <div class="comp-entry-meta text-muted fs-11px"
                                                         x-text="new Date(pr.modified).toLocaleString()"></div>
@@ -2122,9 +2107,9 @@
                         </template>
                     </div>
 
-                    <div class="flex-column" style="flex:1;display:flex;min-width:0;"
+                    <div class="flex-column flex-1 min-w-0px" style="display:flex"
                         x-show="!showAppPrompts">
-                        <div class="mb-6px" style="flex:0 0 auto">
+                        <div class="mb-6px flex-0-0-auto">
                             <div class="text-muted" x-show="!currentPrompt">Select a prompt or create
                                 a new one.</div>
                             <div x-show="currentPrompt">
@@ -2143,21 +2128,20 @@
                         </div>
                         
                         <!-- System Message (for prose category prompts) -->
-                        <div class="mb-12px" x-show="currentPrompt && currentPrompt.category === 'prose'" style="flex:0 0 auto">
+                        <div class="mb-12px flex-0-0-auto" x-show="currentPrompt && currentPrompt.category === 'prose'">
                             <label class="d-flex align-items-center text-primary gap-6px mb-6px fs-12px fw-600">
                                 <span class="rounded-1 text-uppercase white-100 pt-2px pr-6px pb-2px pl-6px fs-10px" style="background:var(--accent)">System</span>
                                 System Message
                             </label>
                             <div class="text-muted mb-6px fs-11px">
-                                Sets the AI's role, personality, and constraints. Use placeholders: <code class="bg-body-tertiary pt-1px pr-4px pb-1px pl-4px" style="border-radius:3px">{povName}</code>, <code class="bg-body-tertiary pt-1px pr-4px pb-1px pl-4px" style="border-radius:3px">{tense}</code>, <code class="bg-body-tertiary pt-1px pr-4px pb-1px pl-4px" style="border-radius:3px">{pov}</code>
+                                Sets the AI's role, personality, and constraints. Use placeholders: <code class="bg-body-tertiary pt-1px pr-4px pb-1px pl-4px rounded-3px">{povName}</code>, <code class="bg-body-tertiary pt-1px pr-4px pb-1px pl-4px rounded-3px">{tense}</code>, <code class="bg-body-tertiary pt-1px pr-4px pb-1px pl-4px rounded-3px">{pov}</code>
                             </div>
-                            <textarea class="form-control prompt-system-input w-100" x-model="promptEditorSystemContent"
-                                placeholder="e.g., You are a creative writing assistant. Write in {tense}, from {povName}'s perspective using {pov}..."
-                                style="height:120px;resize:vertical;"></textarea>
+                            <textarea class="form-control prompt-system-input w-100 h-120px resize-vertical" x-model="promptEditorSystemContent"
+                                placeholder="e.g., You are a creative writing assistant. Write in {tense}, from {povName}'s perspective using {pov}..."></textarea>
                         </div>
                         
                         <!-- User Message -->
-                        <div class="d-flex flex-column" style="flex:1;min-height:0;">
+                        <div class="d-flex flex-column flex-1" style="min-height:0">
                             <label class="align-items-center text-body gap-6px mb-6px fs-12px fw-600" x-show="currentPrompt" style="display:flex">
                                 <span class="rounded-1 text-uppercase pt-2px pr-6px pb-2px pl-6px fs-10px" style="background:var(--text-secondary);color:var(--bg-primary)">User</span>
                                 <span x-text="currentPrompt && currentPrompt.category === 'prose' ? 'User Message (Task Instructions)' : 'Prompt Content'"></span>
@@ -2165,12 +2149,12 @@
                             <div class="text-muted mb-6px fs-11px" x-show="currentPrompt && currentPrompt.category === 'prose'">
                                 Task-specific instructions for beat expansion, worldbuilding notes, style guidance, etc.
                             </div>
-                            <textarea class="form-control w-100" x-model="promptEditorContent"
+                            <textarea class="form-control w-100 flex-1" x-model="promptEditorContent"
                                 :placeholder="currentPrompt && currentPrompt.category === 'prose' ? 'e.g., Expand the beat into 2-3 paragraphs. Use sensory details. Show, don’t tell...' : 'Enter prompt content...'"
-                                style="flex:1;resize:none;"></textarea>
+                                style="resize:none"></textarea>
                         </div>
                         
-                        <div class="d-flex gap-8px mt-12px" style="flex:0 0 auto">
+                        <div class="d-flex gap-8px mt-12px flex-0-0-auto">
                             <button class="btn btn-primary" @click="savePrompt" :disabled="!currentPrompt">Save</button>
                             <button class="btn btn-secondary" @click="deletePrompt(currentPrompt.id)"
                                 x-show="currentPrompt">Delete</button>
@@ -2250,8 +2234,8 @@
                             title="Add or update places, items and lore from a CSV worldbuilding sheet">Import Worldbuilding</button>
                     </template>
                     <template x-if="codexPanelMode === 'worldbuilding'">
-                        <input x-ref="worldbuildingCsvInput" type="file" accept=".csv,text/csv"
-                            @change="importStepCsv($event, 'world')" style="display:none">
+                        <input class="d-none" x-ref="worldbuildingCsvInput" type="file" accept=".csv,text/csv"
+                            @change="importStepCsv($event, 'world')">
                     </template>
                     <template x-if="codexPanelMode === 'outline'">
                         <button class="btn btn-secondary" @click="exportOutlineCsv()"
@@ -2262,8 +2246,8 @@
                             title="Add or update chapters and scenes from a CSV outline sheet">Import Outline</button>
                     </template>
                     <template x-if="codexPanelMode === 'outline'">
-                        <input x-ref="outlinePageCsvInput" id="outlineCsvInput" type="file" accept=".csv,text/csv"
-                            @change="importOutlineCsv($event)" style="display:none">
+                        <input class="d-none" x-ref="outlinePageCsvInput" id="outlineCsvInput" type="file" accept=".csv,text/csv"
+                            @change="importOutlineCsv($event)">
                     </template>
                     <button class="btn btn-secondary" @click="closeCompendium()"
                         title="Back to the editor">Back to the editor</button>
@@ -2362,8 +2346,8 @@
                                 <button type="button" class="btn btn-secondary story-import-button"
                                     @click="$refs.charactersCsvInput.click()" :disabled="storyBibleBusy"
                                     title="Add or update the cast from a characters CSV sheet">Import characters</button>
-                                <input x-ref="charactersCsvInput" type="file" accept=".csv,text/csv"
-                                    @change="importStepCsv($event, 'characters')" style="display:none">
+                                <input class="d-none" x-ref="charactersCsvInput" type="file" accept=".csv,text/csv"
+                                    @change="importStepCsv($event, 'characters')">
                             </div>
                         </div>
                     </div>
@@ -2486,7 +2470,7 @@
                                             :class="{ 'active': currentCompEntry && currentCompEntry.id === e.id }"
                                             tabindex="0">
                                             <div class="d-flex justify-content-between align-items-center">
-                                                <div class="cursor-pointer" style="flex:1;" @click="selectCompendiumEntry(e.id)"
+                                                <div class="cursor-pointer flex-1" @click="selectCompendiumEntry(e.id)"
                                                     @keydown.enter="selectCompendiumEntry(e.id)">
                                                     <div class="comp-entry-title" x-text="e.title"></div>
                                                     <div class="comp-entry-meta"
@@ -2501,8 +2485,7 @@
                                                         x-transition class="action-menu">
                                                         <div class="menu-row">
                                                             <label
-                                                                class="d-flex align-items-center text-muted gap-6px fs-12px"
-                                                                style="flex:1">
+                                                                class="d-flex align-items-center text-muted gap-6px fs-12px flex-1">
                                                                 Move to
                                                                 <select class="move-select form-control"
                                                                     @change.stop="moveCompendiumEntryToCategory(e.id, $event.target.value); openMenu=false;">
@@ -2536,8 +2519,8 @@
                         </template>
                     </div>
 
-                    <div class="d-flex flex-column" style="flex:1;">
-                        <div class="mb-6px" style="flex:0 0 auto">
+                    <div class="d-flex flex-column flex-1">
+                        <div class="mb-6px flex-0-0-auto">
                             <template x-if="!currentCompEntry">
                                 <div class="text-muted">Select an entry or create a new one.</div>
                             </template>
@@ -2548,7 +2531,7 @@
                                 </div>
                             </template>
                         </div>
-                        <div class="overflow-auto" style="flex:1;">
+                        <div class="overflow-auto flex-1">
                             <template x-if="currentCompEntry">
                                 <div class="comp-editor-vertical">
                                     <!-- Image under the title -->
@@ -2562,8 +2545,8 @@
                                         <template x-if="!currentCompEntry.imageUrl">
                                             <div class="comp-image-placeholder">Drop an image here</div>
                                         </template>
-                                        <input x-ref="compImageInput" type="file" accept="image/*"
-                                            @change="setCompImageFromFile($event)" style="display:none">
+                                        <input class="d-none" x-ref="compImageInput" type="file" accept="image/*"
+                                            @change="setCompImageFromFile($event)">
                                     </label>
 
                                     <!-- Structured per-column fields (CSV sheet columns) -->
@@ -2632,7 +2615,7 @@
                                 </div>
                             </template>
                         </div>
-                        <div class="d-flex align-items-center gap-8px mt-8px" style="flex:0 0 auto">
+                        <div class="d-flex align-items-center gap-8px mt-8px flex-0-0-auto">
                             <button class="btn btn-primary" @click="saveCompendiumEntry"
                                 :disabled="!currentCompEntry || !compendiumDirty">Save</button>
                             <span
@@ -2648,7 +2631,7 @@
         <!-- Compendium Unsaved Changes Modal -->
         <template x-if="showCompendiumUnsavedModal">
             <div class="modal-overlay" @click.self="cancelCompendiumAction()">
-                <div class="modal" style="max-width: 400px;">
+                <div class="modal max-w-400px">
                     <h3 class="mt-0px">Leave this entry?</h3>
                     <p class="text-muted mb-20px">Unsaved changes will be lost.</p>
                     <div class="modal-buttons d-flex justify-content-end gap-8px">
@@ -2721,7 +2704,7 @@
         <!-- Scene Actions Modal -->
         <template x-if="showSceneActionsModal && sceneActionsTarget">
             <div class="modal-overlay" @click.self="showSceneActionsModal = false" @keydown.escape.window="showSceneActionsModal = false">
-                <div class="modal" style="max-width:360px;">
+                <div class="modal max-w-360px">
                     <h3 class="d-flex align-items-center mb-16px gap-8px">
                         <span x-text="sceneActionsTarget.title"></span>
                     </h3>
@@ -2744,7 +2727,7 @@
                     </div>
 
                     <!-- Action Buttons Grid -->
-                    <div class="d-grid gap-8px mb-16px" style="grid-template-columns:1fr 1fr">
+                    <div class="d-grid gap-8px mb-16px grid-cols-1fr-1fr">
                         <button class="btn btn-secondary d-flex align-items-center justify-content-center gap-6px"
                             @click="moveSceneUp(sceneActionsTarget.id); showSceneActionsModal = false">Move up
                         </button>
@@ -2776,13 +2759,13 @@
         <!-- Chapter Actions Modal -->
         <template x-if="showChapterActionsModal && chapterActionsTarget">
             <div class="modal-overlay chapter-actions-modal" @click.self="showChapterActionsModal = false" @keydown.escape.window="showChapterActionsModal = false">
-                <div class="modal" style="max-width:360px;">
+                <div class="modal max-w-360px">
                     <h3 class="d-flex align-items-center mb-16px gap-8px">
                         <span x-text="chapterActionsChapter().title"></span>
                     </h3>
 
                     <!-- Action Buttons Grid -->
-                    <div class="d-grid gap-8px mb-16px" style="grid-template-columns:1fr 1fr">
+                    <div class="d-grid gap-8px mb-16px grid-cols-1fr-1fr">
                         <button class="btn btn-secondary d-flex align-items-center justify-content-center gap-6px"
                             @click="chapterActionsTarget.expanded = !chapterActionsTarget.expanded; showChapterActionsModal = false"
                             x-text="chapterActionsTarget.expanded ? 'Collapse' : 'Expand'"></button>
@@ -2843,8 +2826,8 @@
                                 @click="$refs.chapterOutlineSheet.click()">Load an outline sheet</button>
                             <span class="chapter-outline-load-what">its rows are kept to link chapters
                                 to; no chapter is added</span>
-                            <input id="chapterOutlineSheetInput" x-ref="chapterOutlineSheet" type="file"
-                                accept=".csv,text/csv" style="display:none"
+                            <input class="d-none" id="chapterOutlineSheetInput" x-ref="chapterOutlineSheet" type="file"
+                                accept=".csv,text/csv"
                                 @change="loadChapterOutlineSheet($event)">
                         </div>
                         <p class="chapter-outline-hint" x-text="chapterOutlineLinkText(chapterActionsChapter())"></p>
@@ -2871,7 +2854,7 @@
         <!-- Prompt History Modal -->
         <template x-if="showPromptHistory">
             <div class="modal-overlay" @click.self="showPromptHistory = false">
-                <div class="modal" style="max-width:900px;max-height:80vh;">
+                <div class="modal max-h-80vh" style="max-width:900px">
                     <div class="d-flex justify-content-between align-items-center mb-16px">
                         <h3 class="m-0px">Prompt History</h3>
                         <button class="btn btn-secondary" @click="showPromptHistory = false">Close</button>
@@ -2890,7 +2873,7 @@
                                 <div
                                     class="d-flex justify-content-between mb-8px"
                                     style="align-items:start">
-                                    <div style="flex:1;">
+                                    <div class="flex-1">
                                         <div class="text-muted mb-4px fs-11px">
                                             <span x-text="new Date(item.timestamp).toLocaleString()"></span>
                                             <template x-if="item.sceneId">
@@ -2914,7 +2897,7 @@
                                         style="user-select:none">
                                         View Full Prompt
                                     </summary>
-                                    <pre class="rounded-1 overflow-auto bg-body border mt-8px p-8px fs-11px ws-pre-wrap" style="max-height:300px;word-wrap:break-word"
+                                    <pre class="rounded-1 overflow-auto bg-body border mt-8px p-8px fs-11px ws-pre-wrap max-h-300px" style="word-wrap:break-word"
                                         x-text="item.prompt"></pre>
                                 </details>
                             </div>
@@ -2998,7 +2981,7 @@
         <!-- Update Available Dialog -->
         <template x-if="showUpdateDialog && updateAvailable">
             <div class="modal-overlay" @click.self="showUpdateDialog = false" style="z-index:10000;">
-                <div class="modal" style="max-width:600px;">
+                <div class="modal max-w-600px">
                     <div class="modal-header">
                         <h3 class="d-flex align-items-center m-0px gap-8px">
                             Update Available!
@@ -3042,7 +3025,7 @@
                                 <div class="text-muted fs-13px lh-1-5">
                                     <strong class="text-success-alt">Downloaded successfully!</strong><br>
                                     Restart Writingway manually to apply the update.<br>
-                                    <span class="fs-12px" style="opacity:0.8">Your projects are stored in the browser and will be preserved.</span>
+                                    <span class="fs-12px opacity-0-8">Your projects are stored in the browser and will be preserved.</span>
                                 </div>
                             </div>
                         </template>
@@ -3098,7 +3081,7 @@
 
                         <!-- Downloading indicator -->
                         <template x-if="updateAvailable.downloading">
-                            <button class="btn btn-primary" disabled style="opacity:0.7;">Downloading...
+                            <button class="btn btn-primary opacity-0-7" disabled>Downloading...
                             </button>
                         </template>
 
@@ -3114,7 +3097,7 @@
         <!-- Scene Options Modal -->
         <template x-if="showSceneOptions">
             <div class="modal-overlay" @click.self="showSceneOptions = false">
-                <div class="modal overflow-y-auto" style="max-width:400px;max-height:90vh;">
+                <div class="modal overflow-y-auto max-w-400px" style="max-height:90vh">
                     <div class="modal-header">
                         <h3 class="m-0px">Scene Options</h3>
                         <button class="btn btn-secondary" @click="showSceneOptions = false">Close</button>
@@ -3207,8 +3190,8 @@
                             <!-- Use Provider Defaults Toggle -->
                             <div class="mb-16px">
                                 <label class="d-flex align-items-center cursor-pointer gap-8px">
-                                    <input class="cursor-pointer" type="checkbox" x-model="useProviderDefaults"
-                                        @change="saveGenerationParams()" style="width:16px;height:16px;">
+                                    <input class="cursor-pointer w-16px h-16px" type="checkbox" x-model="useProviderDefaults"
+                                        @change="saveGenerationParams()">
                                     <span class="text-body fs-13px">
                                         Use model's default settings
                                     </span>
@@ -3262,8 +3245,7 @@
                                  See src/modules/model-budgets.js and
                                  src/modules/context-budget.js. -->
                             <label class="d-flex align-items-center cursor-pointer gap-8px mb-6px">
-                                <input class="cursor-pointer" type="checkbox" x-model="followModelBudget" @change="onPromptBudgetChange()"
-                                    style="width:16px;height:16px;">
+                                <input class="cursor-pointer w-16px h-16px" type="checkbox" x-model="followModelBudget" @change="onPromptBudgetChange()">
                                 <span class="text-body fs-13px">
                                     Follow the model's context window
                                 </span>
@@ -3282,8 +3264,7 @@
                             </label>
 
                             <label class="d-flex align-items-center cursor-pointer gap-8px mb-6px">
-                                <input class="cursor-pointer" type="checkbox" x-model="trimPromptContext" @change="onPromptBudgetChange()"
-                                    style="width:16px;height:16px;">
+                                <input class="cursor-pointer w-16px h-16px" type="checkbox" x-model="trimPromptContext" @change="onPromptBudgetChange()">
                                 <span class="text-body fs-13px">
                                     Trim context to fit the budget
                                 </span>
@@ -3313,7 +3294,7 @@
                         <h3 class="m-0px">Context Panel</h3>
                         <button class="btn btn-secondary" @click="showContextPanel = false">Close</button>
                     </div>
-                    <div class="modal-body overflow-y-auto" style="flex:1;">
+                    <div class="modal-body overflow-y-auto flex-1">
                         <div class="mb-16px">
                             <div class="text-muted fs-13px">
                                 Select what context to include in every generation prompt
@@ -3346,15 +3327,13 @@
                                                     x-for="entry in allCompendiumEntries.filter(e => e.category === category)"
                                                     :key="entry.id">
                                                     <label
-                                                        class="d-flex align-items-center cursor-pointer rounded-2 gap-10px pt-8px pr-10px pb-8px pl-10px mb-4px fs-13px"
-                                                        style="transition:all 0.15s"
+                                                        class="d-flex align-items-center cursor-pointer rounded-2 gap-10px pt-8px pr-10px pb-8px pl-10px mb-4px fs-13px transition-all-0-15s"
                                                         @mouseenter="$el.style.background = 'var(--bg-tertiary)'"
                                                         @mouseleave="$el.style.background = 'transparent'">
-                                                        <input class="cursor-pointer" type="checkbox"
+                                                        <input class="cursor-pointer w-16px h-16px" type="checkbox"
                                                             :checked="contextPanel.compendiumIds.includes(entry.id)"
-                                                            @change="toggleContextCompendium(entry.id)"
-                                                            style="width:16px;height:16px;">
-                                                        <span x-text="entry.title" style="flex:1;"></span>
+                                                            @change="toggleContextCompendium(entry.id)">
+                                                        <span class="flex-1" x-text="entry.title"></span>
                                                     </label>
                                                 </template>
                                             </div>
@@ -3404,12 +3383,11 @@
                                                 <!-- Scenes List -->
                                                 <template x-for="scene in chapter.scenes" :key="scene.id">
                                                     <div class="ml-12px mb-6px">
-                                                        <div class="d-flex align-items-center justify-content-between pt-6px pr-8px pb-6px pl-8px" style="border-radius:5px;transition:all 0.15s"
+                                                        <div class="d-flex align-items-center justify-content-between pt-6px pr-8px pb-6px pl-8px transition-all-0-15s" style="border-radius:5px"
                                                             @mouseenter="$el.style.background = 'var(--bg-tertiary)'"
                                                             @mouseleave="$el.style.background = 'transparent'">
                                                             <div
-                                                                class="d-flex align-items-center gap-8px fs-13px"
-                                                                style="flex:1">
+                                                                class="d-flex align-items-center gap-8px fs-13px flex-1">
                                                                 <span class="summary-dot"
                                                                     :class="{ 'has-summary': scene.summary, 'summary-stale': scene.summaryStale }"
                                                                     :title="scene.summary ? (scene.summaryStale ? 'Summary is outdated' : 'Summary available') : 'No summary'"></span>
@@ -3666,10 +3644,10 @@
                 style="font-size:12px">
             
             <!-- Dropdown List -->
-            <div class="position-absolute rounded-2 overflow-y-auto bg-body border dropdown-shadow" x-show="workshopSessionDropdownOpen" 
+            <div class="position-absolute rounded-2 overflow-y-auto bg-body border dropdown-shadow right-8px max-h-200px" x-show="workshopSessionDropdownOpen" 
                 x-cloak
                 @click.away="workshopSessionDropdownOpen = false"
-                style="left:8px;right:8px;top:100%;max-height:200px;z-index:100;">
+                style="left:8px;top:100%;z-index:100">
                 <template x-for="(session, idx) in workshopSessions.filter((s) => !workshopSessionSearchQuery || s.name.toLowerCase().includes(workshopSessionSearchQuery.toLowerCase()))" :key="session.id">
                     <div @click="currentWorkshopSessionIndex = workshopSessions.indexOf(session); workshopSessionSearchQuery = ''; workshopSessionDropdownOpen = false"
                         :class="{ 'active': workshopSessions.indexOf(session) === currentWorkshopSessionIndex }"
@@ -3677,7 +3655,7 @@
                         :style="workshopSessions.indexOf(session) === currentWorkshopSessionIndex ? 'background:rgba(74,158,255,0.15);' : ''"
                         @mouseenter="$el.style.background = workshopSessions.indexOf(session) === currentWorkshopSessionIndex ? 'rgba(74,158,255,0.2)' : 'rgba(255,255,255,0.05)'"
                         @mouseleave="$el.style.background = workshopSessions.indexOf(session) === currentWorkshopSessionIndex ? 'rgba(74,158,255,0.15)' : 'transparent'">
-                        <span class="overflow-hidden text-nowrap" style="flex:1;text-overflow:ellipsis;" x-text="session.name"></span>
+                        <span class="overflow-hidden text-nowrap flex-1 text-overflow-ellipsis" x-text="session.name"></span>
                         <span class="text-muted fs-10px" x-text="session.messages ? session.messages.length + ' msgs' : '0 msgs'"></span>
                     </div>
                 </template>
@@ -3691,12 +3669,11 @@
             <template x-for="(session, idx) in workshopSessions.filter((s) => !workshopSessionSearchQuery || s.name.toLowerCase().includes(workshopSessionSearchQuery.toLowerCase()))" :key="session.id">
                 <div class="workshop-session-item" :class="{ 'active': workshopSessions.indexOf(session) === currentWorkshopSessionIndex }"
                     @click="currentWorkshopSessionIndex = workshopSessions.indexOf(session)" x-data="{ menuOpen: false }">
-                    <span class="overflow-hidden text-nowrap" x-text="session.name"
-                        style="flex:1;min-width:0;text-overflow:ellipsis;"></span>
+                    <span class="overflow-hidden text-nowrap flex-1 min-w-0px text-overflow-ellipsis" x-text="session.name"></span>
                     <div class="position-relative">
                         <button class="btn-icon-sm" @click.stop="menuOpen = !menuOpen" title="Options">Options</button>
-                        <div x-show="menuOpen" @click.away="menuOpen = false" x-cloak class="action-menu mt-4px"
-                            style="right:0;top:100%">
+                        <div x-show="menuOpen" @click.away="menuOpen = false" x-cloak class="action-menu mt-4px right-0px"
+                            style="top:100%">
                             <button class="menu-item" @click.stop="renameWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Rename</button>
                             <button class="menu-item" @click.stop="clearWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Clear Messages</button>
                             <button class="menu-item" @click.stop="exportWorkshopSession(workshopSessions.indexOf(session)); menuOpen=false">Export as Markdown</button>
@@ -3713,7 +3690,7 @@
     <div class="workshop-chat-main">
         <!-- Header -->
         <div class="workshop-chat-header">
-            <div class="d-flex align-items-center flex-wrap gap-12px" style="flex:1">
+            <div class="d-flex align-items-center flex-wrap gap-12px flex-1">
                 <h3 class="m-0px fs-18px" x-show="workshopMode !== 'embedded'">Workshop Chat</h3>
                 <!-- Workshop chat picks its own provider and model -->
                 <select x-model="aiTaskSettings.workshop.provider"
@@ -3835,8 +3812,8 @@
                     rows="3" class="workshop-textarea form-control form-control-lg" :disabled="workshopIsGenerating"></textarea>
 
                 <!-- Compendium Quick Search Dropdown -->
-                <div x-show="showWorkshopQuickSearch" x-cloak class="quick-search-dropdown position-absolute overflow-y-auto rounded-1 bg-body border mb-4px"
-                    style="bottom:100%;left:0;right:0;max-height:200px;z-index:9999">
+                <div x-show="showWorkshopQuickSearch" x-cloak class="quick-search-dropdown position-absolute overflow-y-auto rounded-1 bg-body border mb-4px left-0px right-0px max-h-200px"
+                    style="bottom:100%;z-index:9999">
                     <template x-for="(item, idx) in workshopQuickSearchMatches" :key="item.id">
                         <div class="quick-search-item cursor-pointer p-8px fs-13px"
                             @click="window.workshopChat.selectWorkshopQuickMatch($data, item)"
@@ -3849,8 +3826,8 @@
                 </div>
 
                 <!-- Scene Search Dropdown -->
-                <div x-show="showWorkshopSceneSearch" x-cloak class="scene-search-dropdown position-absolute overflow-y-auto rounded-1 bg-body border mb-4px"
-                    style="bottom:100%;left:0;right:0;max-height:200px;z-index:9999">
+                <div x-show="showWorkshopSceneSearch" x-cloak class="scene-search-dropdown position-absolute overflow-y-auto rounded-1 bg-body border mb-4px left-0px right-0px max-h-200px"
+                    style="bottom:100%;z-index:9999">
                     <template x-for="(scene, idx) in workshopSceneSearchMatches" :key="scene.id">
                         <div class="scene-search-item cursor-pointer p-8px fs-13px"
                             @click="window.workshopChat.selectWorkshopSceneMatch($data, scene)"

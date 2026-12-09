@@ -24,19 +24,21 @@ const bridgeEnd = styles.indexOf('/* Light mode specific overrides */');
 const bridge = styles.slice(bridgeStart, bridgeEnd);
 
 // The colours the markup used to spell out, then the spacing it used to spell
-// out, then its type, are sections of their own at the end of the stylesheet,
-// after everything else on purpose: what each replaces is an inline declaration,
-// and an inline declaration beats every rule of ordinary weight, so a class
-// taking one's place is last and carries !important.
+// out, then its type, then its arrangement, are sections of their own at the end
+// of the stylesheet, after everything else on purpose: what each replaces is an
+// inline declaration, and an inline declaration beats every rule of ordinary
+// weight, so a class taking one's place is last and carries !important.
 const paletteStart = styles.indexOf('The colours the markup used to spell out');
 const spacingStart = styles.indexOf('The app\'s own spacing scale, in px.');
 const typeStart = styles.indexOf('The app\'s own type scale.');
+const arrangementStart = styles.indexOf('The arrangement values the markup repeated.');
 const till = at => (at > 0 ? at : undefined);
 const palette = styles.slice(paletteStart, till(spacingStart))
     .replace(/\/\*[\s\S]*?\*\//g, '');
 const paletteClasses = [...new Set([...palette.matchAll(/\.([a-z][a-z0-9-]*)\s*\{/g)].map(match => match[1]))];
 const spacing = spacingStart > 0 ? styles.slice(spacingStart, till(typeStart)) : '';
-const type = typeStart > 0 ? styles.slice(typeStart) : '';
+const type = typeStart > 0 ? styles.slice(typeStart, till(arrangementStart)) : '';
+const arrangement = arrangementStart > 0 ? styles.slice(arrangementStart) : '';
 
 // Pulls one rule's declarations out of the bridge, by a prefix of its selector
 // list (`selector {` ... `}`).
@@ -472,15 +474,16 @@ test('the arrangement is a utility class, and the utility is Bootstrap\'s', () =
     // Every class in the markup that is in one of these families is a rule
     // somewhere: Bootstrap's, the bridge's, one of the names the palette section
     // gives to a colour the markup used to spell out, one of the names the spacing
-    // scale gives to a length it used to, or one of the names the type scale gives
-    // to a size or a weight it used to. A class that looks like a utility and is in
-    // none of them is a class that does nothing.
-    const families = /^(d-|align-items-|justify-content-|flex-|text-|position-|overflow|w-|h-|mw-|mh-|rounded-|cursor-|bg-|border|gap-|m[tbrl]?-|p[tbrl]?-|fs-|fw-|lh-|ff-|ls-|ws-|td-)/;
+    // scale gives to a length it used to, one of the names the type scale gives to
+    // a size or a weight it used to, or one of the names the arrangement scale
+    // gives to a measure or a place it used to. A class that looks like a utility
+    // and is in none of them is a class that does nothing.
+    const families = /^(d-|align-items-|justify-content-|flex-|text-|position-|overflow|w-|h-|mw-|mh-|rounded-|cursor-|bg-|border|gap-|m[tbrl]?-|p[tbrl]?-|fs-|fw-|lh-|ff-|ls-|ws-|td-|max-w-|max-h-|min-w-|min-h-|grid-cols-|transition-|resize-|text-overflow-|opacity-|left-|right-|top-|bottom-)/;
     const unknown = [];
     for (const match of html.matchAll(/\sclass="([^"]*)"/g)) {
         for (const name of match[1].split(/\s+/)) {
             if (!name || !families.test(name)) continue;
-            if (hasRule(vendorText, name) || hasRule(bridgeText, name) || hasRule(palette, name) || hasRule(spacing, name) || hasRule(type, name)) continue;
+            if (hasRule(vendorText, name) || hasRule(bridgeText, name) || hasRule(palette, name) || hasRule(spacing, name) || hasRule(type, name) || hasRule(arrangement, name)) continue;
             unknown.push(`${name} at line ${html.slice(0, match.index).split('\n').length}`);
         }
     }
@@ -828,6 +831,159 @@ test('the type the markup spelled out is the app\'s own scale, written down once
     // And a name of the app's own must not be one Bootstrap also defines: its own
     // type utilities are !important at the same weight, so which of the two won
     // would come down to nothing a reader could see.
+    const escaped = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const clashes = [...seen].filter(name => new RegExp(`\\.${escaped(name)}(?![\\w-])`).test(vendor.toString('utf8')));
+    assert.deepEqual(clashes, [], 'Bootstrap defines a class of the same name, at the same weight');
+});
+
+test('the arrangement the markup repeated is the app\'s own scale, written down once', () => {
+    assert.ok(arrangementStart > 0, 'the arrangement scale should be in src/styles.css');
+    assert.ok(arrangementStart > styles.lastIndexOf('@media'),
+        'the scale should come after every media query: nothing of the same weight may follow it');
+
+    // One rule per property and value, each of them carried by the markup, and each
+    // saying what its name says: `.w-16px` is `width: 16px`, `.max-h-80vh` is
+    // `max-height: 80vh`, `.rounded-3px` is `border-radius: 3px`, `.flex-1` is
+    // `flex: 1`, `.grid-cols-1fr-1fr` is `grid-template-columns: 1fr 1fr`. A value's
+    // dot and its spaces are dashes, since neither can be in a class name, and a
+    // length the markup wrote as a bare `0` is written with its unit, as the spacing
+    // scale writes it. Every class reads the token named for the class itself.
+    const BY_PREFIX = [
+        { property: 'max-width', prefix: 'max-w' },
+        { property: 'max-height', prefix: 'max-h' },
+        { property: 'min-width', prefix: 'min-w' },
+        { property: 'min-height', prefix: 'min-h' },
+        { property: 'grid-template-columns', prefix: 'grid-cols' },
+        { property: 'border-radius', prefix: 'rounded' },
+        { property: 'text-overflow', prefix: 'text-overflow' },
+        { property: 'align-items', prefix: 'align-items' },
+        { property: 'transition', prefix: 'transition' },
+        { property: 'resize', prefix: 'resize' },
+        { property: 'opacity', prefix: 'opacity' },
+        { property: 'width', prefix: 'w' },
+        { property: 'height', prefix: 'h' },
+        { property: 'right', prefix: 'right' },
+        { property: 'bottom', prefix: 'bottom' },
+        { property: 'left', prefix: 'left' },
+        { property: 'top', prefix: 'top' },
+        { property: 'flex', prefix: 'flex' }
+    ].sort((a, b) => b.prefix.length - a.prefix.length);
+
+    const SHAPE = /\.([a-z][a-z0-9-]*) \{ ([a-z-]+): var\((--[a-z0-9-]+)\) !important; \}/g;
+    const rules = [...arrangement.matchAll(SHAPE)];
+    assert.ok(rules.length > 30, 'the scale should name every arrangement value the markup repeats');
+
+    const carried = new Map();
+    for (const match of html.matchAll(/\sclass="([^"]*)"/g)) {
+        for (const name of match[1].split(/\s+/)) if (name) carried.set(name, (carried.get(name) || 0) + 1);
+    }
+    const tokens = new Map([...arrangement.matchAll(/^\s+(--[a-z0-9-]+): ([^;]+);$/gm)].map(match => [match[1], match[2]]));
+    const seen = new Set();
+    for (const [, name, property, token] of rules) {
+        assert.ok(!seen.has(name), `.${name} is declared twice`);
+        seen.add(name);
+        assert.ok(carried.has(name), `.${name} belongs to no element in the markup`);
+        const named = BY_PREFIX.find(candidate => name.startsWith(`${candidate.prefix}-`));
+        assert.ok(named, `.${name} does not name one of the properties this scale holds`);
+        assert.equal(property, named.property, `.${name} should set ${named.property}`);
+        assert.equal(token, `--${name}`, `.${name} should read the token named for the class itself`);
+        const value = tokens.get(token);
+        assert.ok(value !== undefined, `.${name} reads ${token}, which the scale does not define`);
+        assert.equal(name, `${named.prefix}-${value.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '')}`,
+            `.${name} should name the value it holds, ${value}`);
+    }
+
+    // Every rule of the section has that shape, and one token belongs to each: a
+    // class, its property, a token for its value and the weight of the declaration
+    // it took the place of. A rule that lost any of that would not be read above, so
+    // this is what sees it.
+    const declared = [...arrangement.matchAll(/^\.([a-z][a-z0-9-]*) \{/gm)].map(match => match[1]);
+    assert.equal(declared.length, rules.length,
+        'every rule in the scale should read a token and carry the weight of what it replaced');
+    assert.equal(tokens.size, rules.length, 'the scale should hold one token per class and no other');
+
+    // A value one element writes is a decision about that element, and only a value
+    // two or more write the same way is worth a name.
+    const lonely = [...seen].filter(name => carried.get(name) < 2);
+    assert.deepEqual(lonely, [], 'these classes name a value only one element sets');
+
+    // And every arrangement declaration a decision is still free to make stays in a
+    // style attribute. What is left is the twelve `display` values the app writes at
+    // runtime, the twelve values no class name of the app's own can be spelled out
+    // of, and thirty-eight values exactly one element writes — a number one element
+    // chose is a decision about that element rather than a step of a scale. Naming
+    // all of them means a new one cannot appear without this failing.
+    const PROPERTY = /^(flex|display|width|height|max-width|max-height|min-width|min-height|opacity|left|right|top|bottom|border-radius|grid-template-columns|transition|text-overflow|resize|align-items)\s*:/;
+    // A percentage in a class name would need a unit the app has never written, and
+    // `align-items: start` is a name Bootstrap owns for a different value.
+    const UNNAMEABLE = /%|^start$/;
+    const left = [], runtime = [], unnameable = [];
+    for (const match of html.matchAll(/\sstyle="([^"]*)"/g)) {
+        const tag = enclosingTag(match.index);
+        if (/\s:style=/.test(tag)) continue;
+        const written = /\sx-(show|cloak|if|transition)/.test(tag) || /\sid="loadingScreen"/.test(tag);
+        for (const declaration of match[1].split(';').map(text => text.trim()).filter(Boolean)) {
+            if (!PROPERTY.test(declaration)) continue;
+            const clean = declaration.replace(/\s+/g, ' ').replace(/\s*:\s*/, ':');
+            const [, property, value] = /^([a-z-]+):(.*)$/.exec(clean);
+            left.push(clean);
+            if (property === 'display') {
+                assert.ok(written, `${clean} is on an element the app does not show and hide itself`);
+                runtime.push(clean);
+            } else if (UNNAMEABLE.test(value)) unnameable.push(clean);
+        }
+    }
+    assert.deepEqual(left.sort(), [
+        'align-items:start', 'align-items:start', 'align-items:start',
+        'border-radius:18px', 'border-radius:2px', 'border-radius:5px',
+        'bottom:0', 'bottom:100%', 'bottom:100%', 'bottom:100%',
+        'display:block', 'display:block', 'display:flex', 'display:flex', 'display:flex',
+        'display:flex', 'display:flex', 'display:flex', 'display:flex', 'display:flex',
+        'display:flex', 'display:grid',
+        'grid-template-columns:380px 1fr',
+        'height:100%', 'height:200px', 'height:28px', 'height:4px', 'height:70px',
+        'left:80px', 'left:8px',
+        'max-height:350px', 'max-height:360px', 'max-height:500px', 'max-height:85vh',
+        'max-height:90vh', 'max-height:calc(80vh - 100px)',
+        'max-width:1100px', 'max-width:240px', 'max-width:700px', 'max-width:800px', 'max-width:900px',
+        'min-height:0', 'min-height:100vh', 'min-height:24px', 'min-width:200px',
+        'opacity:0', 'resize:none', 'right:20px',
+        'top:100%', 'top:100%', 'top:20px', 'top:45px', 'top:8px',
+        'transition:opacity 0.5s ease-out', 'transition:transform 0.2s ease', 'transition:width 0.3s ease-out',
+        'width:0%', 'width:220px', 'width:52px', 'width:600px', 'width:90%', 'width:min(760px, 100%)'
+    ], 'these arrangement declarations are still written in a style attribute');
+
+    // The twelve `display` values are the ones the app writes itself: Alpine shows
+    // and hides eleven of these elements, and the loading screen is hidden by
+    // JavaScript. A class of the app's own carries !important and would beat that
+    // write, so these elements would never go away.
+    assert.equal(runtime.length, 12, 'the app writes these twelve itself, so they cannot be a class');
+
+    // The values no name of the app's own says: a percentage, or `start`, which
+    // Bootstrap spells `flex-start` for a different meaning than the app's.
+    assert.deepEqual(unnameable.sort(), [
+        'align-items:start', 'align-items:start', 'align-items:start',
+        'bottom:100%', 'bottom:100%', 'bottom:100%',
+        'height:100%', 'top:100%', 'top:100%',
+        'width:0%', 'width:90%', 'width:min(760px, 100%)'
+    ], 'no class name of the app\'s own says these values');
+
+    // What is left over appears once in the whole markup, and a value two elements
+    // write the same way should have a class rather than two attributes.
+    assert.equal(left.length - runtime.length - unnameable.length, 38,
+        'only a value one element writes should be left in an attribute');
+
+    // The eight `display: none` the markup wrote are Bootstrap's own `.d-none`,
+    // which says it in the same words and carries the weight the inline declaration
+    // had. The rule is Bootstrap's to keep, so the app does not write it again.
+    assert.equal([...html.matchAll(/display\s*:\s*none/g)].length, 0,
+        'no element should still write display: none in its attribute');
+    assert.equal(carried.get('d-none'), 8, 'the eight hidden file inputs should carry .d-none');
+    assert.ok(/\.d-none(?![\w-])/.test(vendor.toString('utf8')), 'the vendored build should define .d-none');
+
+    // And a name of the app's own must not be one Bootstrap also defines: its own
+    // utilities for these properties are !important at the same weight, so which of
+    // the two won would come down to nothing a reader could see.
     const escaped = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const clashes = [...seen].filter(name => new RegExp(`\\.${escaped(name)}(?![\\w-])`).test(vendor.toString('utf8')));
     assert.deepEqual(clashes, [], 'Bootstrap defines a class of the same name, at the same weight');

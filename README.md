@@ -654,6 +654,50 @@ fifth token-valued paint declaration, the row that writes its own ground losing 
 class renamed, one wrapper losing the class, and the border back in a wrapper's attribute —
 and each was caught by the assertion meant to catch it.
 
+What is left in an attribute after that is the numbers. The layout went to Bootstrap's own
+utilities, which say `display: flex`, `justify-content: space-between` and `align-items: center`
+in the same words, but its sizes are rem steps — `w-25` is a quarter, `rounded-3` is 0.3rem —
+and the app measures in px, so a measure or a place the markup repeats is a class of the app's
+own: `.w-16px` is `width: 16px`, `.max-h-200px` is `max-height: 200px`, `.rounded-3px` is
+`border-radius: 3px`, `.grid-cols-1fr-1fr` is `grid-template-columns: 1fr 1fr`. A value's
+spaces and its dot are dashes, since neither can be in a class name, and a length the markup
+wrote as a bare `0` is written with its unit, as the spacing scale writes it. Each class reads
+a token named for the class itself, and every rule carries `!important` for the same reason
+the other scales' do.
+
+Only a value two or more elements wrote the same way earned a name: 34 classes over 139
+declarations, and `flex: 1` alone is thirty of them. A number one element chose is a decision
+about that element rather than a step of a scale, so 38 of them stay in their own attributes.
+So do the values no class name can be spelled out of — a percentage, and `min(760px, 100%)` —
+and `align-items: start`, which Bootstrap spells `flex-start` for a different meaning than the
+app's.
+
+`display` is the one arrangement the app writes at runtime. Alpine shows and hides eleven of
+these elements by writing `display` to the attribute, and the loading screen is hidden the same
+way from JavaScript. A class of the app's own carries `!important` and would beat that write,
+so all twelve stay where they are. The eight hidden file inputs, which the app only ever
+clicks, gave theirs up to Bootstrap's own `.d-none`, which says `display: none` in the same
+words.
+
+Verified the way the type pass was: the whole document, hidden parts included, computed before
+and after through sixteen screens at desk width and again at phone width, in both themes —
+19,901 element slots for each of the four combinations, each element compared on its measures,
+its places, its dimming, its corners, its grid and its transition as well as on the
+arrangement, type and colours the earlier stages moved. No difference anywhere, and all 24
+screenshots are identical to the pixel. Two checks ran before the pass was applied. One walked
+every element carrying a Bootstrap utility for a property its attribute also set — Bootstrap's
+utilities are `!important`, so the attribute already lost to one, and a class of the app's own,
+at the same weight and later in the stylesheet, would win instead and change the element's
+size — and found none. The other read every element's value out of the attribute it used to
+carry and out of the classes it carries now, over all 237 declarations: no difference, and no
+class in the scale belongs to no element. The guards this stage adds were broken twelve ways —
+a class no element carries, a token that disagrees with its name, a class setting the other
+property, a dropped `!important`, a class reading a token the scale does not define, a token
+removed, a length whose unit was dropped, a hidden file input losing `.d-none`,
+`display: none` back in an attribute, a class in the markup that no stylesheet defines, a
+declaration still written in an attribute changed, and a class a second element stopped
+carrying — and each was caught by the assertion meant to catch it.
+
 ### Interface motion
 
 Side panels slide, modals fade in, list rows arrive in a short stagger, a step's status line
