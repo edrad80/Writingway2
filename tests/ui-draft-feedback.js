@@ -135,6 +135,7 @@ run(async page => {
         });
         await db.chapters.update(chapterId, {
             fields: { Beats: 'Open on the bell ringing\nShe counts the accounts twice' },
+            facts: '23:44 the bell rang\ntwelve accounts counted',
             modified: new Date()
         });
         await window.__test.getApp().loadChapters();
@@ -188,6 +189,12 @@ run(async page => {
     assert.ok(sent.includes('THE STORY BIBLE'), 'the draft is read against the story bible');
     assert.ok(sent.includes('CAST:\n- Sable Marr — A harbour pilot who cannot swim.'),
         'so a note is about this story\'s own people');
+    // A note about continuity is about a number that does not add up, and the
+    // numbers a chapter has settled are on its own record rather than in the prose
+    // of the scene being read.
+    assert.ok(sent.includes('WHAT THIS CHAPTER HAS ALREADY SETTLED (') &&
+        sent.includes('- 23:44 the bell rang') && sent.includes('- twelve accounts counted'),
+        'and against the times and counts the chapter has already settled');
     assert.ok(sent.includes('THE CHAPTER BEING WRITTEN ("First chapter")'),
         'and against the plan of the chapter the scene belongs to');
     assert.ok(sent.includes('\nOpen on the bell ringing\nShe counts the accounts twice'),

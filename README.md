@@ -77,6 +77,9 @@ It gives you:
 - Story bible generation
   Each part of the story can be built from the part above it: the braindump and genre make the synopsis, the synopsis makes the cast and the world, and all of it makes the outline. Generated characters and worldbuilding arrive as Compendium entries, the outline as chapters with one scene per beat, and nothing already written is deleted. The bible then rides with the writing: the cast, the world and the chapter's own plan go out with every passage — in the block the app sends, or through the prompt's own `{{ }}` names — with every set of scenes a chapter is planned into, every rewrite and every read of a draft, and the cast and the world go with every workshop chat message.
 
+- One set of numbers per chapter
+  A chapter draft reads the times, days, counts and distances its prose has already given back out of each scene as it lands, keeps them on the chapter, and sends them with every scene written after it — and with a rewrite of a passage and a read of a draft — so the chapter keeps one set of numbers instead of inventing a new one every scene. **Settled facts** in the chapter panel shows the list and takes corrections.
+
 - Built-in local GGUF setup flow
   If Writingway detects a `.gguf` file in `models/` but no llama.cpp server, it can offer an in-app setup wizard to install llama.cpp for you.
 
@@ -234,7 +237,8 @@ Features can each use their own provider and model instead of the default:
 - **Scene planning** — planning the scenes a chapter is written as
 - **Workshop chat** — replies in the workshop chat
 - **Draft feedback** — notes on a scene or chapter against a checklist
-- **Summaries** — scene and chapter summaries
+- **Summaries** — scene and chapter summaries, and the reading of what a chapter has settled as it is
+  drafted
 
 Each feature also asks at the temperature it recommends, and one of them asks for something more:
 **Scene planning** is asked for the answer without the model's thinking first, because its answer is a
@@ -489,6 +493,11 @@ writing rather than waiting to be mentioned:
 - **The workshop chat** carries the cast and the world with every message, as the story details
   already did. The chapter's plan is left out here: a plan is there to be written to, and a chat is a
   conversation rather than a passage.
+- **The facts a chapter has already settled** — its times, days, counts and distances — ride with
+  every scene written after them, and with a rewrite of a passage and a read of a draft. They are not
+  part of the bible, and they are its own block rather than one of these: they are read out of the
+  chapter's own prose as it is written. See [The facts a chapter has already
+  settled](#the-facts-a-chapter-has-already-settled).
 
 The lines are the entries' own summaries rather than their whole sheets: the detail stays behind the
 mentions and the Context Panel, which put a full entry in a prompt on demand. One line is cut at 240
@@ -806,6 +815,20 @@ stopped with **Cancel** at any point: the scenes already written stay, the chapt
 had reached, and the scene in flight is left empty rather than half-written. The chapter draft has its
 own provider and model, under **Chapter draft** in **AI Configuration → Model per feature**.
 
+A number is what a draft gets wrong most easily, because the model has to invent it and then do
+arithmetic with its own invention: the hour a meeting ran, the count of the accounts, the length of a
+walk to the harbour. So what a chapter has already settled is read back out of each scene as the draft
+lands it — one fact a line, with the times, days, counts, distances and durations the prose has given —
+and kept on the chapter, and every scene written after it is sent them under `WHAT THIS CHAPTER HAS
+ALREADY SETTLED (these are on the page, so a second number beside them would contradict it)`. A scene
+written into a chapter that was part-written by hand reads what is already on its page first, so it
+keeps to the prose that was there before the draft started. The reading goes out with the provider and
+model set for **Summaries**, since it is the same kind of pass over prose, and the same list rides with
+a rewrite of a passage and with a read of a draft. The writer reads and corrects it from **Settled
+facts** in the chapter panel, beside the Draft button: what a model read out of a passage is a
+proposal, and the writer's own list is what the next scene is written to. See [The facts a chapter has
+already settled](#the-facts-a-chapter-has-already-settled).
+
 An answer the model stopped short of its own end is kept rather than thrown away, and the scene it
 landed in is marked: the strip shows *stopped short* beside that scene's length, the line under the
 button names the scenes that stopped short, and **Generate Chapter** writes them again rather than
@@ -845,7 +868,56 @@ scenes the strip shows whole, and `tests/unit-chapter-draft.js` and `tests/ui-ch
 plan of a chapter draft, the prompts it sends, the scene-by-scene write, the chapter's own text
 filling as each scene lands, the room each scene is given at each setting of the dial and the rooms a
 scene that runs out of it is written in again, the scene a stopped-short answer is kept in, the mark
-that goes with it and the way it is written again from, and why the strip says a scene stopped short.
+that goes with it and the way it is written again from, why the strip says a scene stopped short, and
+the facts each scene settles as it lands, the scene written to the facts of the one before it, and the
+writer correcting the list.
+
+## The facts a chapter has already settled
+
+A chapter is written one scene at a time, and a model has no memory of the scene before it beyond the
+prose it is shown. So a time, a day, a count or a distance in a late scene is invented rather than
+looked up, and the invention is usually a second number beside one the chapter has already given: a
+deadline that has passed, a bell that rings twice in one night, a walk that took four minutes and then
+twenty. The prose that has been written is the only place that says which number is true, so the app
+reads those numbers back out of it as the chapter is drafted and keeps them with the chapter.
+
+**What is kept.** Times of day, days and dates, counts, quantities, distances, durations, ages, and any
+name or label a number hangs off, one fact to a line, in the passage's own words: `23:44 the bell rang`,
+`twelve accounts counted`, `the walk to the harbour takes twenty minutes`. Only what a passage gives is
+kept, and only the numbers it gives: an hour the prose left open is left open, and the reading is asked
+for no commentary on the writing. A fact already on the list is not kept twice, and the list has a
+ceiling, since it rides with every later scene. The list lives on the chapter's own record, so it
+belongs to the chapter rather than to the browser, travels with a project backup, and is there when the
+chapter is opened again.
+
+**How it is read.** Each scene the draft writes is read back through the **Summaries** feature — the
+same kind of pass over prose as a summary, with its own provider and model under **Summaries** in **AI
+Configuration → Model per feature** — and what it settles is added to what the chapter already knew. A
+chapter that was part-written by hand has its prose read once before the draft starts, so the first
+scene the draft writes already keeps to what is on that chapter's page. Themes, character and imagery
+are not read: what a chapter settled in those is in the bible, and this list is the numbers.
+
+**Where it goes.** Every scene the draft writes after it carries the block `WHAT THIS CHAPTER HAS
+ALREADY SETTLED (these are on the page, so a second number beside them would contradict it)`, with the
+facts under it, as the last reference material before the prompt's own request to write. It is not given
+up to fit a prompt budget, the way the previous scenes, the compendium references and the chapter so far
+can be: it is small, and it is what stops the chapter contradicting itself. A rewrite of a passage is
+sent it too, after the story bible and ahead of the instruction, and a read of a draft carries it as
+context before the prose, so a note about continuity is about the numbers the chapter really has rather
+than about what the scene in front of it alone implies.
+
+**What the writer can do with it.** **Settled facts** in the chapter panel — beside **Generate Chapter**,
+with the count of what the chapter holds on the button — opens the list, one fact a line, ready to be
+corrected. The writer's own list is what the next scene is written to, and an entirely empty list sends
+nothing at all. A reading that fails, or that comes back with no facts in it, leaves the list as it was:
+nothing is lost by a model that will not answer.
+
+`tests/unit-settled-facts.js` covers the reading, the facts read back out of an answer, what a chapter
+keeps and the block the later scenes carry; `tests/ui-chapter-draft.js` covers a draft whose scenes
+settle facts as they land, the scene written to the facts of the one before it, and the writer
+correcting the list; `tests/gen-buildPrompt.js` covers where the block goes in a prompt and that it is
+not given up to fit a budget; and `tests/ui-rewrite.js` and `tests/ui-draft-feedback.js` cover a rewrite
+and a read of a draft being sent the chapter's facts.
 
 ## Rewriting a selection
 
@@ -872,7 +944,10 @@ own length, so a page-long selection comes back complete rather than cut off.
 
 A rewrite goes out with the story bible ahead of the instruction: the cast, the world and the plan of
 the chapter the passage sits in. A passage cut down or shown rather than told then keeps the names and
-facts the story has settled, and still serves the plan the chapter was given. A project with no cast,
+facts the story has settled, and still serves the plan the chapter was given. The facts the chapter's
+own prose has already settled follow the bible, so a passage rewritten to be tighter keeps the hours,
+days and counts that are already on the page (see [The facts a chapter has already
+settled](#the-facts-a-chapter-has-already-settled)). A project with no cast,
 no world and no chapter plan sends the instruction alone.
 
 The answer is offered before it is accepted. **Show what changed** marks the words the model dropped
@@ -889,7 +964,7 @@ custom instruction the writer had chosen are theirs again once the modal closes.
 
 `tests/unit-editor.js` covers the styles, the instruction each one asks for, the room a passage is
 given the bible leading the prompt and the word diff, and `tests/ui-rewrite.js` covers the modal, a
-rewrite over a real selection, the bible going out with it, the marked changes, accepting the answer,
+rewrite over a real selection, the bible and the facts the chapter has settled going out with it, the marked changes, accepting the answer,
 retrying it and the guard against a scene that changed.
 
 ## Find and replace in the open scene
@@ -999,7 +1074,7 @@ asked for.
 Every step the app asks the model for has a default instruction, and they all live in one module,
 `src/modules/instructions.js`: the scene generator prompt and the line its system half opens with, the
 point-of-view
-mechanisms, the scene and chapter summaries, the scene
+mechanisms, the scene and chapter summaries, the reading of what a chapter has settled, the scene
 plan, the workshop chat prompt, the draft feedback prompt, the story bible's standing rule, and
 the rewrite styles. A feature keeps what is its own — which parts a prompt carries, the order they go
 in, how an answer is read back — and takes the words from there. The point is that the app's own voice
@@ -1017,7 +1092,8 @@ the steps run, each with a line saying what it is for. A step whose wording a sa
 (the prose prompt, the summaries, the workshop, the rewrite instruction and its styles) carries
 **Copy into my prompts**: the wording is added to the writer's own prompts, opened and ready to edit, and
 the step sends that prompt from then on. The steps the app keeps for itself — planning a chapter's
-scenes, reading a draft, the story bible, naming a conversation — are there to read, with **Copy** putting
+scenes, reading a draft, reading the facts a chapter has settled, the story bible, naming a
+conversation — are there to read, with **Copy** putting
 one on the clipboard for a writer who wants a prompt of their own in that shape. Nothing shown is a
 second copy of the wording: `src/modules/app-prompts.js` names what each step uses and reads the words
 out of `src/modules/instructions.js`, so what is listed is what is sent.
@@ -1048,6 +1124,13 @@ comfortable. **Pass** buttons take a set of them in one click (a line pass, a di
 a reader lens, and Everything), and each one can still be ticked on or off afterwards. An optional note
 says what the writer was trying for, and the read is told to judge the draft against it rather than
 flagging what the note makes deliberate.
+
+**Settled facts.** The reading that keeps a chapter's numbers straight is asked for as a list rather
+than as an answer to write: one fact a line, holding the times, days, counts, distances and durations
+the passage gives and nothing else, with no note on the writing, and nothing at all from a passage that
+settles none of them. A writer's saved summary prompt does not stand in for it, since what comes back
+is a list the app reads as facts rather than prose: it goes out with the provider and model set for
+Summaries, and the wording is listed with the app's own prompts.
 
 **Rewrite styles.** Each named style says how long its answer should run, since a rewrite that keeps its
 length when it was asked to tighten is one the writer has to do again: Tighter comes in shorter, More
@@ -1236,8 +1319,9 @@ the checklist matches it exactly.
 
 The scene on screen is read from the editor, with the writer's last sentence included; the rest of a
 chapter is read from the database. A read sends the scene's title, its point of view and tense, its
-summary, the story synopsis and the story bible — the cast, the world and the plan of the chapter the
-draft belongs to — with the draft, so a continuity note has something to lean on. An optional note,
+summary, the story synopsis, the story bible — the cast, the world and the plan of the chapter the
+draft belongs to — and the facts that chapter's own prose has already settled, with the draft, so a
+continuity note has something to lean on beyond the scene in front of it. An optional note,
 **What you were trying for here**, goes with it: the read is told the note is the writer's own words
 rather than part of the draft, and to judge the draft against it, so a deliberate choice is not flagged
 as a mistake. A draft longer than 30,000 characters is read up to that limit, and the panel says so
@@ -1263,7 +1347,8 @@ which is not always the one on screen.
 `tests/unit-draft-feedback.js` covers the prompt, the passes and what the writer's note does to a read,
 the story bible going with a read, the notes read out of a half-written answer, the prose each scope
 reads and stopping a read, and `tests/ui-draft-feedback.js` covers the panel, the streamed notes, Copy,
-the checklist, a pass setting it, the writer's note and the bible going out with the read, the two
+the checklist, a pass setting it, the writer's note, the bible and the facts the chapter has settled
+going out with the read, the two
 ways a read is stopped, the button greyed out with its reason while no scene is open, and a note
 answered with the rewrite.
 
@@ -1376,9 +1461,10 @@ What is working now:
 - A chapter linked to a row of the project's kept outline: **Link to this chapter's outline** and **Link to the preceding chapter's outline** beside the full list of rows in the chapter's Options dialog, where the list is the rows the project really holds and never a row read off a chapter, the row's fields and beats giving the chapter its plan, a chapter with no scenes taking the row's beats as its scenes, **Load an outline sheet** keeping a sheet's rows alone for that linking, and an outline import that finds the chapter by its link after it has been renamed
 - Opening a chapter from its name in the sidebar: the chapter's scenes and its own text with no scene open, the open scene's editor in place of the chapter's text, so the same prose is never in two boxes at once, and the same name clicked again folding the strip of scenes away and leaving the chapter's text at full height
 - A chapter draft: the chapter's prose written from its scenes, one scene at a time, sized by the outline's length reminder, and gathered into the chapter's own text as each scene lands, with **Room per scene** raising what each scene of the next draft is asked for without changing what the chapter's reminder says the chapter comes to, a scene that runs out of its room written again with twice as much before the draft moves on, and a scene the app has nothing more to give marked with why it stopped short (*out of room* or plain *stopped short*)
+- The facts a chapter has already settled: the times, days, counts, distances and durations its prose has given, read out of each scene as the draft lands it, kept on the chapter, sent with every scene written after it and with a rewrite of a passage and a read of the draft, and shown on **Settled facts** in the chapter panel, where the writer reads and corrects the list
 - Actions that say what they are doing: each step's button names what it will do before it is pressed, its line names the key that is missing, and a click that cannot start says why in the panel rather than doing nothing
 - The scene generator is a prompt of the writer's own: it goes out word for word, with the beat, the scene so far, the synopsis, the cast, the world, the plan of the chapter it belongs to and how the story should read dropped into its `{{ }}` names, and the point of view written out as its rule above it
-- The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the scene plan, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
+- The app's own wording for every step in one module (`src/modules/instructions.js`), so the prose prompt, the summaries, the reading of what a chapter has settled, the scene plan, the workshop chat, the draft feedback and the rewrite styles can be read and changed in one place
 - The same wording read inside the app: **Manage Prompts → The app's own prompts** lists every step's system message and prompt in the order the steps run, with **Copy into my prompts** where a prompt of the writer's can replace it and **Copy** to the clipboard where the app keeps the step
 - A prompt built in the order a provider can cache it: what every request of a step shares first, the scene's own material last, and the end of that shared head marked for Anthropic's cache, with a request of a chapter drafted scene by scene reading its head back rather than being sent it again
 - Buttons that cannot run look it: a step's button is greyed out while the click would do nothing, and its tooltip says what is missing rather than leaving the click silent

@@ -158,7 +158,8 @@ run(async page => {
         'the prompt panel is closed with it');
 
     // A rewrite keeps to the story: a character on file and the plan of the chapter
-    // the passage sits in both lead the prompt, ahead of the instruction.
+    // the passage sits in both lead the prompt, ahead of the instruction, and the
+    // facts the chapter has already settled follow them.
     await page.evaluate(async ({ projectId, chapterId }) => {
         await db.compendium.add({
             id: 'rewrite-sable-marr', projectId, category: 'characters', title: 'Sable Marr',
@@ -166,6 +167,7 @@ run(async page => {
         });
         await db.chapters.update(chapterId, {
             fields: { Beats: 'Open on the bell ringing\nShe counts the accounts twice' },
+            facts: '23:44 the bell rang\ntwelve accounts counted',
             modified: new Date()
         });
         await window.__test.getApp().loadChapters();
@@ -184,6 +186,9 @@ run(async page => {
         'and the plan of the chapter the passage sits in');
     assert.ok(withBible.includes('Open on the bell ringing\nShe counts the accounts twice'),
         'with the chapter\'s plan carried as the writer wrote it');
+    assert.ok(withBible.includes('WHAT THIS CHAPTER HAS ALREADY SETTLED (') &&
+        withBible.includes('- 23:44 the bell rang'),
+        'and the times and counts the chapter\'s own prose has settled');
     assert.ok(withBible.indexOf('THE STORY BIBLE') < withBible.indexOf('ORIGINAL TEXT:'),
         'so the passage still comes last');
 
@@ -196,6 +201,8 @@ run(async page => {
         `the rewrite is sent with the bible, saw:\n${sentWithBible.slice(0, 200)}`);
     assert.ok(sentWithBible.includes('Rewrite the passage to show rather than tell'),
         'the instruction is still the one the style asks for');
+    assert.ok(sentWithBible.includes('- twelve accounts counted'),
+        'and the facts the chapter settled are sent with it');
     assert.ok(sentWithBible.endsWith('ORIGINAL TEXT:\nRain fell,\n\nREWRITTEN TEXT:'),
         'and the selected passage is the last thing in it');
     await modalButton(page, 'Discard').click();

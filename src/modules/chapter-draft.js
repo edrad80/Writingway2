@@ -14,6 +14,12 @@
 // as much, since the room is the app's to give and the writer asked for the
 // chapter rather than for one scene of it. A scene that runs out of every room
 // the app gives it is left for the writer, with the reason kept on the scene.
+//
+// Every scene also carries the facts the chapter has already settled — its
+// times, days, counts and distances — and what the scene it writes goes on to
+// settle is read back and kept for the scenes after it, so a draft keeps one set
+// of numbers rather than inventing a new one every scene. See
+// src/modules/settled-facts.js.
 (function () {
     // The outline sheet owns the length reminder the draft sizes its scenes by.
     // Taken at load: it never changes once the page has loaded, and this module
@@ -152,6 +158,32 @@
         return textSoFar.length <= SO_FAR_LIMIT ? textSoFar : textSoFar.slice(textSoFar.length - SO_FAR_LIMIT);
     }
 
+    // The facts the chapter has already settled — its times, days, counts and
+    // distances — as a prompt carries them. Every scene of the chapter is written
+    // with them, so it keeps to the numbers that are already on the page rather
+    // than inventing a second set beside them. See src/modules/settled-facts.js.
+    function factsOf(app, chapter) {
+        if (!window.SettledFacts || typeof window.SettledFacts.factsOf !== 'function') return '';
+        try {
+            return window.SettledFacts.factsOf(app, chapter);
+        } catch (error) {
+            return '';
+        }
+    }
+
+    // What the scene just written has settled for good, read back out of its prose
+    // and kept on the chapter, so the scenes after it keep to it. A reading that
+    // fails costs the chapter nothing it did not already have.
+    async function settle(app, chapter, prose, signal) {
+        if (!window.SettledFacts || typeof window.SettledFacts.read !== 'function') return;
+        try {
+            await window.SettledFacts.read(app, chapter, prose, { signal });
+        } catch (error) {
+            if (signal && signal.aborted) throw error;
+            console.warn('Could not read what the scene settled:', error);
+        }
+    }
+
     // Enough output tokens for a scene's worth of prose. Two tokens a word is
     // room to work in rather than a measurement: prose runs about 1.4, and the
     // rest is the model's own margin.
@@ -258,6 +290,9 @@
             .map(entry => entry.text.trim()).filter(Boolean).join('\n\n');
         return window.Generation.buildBeatPrompt(app, beatOf(entries[at].scene), '', false, {
             chapterSoFar: soFar(before),
+            // The facts the chapter has already settled, which this scene has to
+            // keep to. See src/modules/settled-facts.js.
+            settledFacts: factsOf(app, chapter),
             // The chapter draft is its own feature, with its own provider and
             // model, so its prompts follow that model's window.
             task: 'drafting',
@@ -329,6 +364,21 @@
                 ? options.fields
                 : (chapter.fields || {});
 
+            // A chapter part-written by hand holds facts this draft has not read
+            // yet, and the first scene it writes has to keep to them: they are read
+            // from the prose the draft is leaving alone, once, before it starts.
+            // A chapter it has already drafted holds them, and they ride with every
+            // scene from here (see factsOf above).
+            if (window.SettledFacts && !text(chapter.facts)) {
+                const held = entries.filter(entry => entry.text.trim() && !entry.scene.stoppedShort)
+                    .map(entry => text(entry.text)).join('\n\n');
+                if (held) {
+                    setStatus(app, `Reading what "${title}" has settled…`);
+                    await settle(app, chapter, held, signal);
+                    signal.throwIfAborted();
+                }
+            }
+
             let written = '';
             let position = 0;
             // The scenes the model stopped short of the end of, by title, so the
@@ -379,6 +429,10 @@
                             `${wordCount(room.words)} words…`);
                     prompt = await window.Generation.buildBeatPrompt(app, beat, '', false, {
                         chapterSoFar: soFar(written),
+                        // The facts the chapter has already settled, so this scene
+                        // keeps to the times, days and counts that are on the page
+                        // rather than inventing a second set beside them.
+                        settledFacts: factsOf(app, chapter),
                         // The chapter draft is its own feature, with its own provider and
                         // model, so its prompts follow that model's window.
                         task: 'drafting',
@@ -432,6 +486,14 @@
                 // than appearing whole at the end or leaving only the last scene on
                 // the page. A draft the writer stops keeps what it got this far.
                 await saveChapterText(app, chapter, assembled(entries, position));
+                // What the scene has settled for good is read back out of it and
+                // kept on the chapter, so the scenes written after it keep to the
+                // same times, days and counts. A stopped draft stops reading too:
+                // the writer can read and correct the list in the chapter panel
+                // whenever they like. See src/modules/settled-facts.js.
+                setStatus(app, `Noting what scene ${done} of ${write.length} settled…`);
+                await settle(app, chapter, entry.text, signal);
+                signal.throwIfAborted();
                 const phrase = shortPhrase(because);
                 setStatus(app, stoppedShort
                     ? `Wrote scene ${done} of ${write.length} in "${title}", ` +

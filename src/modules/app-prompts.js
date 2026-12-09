@@ -2,10 +2,11 @@
 //
 // Every step the app runs has wording of its own for when the writer has saved no
 // prompt of their own: the prose prompt, the summary instructions, the rules the
-// scene planner answers by, the workshop's desk manner, the read of a draft, the
-// story bible's formats and the rewrite styles. The wording lives in
-// src/modules/instructions.js and is read from there when a step runs; this module
-// only names it, says which step it belongs to, and hands a copy of it over.
+// scene planner answers by, the reading of what a chapter has settled, the
+// workshop's desk manner, the read of a draft, the story bible's formats and the
+// rewrite styles. The wording lives in src/modules/instructions.js and is read
+// from there when a step runs; this module only names it, says which step it
+// belongs to, and hands a copy of it over.
 //
 // Two kinds of entry, which is what the writer does with one:
 //
@@ -104,6 +105,21 @@
                     text(instr.SCENES_SHAPE)
                 ].filter(Boolean).join('\n\n'),
                 partLabel: 'The rules it answers by, and the shape of its answer'
+            },
+            {
+                id: 'settled-facts',
+                name: 'The app\'s reading of what a scene settled',
+                category: '',
+                use: 'How the facts a chapter has already settled are read out of each scene as the ' +
+                    'chapter is drafted: one line per time, day, count or distance the prose gives, ' +
+                    'which the scenes written after it are then sent, so the chapter keeps one set of ' +
+                    'numbers rather than inventing a new one every scene. The app keeps this step, ' +
+                    'since what it answers is a list the app reads back rather than prose, and it ' +
+                    'goes out with the provider and model set for Summaries.',
+                system: text(instr.FACTS_SYSTEM),
+                systemLabel: 'Instruction',
+                text: text(instr.FACTS_ASK),
+                partLabel: 'Asked under it'
             },
             {
                 id: 'workshop',

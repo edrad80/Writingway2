@@ -59,6 +59,20 @@
         }
     }
 
+    // The facts the passage's chapter has already settled: its times, days, counts
+    // and distances. A rewrite has to keep to them as much as the story bible does,
+    // and a passage rewritten without them is where a number that is already on the
+    // page is easiest to lose. The block is built by src/modules/settled-facts.js.
+    function factsFor(app) {
+        try {
+            return window.SettledFacts && typeof window.SettledFacts.factsOf === 'function'
+                ? window.SettledFacts.factsOf(app)
+                : '';
+        } catch (error) {
+            return '';
+        }
+    }
+
     // A word-level diff of what the model changed, so the author can read the
     // rewrite before accepting it. Each token is a word with the whitespace that
     // follows it, so the passage can be rebuilt exactly as it was.
@@ -314,11 +328,14 @@
             app.showRewritePromptPreview = false;
             app.rewriteInProgress = false;
             // The passage is read with the story: the rewrite has to keep the
-            // names and facts the story has settled, and serve the plan of the
-            // chapter it sits in. It is read before the modal opens, so the
-            // prompt behind the "Prompt" button is the one that will be sent.
-            // See src/modules/story-bible.js.
+            // names and facts the story has settled, serve the plan of the
+            // chapter it sits in, and keep the times, days and counts that
+            // chapter's own prose has already given. It is read before the modal
+            // opens, so the prompt behind the "Prompt" button is the one that
+            // will be sent. See src/modules/story-bible.js and
+            // src/modules/settled-facts.js.
             app.rewriteBibleText = await bibleFor(app);
+            app.rewriteFactsText = factsFor(app);
             app.showRewriteModal = true;
             app.showRewriteBtn = false;
             // Have the exact prompt ready behind the "Prompt" button.
@@ -329,14 +346,17 @@
         /**
          * Build the prompt for rewriting selected text. The story bible leads it:
          * the passage is rewritten in the story's own terms, and the instruction
-         * and the passage follow it.
+         * and the passage follow it. The facts the chapter has settled follow the
+         * bible, so the passage keeps the hours and counts already on the page.
          * @param {Object} app - Alpine app instance
          * @returns {string} The rewrite prompt
          */
         buildRewritePrompt(app) {
             try {
                 const bible = String(app.rewriteBibleText || '').trim();
-                const prompt = (bible ? `${bible}\n\n` : '') + resolveRewriteInstruction(app) +
+                const facts = String(app.rewriteFactsText || '').trim();
+                const prompt = (bible ? `${bible}\n\n` : '') + (facts ? `${facts}\n\n` : '') +
+                    resolveRewriteInstruction(app) +
                     '\n\nORIGINAL TEXT:\n' + app.rewriteOriginalText + '\n\nREWRITTEN TEXT:';
                 app.rewritePromptPreview = prompt;
                 return prompt;

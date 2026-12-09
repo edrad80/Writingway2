@@ -9,6 +9,7 @@ const DRAFT = '.summary-panel .chapter-draft-button';
 const CANCEL = '.summary-panel .chapter-draft-cancel';
 const HINT = '.summary-panel .sheet-field-draft .sheet-field-hint';
 const STATUS = '.summary-panel .chapter-draft-status';
+const FACTS = '.summary-panel .settled-facts-open';
 
 const BEATS = ['Open on the bell ringing', 'She counts the accounts twice', 'The tide turns at midnight'];
 
@@ -24,9 +25,17 @@ const statusText = async page => (await page.locator(STATUS).textContent()).trim
 // (an answer cut off by the clock of whatever was carrying it). Every such answer
 // is cut while window.__cutOnce is false, and only the first one for a beat while
 // it is true, so a scene the app writes again can be made to finish.
+// A reading of what a scene settled is asked for through the Summaries feature as
+// the draft runs; those calls are kept in their own lists, so every prompt and
+// call below is the scene generator's own.
 const stubDraft = page => page.evaluate(() => {
     window.__prompts = [];
     window.__calls = [];
+    // The reading of what a scene settled goes out through the Summaries feature
+    // while the draft runs, so it is kept apart from the drafting calls: the
+    // prompts and the calls below are the scene generator's own.
+    window.__factPrompts = [];
+    window.__factCalls = [];
     window.__hang = false;
     window.__gate = false;
     window.__release = null;
@@ -35,7 +44,23 @@ const stubDraft = page => page.evaluate(() => {
     window.__cutOnce = false;
     window.__cutCount = 0;
     window.Generation.streamGeneration = async (prompt, emit, app, options = {}) => {
-        const user = prompt.messages.find(message => message.role === 'user').content;
+        // A draft's prompt is the object buildBeatPrompt returns; a reading of
+        // what a scene settled is asked for as messages, in the shape a summary
+        // is. Both are read here as the messages that go out.
+        const messages = Array.isArray(prompt) ? prompt : (prompt.messages || []);
+        const user = messages.find(message => message.role === 'user').content;
+        // A reading of what a passage settled: the facts the passage gives, one
+        // per line, in the shape the app reads them back in.
+        if (options.task === 'summary') {
+            window.__factPrompts.push(user);
+            window.__factCalls.push({ task: options.task, maxTokens: options.maxTokens });
+            const settled = [];
+            if (user.includes('bell ringing')) settled.push('23:44 the bell rang');
+            if (user.includes('counts the accounts')) settled.push('twelve accounts counted');
+            const answer = settled.join('\n');
+            for (const piece of answer.match(/[\s\S]{1,16}/g) || []) emit(piece);
+            return { text: answer, truncated: false, stoppedBecause: '' };
+        }
         window.__prompts.push(user);
         window.__calls.push({ task: options.task, maxTokens: options.maxTokens });
         if (window.__gate) {
@@ -62,6 +87,11 @@ const stubDraft = page => page.evaluate(() => {
 
 const prompts = page => page.evaluate(() => window.__prompts.map(user => user));
 const calls = page => page.evaluate(() => window.__calls.map(call => call));
+const factCalls = page => page.evaluate(() => window.__factCalls.map(call => call));
+const factPrompts = page => page.evaluate(() => window.__factPrompts.map(user => user));
+// What the chapter has settled, as its record holds it.
+const factsOf = (page, chapterId) => page.evaluate(id => db.chapters.get(id)
+    .then(row => String((row && row.facts) || '').split('\n').filter(Boolean)), chapterId);
 
 // The chapter's scenes, with the prose each one holds.
 const scenesOf = (page, projectId, chapterId) => page.evaluate(async ({ projectId, chapterId }) => {
@@ -192,6 +222,58 @@ run(async page => {
         'a chapter draft is its own feature in AI settings');
     assert.deepEqual([...new Set((await calls(page)).map(call => call.maxTokens))], [1000],
         'and asks for room for a scene rather than the next paragraph');
+
+    // What each scene settled is read back out of its prose and kept on the
+    // chapter, and the scenes written after it are sent it: a draft invents a
+    // number when nothing says which one is true, and the prose that has already
+    // been written is the only place that does. The reading goes out through the
+    // Summaries feature, since it is the same kind of pass over the prose, and the
+    // prose the chapter already held is read first, so a scene written into a
+    // part-written chapter keeps to what is already on its page.
+    assert.deepEqual(await factsOf(page, chapter.id), ['23:44 the bell rang', 'twelve accounts counted'],
+        'the times and counts the scenes gave are kept on the chapter');
+    assert.equal((await factCalls(page)).length, 5,
+        'the prose the chapter already held, then each scene the draft wrote');
+    assert.deepEqual([...new Set((await factCalls(page)).map(call => call.task))], ['summary'],
+        'a reading is asked for through the Summaries feature');
+    assert.ok((await factPrompts(page))[0].includes('Manuscript.'),
+        'and the first reading is of the prose the chapter already had');
+    assert.ok(!asked[1].includes('WHAT THIS CHAPTER HAS ALREADY SETTLED'),
+        'a scene is not sent facts that have not been settled yet');
+    assert.ok(asked[2].includes('WHAT THIS CHAPTER HAS ALREADY SETTLED (') &&
+        asked[2].includes('- 23:44 the bell rang'),
+        'the scene written after that time is sent it, to keep to');
+    assert.ok(asked[3].includes('- twelve accounts counted'),
+        'and the scene after that is sent both of them');
+
+    // The writer reads the list and corrects it: what a model read out of a
+    // passage is a proposal, and the writer's own list is what the next scene is
+    // written to.
+    assert.equal(await page.locator(FACTS).textContent(), 'Settled facts (2)');
+    await page.locator(FACTS).click();
+    await page.waitForSelector('.settled-facts-modal');
+    assert.equal(await page.locator('.settled-facts-input').inputValue(),
+        '23:44 the bell rang\ntwelve accounts counted',
+        'the box holds the facts the chapter has settled, one per line');
+    await page.locator('.settled-facts-input').fill('23:41 the bell rang\ntwelve accounts counted');
+    await page.locator('.settled-facts-keep').click();
+    await page.waitForFunction(() => !!window.__test.getApp().settledFactsStatus);
+    assert.deepEqual(await factsOf(page, chapter.id), ['23:41 the bell rang', 'twelve accounts counted'],
+        'keeping the writer\'s own list is what the chapter holds');
+    assert.equal(await page.locator(FACTS).textContent(), 'Settled facts (2)');
+    const corrected = await page.evaluate(async () => {
+        const app = window.__test.getApp();
+        const chapter = app.summaryChapter();
+        const scene = (app.scenes || []).find(row => row.chapterId === chapter.id &&
+            row.title === 'The tide turns at midnight');
+        const prompt = await window.ChapterDraft.promptForScene(app, chapter, scene.id, app.chapterOutlineFields);
+        return prompt.asString();
+    });
+    assert.ok(corrected.includes('- 23:41 the bell rang'),
+        'the next scene is written to the corrected time');
+    assert.ok(!corrected.includes('23:44'), 'and not to the one it replaced');
+    await page.locator('.settled-facts-modal .modal-header button').click();
+    await page.waitForFunction(() => window.__test.getApp().showSettledFacts === false);
 
     // With every scene written, there is nothing left to draft: the same button,
     // disabled, with the reason said beside it.
@@ -530,7 +612,7 @@ run(async page => {
         [[true, 'room'], [false, '']]);
     await page.evaluate(() => { window.__cut = null; });
 
-    console.log('Chapter draft: the plan, the prompts, the scene-by-scene write, the chapter ' +
-        'filling as it goes, the room a scene that runs out of its own is written again in, and ' +
-        'the scene a stream cut short passed.');
+    console.log('Chapter draft: the plan, the prompts, the scene-by-scene write, the facts each ' +
+        'scene settles and the writer corrects, the chapter filling as it goes, the room a scene ' +
+        'that runs out of its own is written again in, and the scene a stream cut short passed.');
 });

@@ -269,6 +269,20 @@
         }
     }
 
+    // The facts the chapter has settled: the times, days, counts and distances its
+    // prose has already given. A read of one scene cannot know what the chapter
+    // settled three scenes ago, and an invented number is what a continuity note is
+    // most often about, so the chapter's own facts are read with the draft. See
+    // src/modules/settled-facts.js.
+    function factsText(app, chapter) {
+        if (!window.SettledFacts || typeof window.SettledFacts.factsOf !== 'function') return '';
+        try {
+            return window.SettledFacts.factsOf(app, chapter);
+        } catch (error) {
+            return '';
+        }
+    }
+
     // What the writer said they were going for, if they said. With it, a note can
     // tell a thing done on purpose from a thing gone wrong; without it, a reader has
     // no way to know which this is.
@@ -306,6 +320,7 @@
                 mine.length ? `SCENES IN ORDER:\n${mine.map(row => `- ${text(row.title) || 'untitled'}`).join('\n')}` : '',
                 storyLine(app),
                 await bibleText(app),
+                factsText(app, chapter),
                 writerNote(app)
             ].filter(Boolean);
             return {
@@ -324,6 +339,7 @@
             text(scene.summary) ? `SCENE SUMMARY: ${text(scene.summary)}` : '',
             storyLine(app),
             await bibleText(app),
+            factsText(app),
             writerNote(app)
         ].filter(Boolean);
         return {

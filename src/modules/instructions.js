@@ -126,6 +126,25 @@
         SUMMARY_ASK: 'Please summarize the following scene text:',
         CHAPTER_SUMMARY_ASK: 'Please create a cohesive chapter summary from these scene summaries:',
 
+        // The facts a passage has settled for good: the times, days, counts and
+        // measurements it has now given, read back so the scenes after it keep to
+        // the same ones rather than inventing a second set beside them. This is a
+        // reading of a passage rather than a piece of writing, so it is asked for
+        // through the Summaries feature rather than a feature of its own, and it
+        // goes out with the same provider and model a summary does. See
+        // src/modules/settled-facts.js.
+        FACTS_SYSTEM: 'You are a careful story editor. You read a passage and answer with the facts ' +
+            'the passage has settled, one per line, and with nothing else.',
+        FACTS_ASK: 'List what this passage has settled for good: clock times, days and dates, counts, ' +
+            'quantities, distances, durations, ages, and any name or label a number hangs off.\n\n' +
+            'Write one fact per line, as few words as it takes to keep the number and what it ' +
+            'belongs to, and keep the passage\'s own wording for its own facts. Write the times, ' +
+            'dates and counts that are on the page and no others: a fact the passage does not give ' +
+            'is not one to write down, and a number the passage leaves open is left open here too. ' +
+            'Note nothing about the writing, and write nothing before the first line or after the ' +
+            'last. If the passage settles nothing of this kind, answer with nothing at all.\n\n' +
+            'PASSAGE:',
+
         // --------------------------------------------------------------- scenes
         // The step between the story bible and the prose: breaking a chapter into
         // the scenes it is written as. How many scenes a chapter needs is the

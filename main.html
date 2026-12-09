@@ -46,6 +46,9 @@
     <script defer src="src/modules/scene-planner.js"></script>
     <!-- Notes on a draft, against a checklist -->
     <script defer src="src/modules/draft-feedback.js"></script>
+    <!-- The facts a chapter has settled: its times, days, counts and distances,
+         read out of its prose and sent with every scene written after them -->
+    <script defer src="src/modules/settled-facts.js"></script>
     <script defer src="src/generation.js"></script>
     <script defer src="src/prompts.js"></script>
     <!-- The app's own prompts, listed for the writer to read -->
@@ -1363,6 +1366,13 @@
                                         </template>
                                     </select>
                                 </label>
+                                <!-- The facts the chapter has settled for good: the
+                                     times, days and counts its prose has already
+                                     given, which every scene written after them is
+                                     sent. See src/modules/settled-facts.js -->
+                                <button type="button" class="btn btn-secondary settled-facts-open"
+                                    @click="openSettledFacts()" :disabled="!currentProject"
+                                    :title="settledFactsHint()" x-text="settledFactsLabel()"></button>
                                 <span class="sheet-field-hint" x-show="chapterDraftHint()"
                                     x-text="chapterDraftHint()"></span>
                             </div>
@@ -3541,6 +3551,44 @@
                 </div>
             </div>
     </div>
+    </template>
+
+    <!-- The facts a chapter has settled: what its prose has already fixed, which
+         the writer reads and corrects. See src/modules/settled-facts.js -->
+    <template x-if="showSettledFacts">
+        <div class="modal-overlay" @click.self="closeSettledFacts()">
+            <div class="modal settled-facts-modal">
+                <div class="modal-header"
+                    style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                    <h3 style="margin:0;">Settled facts</h3>
+                    <button class="btn btn-secondary" @click="closeSettledFacts()"
+                        aria-label="Close the settled facts">Close</button>
+                </div>
+
+                <p class="settled-facts-explainer">
+                    What this chapter has already settled: its times, days, dates, counts and
+                    distances, read out of the prose as the chapter was written. Every scene written
+                    from here is sent them, and so are a rewrite and a read of the draft, so the prose
+                    keeps to the numbers that are already on the page rather than inventing a second
+                    set beside them. One fact per line: correct them here, and the next scene keeps
+                    to yours.
+                </p>
+
+                <textarea class="settled-facts-input" rows="12" x-model="settledFactsDraft"
+                    aria-label="The facts this chapter has settled, one per line"
+                    placeholder="23:44 the flag meeting ran&#10;twelve accounts flagged"></textarea>
+
+                <p class="settled-facts-status" x-show="settledFactsStatus" x-cloak
+                    :class="settledFactsTone ? 'settled-facts-status-' + settledFactsTone : ''"
+                    x-text="settledFactsStatus"></p>
+
+                <div class="settled-facts-actions">
+                    <button class="btn btn-primary settled-facts-keep" @click="saveSettledFacts()">
+                        Keep these facts</button>
+                    <button class="btn btn-secondary" @click="closeSettledFacts()">Close</button>
+                </div>
+            </div>
+        </div>
     </template>
 
     <!-- Feedback on the draft: what an editor would point at, quoting the prose -->

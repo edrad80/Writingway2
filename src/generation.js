@@ -162,6 +162,17 @@
             bibleText = `\n\n${options.bibleText.trim()}`;
         }
 
+        // The facts the chapter has already settled: the times, days, counts and
+        // distances its prose has given. A scene generator prompt carries the cast
+        // and the world itself, but nothing in it says which hour it is or how many
+        // accounts there are, and a model that is not told invents a second set
+        // beside the first. The text is built by src/modules/settled-facts.js.
+        let factsText = '';
+        if (options.settledFacts && typeof options.settledFacts === 'string'
+            && options.settledFacts.trim()) {
+            factsText = `\n\n${options.settledFacts.trim()}`;
+        }
+
         // Strip mention markup while preserving titles in beat instructions
         const cleanedBeat = String(beat || '')
             .replace(/@\[([^\]]+)\]/g, '$1')
@@ -242,7 +253,14 @@
             { label: 'Compendium references', text: compendiumText, trimmable: true },
             { label: 'Previous scenes', text: sceneSummariesText, trimmable: true },
             { label: 'Current scene', text: named.has('preceding_text') ? '' : contextText },
-            { label: 'The chapter so far', text: chapterText, trimmable: true }
+            { label: 'The chapter so far', text: chapterText, trimmable: true },
+            // The facts the chapter has settled come last of the reference
+            // material, nearest the request to write, and change with the chapter
+            // as it is written (see the settled facts block above). They are small
+            // and they are the guard against the chapter contradicting itself, so
+            // they are not among the parts a prompt gives up to stay inside its
+            // budget: what they cost is not what is making a prompt too big.
+            { label: 'Settled facts', text: factsText }
         ]) {
             if (part.text) blocks.push({ role: 'user', ...part });
         }
@@ -1088,6 +1106,10 @@
             castText: bible ? bible.cast : '',
             worldText: bible ? bible.world : '',
             chapterSoFar: extra.chapterSoFar || '',
+            // The facts the chapter has already settled, which this scene has to
+            // keep to rather than inventing a second set beside them. Built by
+            // src/modules/settled-facts.js.
+            settledFacts: extra.settledFacts || '',
             // What the writer allows a prompt to run to, and whether context may be
             // given up to stay inside it. See src/modules/context-budget.js.
             budget: budgetInfo.tokens,

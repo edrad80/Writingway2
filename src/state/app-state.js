@@ -188,6 +188,18 @@ function createAppState() {
         // end. Kept for the browser, since it is how this writer drafts rather than
         // a fact about the story (see src/app.js and src/modules/chapter-draft.js).
         chapterSceneRoom: 1,
+        // The facts a chapter has settled for good: the times, days, counts and
+        // distances its prose has already given. They are read out of the prose as
+        // a chapter is drafted, kept on the chapter, sent with every scene written
+        // after them, and handed to the rewrite and the draft feedback. The panel
+        // in the chapter workspace is where the writer reads and corrects them: a
+        // model's reading of a passage is a proposal. See
+        // src/modules/settled-facts.js.
+        showSettledFacts: false,
+        settledFactsDraft: '',
+        settledFactsStatus: '',
+        settledFactsTone: '',
+        settledFactCount: 0, // How many the open chapter holds, for the button
 
         // ========== Scene Tags ==========
         sceneTags: '', // Comma-separated tags for current scene

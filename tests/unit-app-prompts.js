@@ -33,7 +33,7 @@ const REPLACEABLE = {
 
 test('every step the app runs is listed, and each entry says what it is for', () => {
     assert.deepEqual(entries.map(entry => entry.id), [
-        'prose', 'summary', 'chapter-summary', 'scenes', 'workshop', 'chat-name',
+        'prose', 'summary', 'chapter-summary', 'scenes', 'settled-facts', 'workshop', 'chat-name',
         'feedback', 'story-bible', 'rewrite', 'rewrite-styles', 'pov'
     ]);
     for (const entry of entries) {
@@ -63,6 +63,8 @@ test('the wording listed is the wording the app sends', () => {
     assert.equal(byId('chapter-summary').text, instr.CHAPTER_SUMMARY_ASK);
     assert.equal(byId('scenes').system, instr.SCENES_SYSTEM);
     assert.ok(byId('scenes').text.includes(instr.SCENES_SHAPE));
+    assert.equal(byId('settled-facts').system, instr.FACTS_SYSTEM);
+    assert.equal(byId('settled-facts').text, instr.FACTS_ASK);
     assert.equal(byId('workshop').system, instr.WORKSHOP_SYSTEM);
     assert.equal(byId('workshop').text, instr.WORKSHOP_CONTEXT_NOTE);
     assert.equal(byId('chat-name').system, instr.CHAT_NAME_SYSTEM);
@@ -88,8 +90,8 @@ test('no instruction the app has is left out of the list', () => {
     const listed = entries.map(entry => appPrompts.textOf(entry)).join('\n\n');
     const keys = [
         'SCENE_SYSTEM', 'SCENE_PROMPT', 'SUMMARY', 'CHAPTER_SUMMARY', 'SUMMARY_ASK',
-        'CHAPTER_SUMMARY_ASK', 'SCENES_SYSTEM', 'SCENES_SHAPE', 'WORKSHOP_SYSTEM',
-        'WORKSHOP_CONTEXT_NOTE', 'CHAT_NAME_SYSTEM', 'FEEDBACK_SYSTEM',
+        'CHAPTER_SUMMARY_ASK', 'FACTS_SYSTEM', 'FACTS_ASK', 'SCENES_SYSTEM', 'SCENES_SHAPE',
+        'WORKSHOP_SYSTEM', 'WORKSHOP_CONTEXT_NOTE', 'CHAT_NAME_SYSTEM', 'FEEDBACK_SYSTEM',
         'STORY_BIBLE_SYSTEM', 'STORY_BIBLE_KEEP', 'REWRITE_DEFAULT'
     ];
     for (const key of keys) assert.ok(listed.includes(instr[key]), `${key} is listed`);

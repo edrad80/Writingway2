@@ -257,6 +257,27 @@ async function run() {
         ['System prompt', 'The chapter so far', 'Scene prompt'],
         'the chapter so far is the last thing before the request, since it changes with every scene');
 
+    // The facts a chapter has settled ride with the scene that follows them, as the
+    // last reference material before the request: they change as the chapter is
+    // written, and they are above the request the one thing that says which hour it
+    // is. The text is built by src/modules/settled-facts.js.
+    const settled = buildPrompt('She counts the accounts twice.', 'Clara is at the desk.', {
+        povCharacter: 'Clara', pov: 'close third', tense: 'past',
+        chapterSoFar: 'The bell rang at midnight.',
+        settledFacts: 'WHAT THIS CHAPTER HAS ALREADY SETTLED (these are on the page, so a second ' +
+            'number beside them would contradict it:\n- 23:44 the bell rang'
+    });
+    assert.deepEqual(Array.from(settled.blocks, block => block.label),
+        ['System prompt', 'The chapter so far', 'Settled facts', 'Scene prompt'],
+        'the facts go above the request to write, under the name of their own');
+    assert.ok(settled.messages[1].content.includes('- 23:44 the bell rang'));
+    assert.ok(settled.messages[1].content.trim().endsWith('narration and dialogue as contextually'),
+        'and nothing of the app\'s goes under the prompt itself');
+    assert.equal(settled.budget.blocks.find(block => block.label === 'Settled facts').trimmable, false,
+        'what the story has settled is not given up to fit a budget');
+    assert.ok(!late.messages[1].content.includes('WHAT THIS CHAPTER HAS ALREADY SETTLED'),
+        'and a chapter that has settled nothing has no block at all');
+
     // Over the budget with trimming on, reference material is given up, in order,
     // and the request itself is left alone.
     const longChapter = Array(1000).fill('The bell rang at midnight.').join(' ');

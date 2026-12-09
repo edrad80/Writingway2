@@ -843,6 +843,7 @@ document.addEventListener('alpine:init', () => {
                     this.summaryText = (scene && (scene.summary || '')) || '';
                     // Load tags (array to comma-separated string)
                     this.sceneTags = (scene && scene.tags && Array.isArray(scene.tags)) ? scene.tags.join(', ') : '';
+                    this.refreshSettledFacts();
                     this.showSummaryPanel = true;
                 } catch (e) {
                     console.error('openSceneSummary error', e);
@@ -858,6 +859,7 @@ document.addEventListener('alpine:init', () => {
                     this.summaryText = (chapter && (chapter.summary || '')) || '';
                     this.sceneTags = ''; // Clear tags for chapters
                     this.loadChapterOutlineFields(chapter);
+                    this.refreshSettledFacts();
                     this.showSummaryPanel = true;
                 } catch (e) {
                     console.error('openChapterSummary error', e);
@@ -1394,6 +1396,73 @@ document.addEventListener('alpine:init', () => {
 
             cancelChapterDraft() {
                 if (window.ChapterDraft) window.ChapterDraft.cancel(this);
+                // A draft stopped mid-scene stops reading what that scene settled
+                // with it. See src/modules/settled-facts.js.
+                if (window.SettledFacts) window.SettledFacts.cancel(this);
+            },
+
+            // ---- The facts a chapter has settled for good ----
+
+            // The count the button shows is a plain number the app keeps up to
+            // date, rather than something the button works out from the chapter
+            // record as it draws: a reading that lands while the panel is open has
+            // to move it, and the module says when one has (see tell in
+            // src/modules/settled-facts.js). A reading for another chapter leaves
+            // the label alone, since the button is about the chapter on screen.
+            refreshSettledFacts(chapter) {
+                const shown = this.chapterSceneTarget().chapter;
+                if (chapter && shown && chapter.id !== shown.id) return;
+                this.settledFactCount = shown && window.SettledFacts
+                    ? window.SettledFacts.total(shown) : 0;
+            },
+
+            settledFactsLabel() {
+                return this.settledFactCount
+                    ? `Settled facts (${this.settledFactCount})` : 'Settled facts';
+            },
+
+            settledFactsHint() {
+                if (!this.currentProject) return 'Open a project first';
+                if (!this.chapterSceneTarget().chapter) return 'Open a chapter first';
+                return 'The times, days, counts and distances this chapter has already settled. ' +
+                    'They are sent with every scene written after them, and with the rewrite and ' +
+                    'the feedback, so the prose keeps to the numbers that are already on the page. ' +
+                    'Read and correct them here: the writer\'s own list is what the next scene is ' +
+                    'given.';
+            },
+
+            async openSettledFacts() {
+                const chapter = this.chapterSceneTarget().chapter;
+                if (!chapter) return false;
+                this.settledFactsDraft = window.SettledFacts
+                    ? window.SettledFacts.list(chapter.facts).join('\n') : '';
+                this.settledFactsStatus = '';
+                this.settledFactsTone = '';
+                this.refreshSettledFacts();
+                this.showSettledFacts = true;
+                return true;
+            },
+
+            closeSettledFacts() {
+                this.showSettledFacts = false;
+                this.settledFactsStatus = '';
+            },
+
+            // What the writer put in the box is what the chapter keeps: a reading
+            // the model got wrong is corrected rather than argued with.
+            async saveSettledFacts() {
+                const chapter = this.chapterSceneTarget().chapter;
+                if (!chapter || !window.SettledFacts) return '';
+                const kept = await window.SettledFacts.save(this, chapter, this.settledFactsDraft);
+                const lines = window.SettledFacts.list(kept);
+                this.settledFactsDraft = lines.join('\n');
+                this.settledFactsStatus = lines.length
+                    ? `${window.SettledFacts.count(lines.length, 'fact', 'facts')} kept: every scene ` +
+                        'written from here is sent them.'
+                    : 'Nothing kept for this chapter, so nothing is sent with the scenes.';
+                this.settledFactsTone = 'success';
+                this.refreshSettledFacts();
+                return kept;
             },
 
             // A scene a draft stopped short of, said in the strip: why it stopped
