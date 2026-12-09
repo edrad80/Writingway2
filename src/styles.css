@@ -4749,6 +4749,11 @@ html.light-mode .rewrite-modal .rewrite-diff .diff-del,
     border-bottom: 2px solid rgba(74,158,255,0.3) !important;
 }
 
+/* The rule the AI Settings panel draws above each of its sections, Text-to-Speech and Accessibility. It reads the app's token rather than a literal, which is the only reason it is not in this section already. */
+.settings-section {
+    border-top: 2px solid var(--border) !important;
+}
+
 /* The AI Settings panel's own edge and shadow: the accent hairline down its left side, and the heavier shadow it casts than the app's other slide-in panels, which take theirs from .slide-panel-right. */
 .ai-settings-panel {
     border-left: 1px solid rgba(74,158,255,0.08) !important;

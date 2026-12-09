@@ -631,6 +631,29 @@ back in an attribute, the phone rule removed, a weight named the way Bootstrap n
 and the Georgia rule finding its element by attribute text again — and each was caught by
 the assertion meant to catch it.
 
+One declaration of paint was still in an attribute when the colour stages were done, and it
+was the only one that repeated: the 2px rule in the app's border colour that the AI Settings
+panel draws above each of its two sections. It read a token rather than a literal, which is
+why the palette stage had left it — a class copies a value across, and there was no value to
+copy — so it is one class in the palette section now, `.settings-section`, and the two
+wrappers name it. Four token-valued paint declarations stay where they are, and each has a
+reason. The Accessibility row of AI Settings writes its own ground from its `@mouseenter`
+and `@mouseleave`, and a class of the app's own, carrying `!important`, would quietly stop
+that. The System and User badges are one element each, so a class for either would be a name
+carrying no scale. The guard names all four, so a fifth cannot appear without it failing.
+
+Verified the way the type pass was, and with nothing left to explain: every element in the
+document, hidden parts included, computed before and after through sixteen screens at desk
+width and again at phone width, in both themes — 19,901 element slots for each of the four
+combinations, no difference in any of them. Twenty-three of the 24 screenshots are identical
+to the pixel; the twenty-fourth differs by one part in 255 along the right edge of the light
+desk dialog, which is where the AI Settings panel's edge is still travelling as it closes,
+and capturing that same screen twice from the same build reproduces the difference exactly.
+The guards this stage adds were broken six ways — a literal colour back in an attribute, a
+fifth token-valued paint declaration, the row that writes its own ground losing it, the
+class renamed, one wrapper losing the class, and the border back in a wrapper's attribute —
+and each was caught by the assertion meant to catch it.
+
 ### Interface motion
 
 Side panels slide, modals fade in, list rows arrive in a short stagger, a step's status line

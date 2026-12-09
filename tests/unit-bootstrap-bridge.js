@@ -595,6 +595,18 @@ test('the colours the markup spelled out are a class each, and the class has the
     const escaped = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const clashes = paletteClasses.filter(name => new RegExp(`\\.${escaped(name)}(?![\\w-])`).test(vendor.toString('utf8')));
     assert.deepEqual(clashes, [], 'Bootstrap defines a class of the same name, at the same weight');
+
+    // The last surface the palette took over is the one token-valued declaration
+    // that repeated: the rule the AI Settings panel draws above each of its two
+    // sections. A class nothing carries is caught above; these are the other two
+    // ways it can go quiet — a wrapper still drawing its own border, and a rule
+    // that stopped saying what the declaration said.
+    assert.equal((html.match(/class="[^"]*\bsettings-section\b[^"]*"/g) || []).length, 2,
+        'the two AI Settings section wrappers should be the ones naming .settings-section');
+    assert.ok(!/style="[^"]*border-top:2px solid var\(--border\)/.test(html),
+        'neither wrapper should still draw that border in its own attribute');
+    assert.ok(/\.settings-section \{\s*border-top: 2px solid var\(--border\) !important;\s*\}/.test(styles),
+        '.settings-section should set the border the two wrappers drew');
 });
 
 test('no colour is written in an attribute any more, and the light-mode rules name the classes', () => {
@@ -613,6 +625,38 @@ test('no colour is written in an attribute any more, and the light-mode rules na
         }
     }
     assert.deepEqual(left, [], 'these colours are still written in a style attribute');
+
+    // Which token-valued ones are left, and why each has to be. The colours the
+    // markup spelled out became classes one stage after this; a class of the app's
+    // own carries !important, so it would beat the inline declaration it took the
+    // place of — and the Accessibility row of AI Settings writes its own ground
+    // from its @mouseenter and @mouseleave, which is the declaration an !important
+    // class would quietly stop. The other two are the System and User badges, each
+    // a single element with a surface of its own, so a class for one of them would
+    // be a name carrying no scale. Naming them here means a fifth cannot appear
+    // without this failing. The one rule that did repeat — the 2px border colour
+    // the AI Settings panel draws above each of its sections — is `.settings-section`.
+    const kept = [];
+    for (const match of html.matchAll(/\sstyle="([^"]*)"/g)) {
+        if (/\s:style=/.test(enclosingTag(match.index))) continue;
+        for (const declaration of match[1].split(';').map(text => text.trim()).filter(Boolean)) {
+            const [property, ...rest] = declaration.split(':');
+            if (!paint.test(property.trim().toLowerCase())) continue;
+            if (rest.join(':').includes('var(--')) kept.push(declaration.replace(/\s+/g, ' '));
+        }
+    }
+    assert.deepEqual(kept.sort(), [
+        'background:var(--accent)',
+        'background:var(--bg-tertiary)',
+        'background:var(--text-secondary)',
+        'color:var(--bg-primary)'
+    ], 'the token-valued paint left in an attribute should be these four, each for the reason above');
+    const live = [...html.matchAll(/\sstyle="([^"]*)"/g)]
+        .filter(match => match[1].includes('var(--bg-tertiary)'))
+        .map(match => enclosingTag(match.index));
+    assert.equal(live.length, 1, 'one element should keep a ground of its own');
+    assert.ok(/@mouseenter="\$el\.style\.background=/.test(live[0]),
+        'and it should be the row that writes its own ground on hover');
 
     // The light-mode rules used to find those colours by the text of the attribute
     // they were written in — `[style*="color:rgba(255,255,255"]`. That only works
